@@ -102,6 +102,7 @@ beforeEach(() => {
         checkpointProgress: [{ playerId: 'host-id', nextCheckpoint: 1, completedCheckpoints: [] }],
         totalCheckpoints: 4,
         lastResolution: null,
+        pendingChoices: [],
       });
     }
     if (endpoint.endsWith('/registers')) {

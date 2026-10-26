@@ -22,14 +22,16 @@ function tilesBetween(from: { x: number; y: number }, to: { x: number; y: number
 /**
  * Turns the server's state into what to draw. When a new round resolves, it
  * replays the server's results phase by phase (card, belts, push panels) as an
- * animation; otherwise it just mirrors the server's robots. It never computes
- * game rules.
+ * animation; otherwise it just mirrors the server's robots. A round that stops
+ * for a choice is replayed up to the stop, and the rest once it carries on.
+ * It never computes game rules.
  */
 export function useGameReplay(state: BoardStateDto | null) {
   const [progressState, setProgressState] = useState<BoardStateDto | null>(null);
   const [robots, setRobots] = useState<RobotStateDto[]>([]);
   const [isReplaying, setIsReplaying] = useState(false);
   const animatedRound = useRef<number | null>(null);
+  const animatedSteps = useRef(0);
   const replaying = useRef(false);
   const mounted = useRef(true);
   const latestState = useRef<BoardStateDto | null>(null);
@@ -49,16 +51,21 @@ export function useGameReplay(state: BoardStateDto | null) {
     // First load (or page refresh): show the current state, don't replay history.
     if (animatedRound.current === null) {
       animatedRound.current = resolution?.round ?? 0;
+      animatedSteps.current = resolution?.steps.length ?? 0;
       setRobots(state.robots);
       setProgressState(state);
       return;
     }
 
-    if (resolution && resolution.round > animatedRound.current) {
+    // A round stopped for a choice comes back with the same number and more steps.
+    const resumed = resolution?.round === animatedRound.current && resolution.steps.length > animatedSteps.current;
+    if (resolution && (resolution.round > animatedRound.current || resumed)) {
+      const fromStep = resumed ? animatedSteps.current : 0;
       animatedRound.current = resolution.round;
+      animatedSteps.current = resolution.steps.length;
       replaying.current = true;
       setIsReplaying(true);
-      void replay(resolution).finally(() => {
+      void replay(resolution, fromStep).finally(() => {
         replaying.current = false;
         if (!mounted.current) return;
         setRobots(latestState.current?.robots ?? []); // settle on the server's final state
@@ -71,12 +78,14 @@ export function useGameReplay(state: BoardStateDto | null) {
     setRobots(state.robots);
     setProgressState(state);
 
-    async function replay(played: TurnResolutionDto) {
-      const current = new Map(played.startingRobots.map((r) => [r.playerId, { ...r }]));
+    async function replay(played: TurnResolutionDto, fromStep: number) {
+      // Every register ends with all robots in it, so a resumed replay starts where the last one left them.
+      const start = fromStep === 0 ? played.startingRobots : played.steps[fromStep - 1].phases.at(-1)!.robots;
+      const current = new Map(start.map(({ playerId, x, y, direction }) => [playerId, { playerId, x, y, direction }]));
       setRobots([...current.values()].map((r) => ({ ...r })));
       await sleep(STEP_DELAY_MS);
 
-      for (const step of played.steps) {
+      for (const step of played.steps.slice(fromStep)) {
         for (const phase of step.phases) {
           const paths = phase.robots.map((s) => ({
             step: s,
