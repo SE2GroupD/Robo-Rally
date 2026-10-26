@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { JoinedRoom } from '../api/gameApi';
+import type { JoinedRoom } from '../api/roomApi';
 import type { BoardStateDto } from '../types/GameStateDto';
 import type { MatchResults } from '../types/MatchResults';
 import { createMatchResults } from '../data/matchResults';

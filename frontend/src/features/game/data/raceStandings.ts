@@ -1,5 +1,5 @@
 import { playerAvatar } from './avatars';
-import type { JoinedRoom } from '../api/gameApi';
+import type { JoinedRoom } from '../api/roomApi';
 import type { CheckpointProgressDto } from '../types/GameStateDto';
 import type { RaceStanding } from '../types/MatchResults';
 

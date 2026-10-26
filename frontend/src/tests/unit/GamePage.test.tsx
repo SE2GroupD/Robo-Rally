@@ -1,16 +1,21 @@
 import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
-import type * as RoomApi from '../../features/game/api/gameApi';
+import type * as GameApi from '../../features/game/api/gameApi';
+import type * as RoomApi from '../../features/game/api/roomApi';
 import { act, render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamePage } from '../../features/game/pages/GamePage';
-import { fetchRoom, fetchBoardState, leaveRoom, RoomRequestError, type JoinedRoom } from '../../features/game/api/gameApi';
+import { fetchBoardState } from '../../features/game/api/gameApi';
+import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
 
 vi.mock('../../features/game/api/gameApi', async (original) => ({
+  ...(await original<typeof GameApi>()),
+  fetchBoardState: vi.fn(),
+}));
+vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
-  fetchBoardState: vi.fn(),
   startRoom: vi.fn(),
   leaveRoom: vi.fn(),
 }));

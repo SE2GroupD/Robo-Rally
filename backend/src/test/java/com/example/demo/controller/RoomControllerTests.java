@@ -352,4 +352,73 @@ class RoomControllerTests {
                         .andExpect(jsonPath("$.startBoardConfig.length()").value(6));
         }
 
+
+        @Test
+        void hostSetsThePlayerLimitAndFullRoomsReturnARoomFullError() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                currentMockSubject = hostId;
+
+                mvc.perform(get("/api/games/" + room.gameId()))
+                        .andExpect(jsonPath("$.maxPlayers").value(6));
+                mvc.perform(put("/api/games/" + room.gameId() + "/max-players")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                        .andExpect(status().isBadRequest());
+                mvc.perform(put("/api/games/" + room.gameId() + "/max-players")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"maxPlayers\":2}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.maxPlayers").value(2));
+
+                currentMockSubject = guestId;
+                mvc.perform(post("/api/games/join")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Guest\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.maxPlayers").value(2));
+
+                currentMockSubject = "late";
+                mvc.perform(post("/api/games/join")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Late\"}"))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.error").value("ROOM_FULL"))
+                        .andExpect(jsonPath("$.message").value("This room is full (2 / 2)."))
+                        .andExpect(jsonPath("$.playerCount").value(2))
+                        .andExpect(jsonPath("$.maxPlayers").value(2));
+
+                currentMockSubject = hostId;
+                mvc.perform(put("/api/games/" + room.gameId() + "/visibility")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"publicRoom\":true}"))
+                        .andExpect(status().isOk());
+                mvc.perform(get("/api/games/public"))
+                        .andExpect(jsonPath("$[0].playerCount").value(2))
+                        .andExpect(jsonPath("$[0].maxPlayers").value(2));
+                currentMockSubject = "late";
+                mvc.perform(post("/api/games/public/" + room.gameId() + "/join")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Late\"}"))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.error").value("ROOM_FULL"));
+        }
+
+        @Test
+        void createRoomUsesTheChosenPlayerLimit() throws Exception {
+                currentMockSubject = hostId;
+                mvc.perform(post("/api/games")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Host\",\"maxPlayers\":4}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.maxPlayers").value(4));
+                mvc.perform(post("/api/games")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Host\"}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.maxPlayers").value(6));
+                mvc.perform(post("/api/games")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Host\",\"maxPlayers\":7}"))
+                        .andExpect(status().isBadRequest());
+        }
 }

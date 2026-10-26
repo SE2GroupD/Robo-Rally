@@ -34,6 +34,7 @@ test('leaving as host closes the room for the guest', async ({ browser }) => {
   const guest = await signedInPilot(browser, 'Stranded Guest');
 
   await host.page.getByRole('button', { name: 'Host Battle' }).click();
+  await host.page.getByRole('button', { name: 'Open the Arena' }).click();
   const roomCode = (await host.page.getByText(/^[A-HJ-NP-Z2-9]{6}$/).textContent())!.trim();
   await guest.page.getByRole('button', { name: 'Join Battle' }).click();
   await guest.page.getByLabel('Room code').fill(roomCode);

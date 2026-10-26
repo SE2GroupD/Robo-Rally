@@ -15,7 +15,7 @@ import { RoomUnavailable } from '../components/room/RoomUnavailable';
 import { Navigate } from 'react-router-dom';
 import { Button } from '../../../foundation/components/button/Button';
 
-import type { JoinedRoom } from '../api/gameApi';
+import type { JoinedRoom } from '../api/roomApi';
 
 interface GamePageProps {
   room: JoinedRoom | null;

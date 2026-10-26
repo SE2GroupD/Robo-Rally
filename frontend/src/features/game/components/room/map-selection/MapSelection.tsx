@@ -1,4 +1,4 @@
-import type { JoinedRoom } from '../../../api/gameApi';
+import type { JoinedRoom } from '../../../api/roomApi';
 import { useMapCatalog } from '../../../hooks/useMapCatalog';
 import { StartTileMarkers, StartTileSelection } from './StartTileSelection';
 import { MapCarusel } from './MapCarusel';

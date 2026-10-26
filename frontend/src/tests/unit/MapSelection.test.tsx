@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MapCarusel } from '../../features/game/components/room/map-selection/MapCarusel';
 import { MapSelection } from '../../features/game/components/room/map-selection/MapSelection';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
-import type { JoinedRoom } from '../../features/game/api/gameApi';
+import type { JoinedRoom } from '../../features/game/api/roomApi';
 
 vi.mock('../../features/game/hooks/useMapCatalog', () => ({
   useMapCatalog: () => ({ maps: [defaultMapLayout], loading: false, error: '', retry: vi.fn() }),

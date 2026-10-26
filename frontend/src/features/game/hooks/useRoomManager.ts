@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
-import { createRoom, leaveRoom, startRoom, type CreatedRoom, type JoinedRoom } from '../api/gameApi';
+import { createRoom, leaveRoom, startRoom, type CreatedRoom, type JoinedRoom } from '../api/roomApi';
 
 interface UseRoomManagerOptions {
   username?: string;
@@ -86,16 +86,18 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     }
   }
 
-  async function hostBattle() {
-    if (!username || creatingRoom.current) return;
+  function hostBattle() {
     navigate('/host-battle');
-    if (hostRoom) return;
+  }
+
+  async function createHostRoom(maxPlayers: number) {
+    if (!username || creatingRoom.current || hostRoom) return;
 
     creatingRoom.current = true;
     setIsCreatingRoom(true);
     setRoomError('');
     try {
-      setHostRoom(await createRoom(username));
+      setHostRoom(await createRoom(username, false, maxPlayers));
     } catch {
       setRoomError('Could not create a room. Please try again.');
     } finally {
@@ -131,6 +133,7 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     setJoinedRoom,
     startSoloGame,
     hostBattle,
+    createHostRoom,
     returnToMenu,
     leaveActiveRoom,
     joinPublicRoom,

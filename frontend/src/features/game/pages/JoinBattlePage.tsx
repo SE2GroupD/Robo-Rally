@@ -5,7 +5,8 @@ import { Button } from '../../../foundation/components/button/Button';
 import { TextInput } from '../../../foundation/components/text-input/TextInput';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
-import { joinRoom, type JoinedRoom } from '../api/gameApi';
+import { JoinAlert } from '../components/room/join-alert/JoinAlert';
+import { joinRoom, RoomFullError, type JoinedRoom } from '../api/roomApi';
 
 interface JoinBattlePageProps {
   username: string;
@@ -18,6 +19,7 @@ interface JoinBattlePageProps {
 export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange }: JoinBattlePageProps) {
   const [roomCode, setRoomCode] = useState('');
   const [error, setError] = useState('');
+  const [errorTitle, setErrorTitle] = useState('');
   const [isJoining, setIsJoining] = useState(false);
   const joining = useRef(false);
 
@@ -30,6 +32,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
     if (joining.current) return;
     const code = roomCode.trim();
     if (!code) {
+      setErrorTitle('');
       setError('Enter a room code.');
       return;
     }
@@ -40,6 +43,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
     try {
       onJoined(await joinRoom(code, username));
     } catch (cause) {
+      setErrorTitle(cause instanceof RoomFullError ? "Arena's full!" : "Can't join this room");
       setError(
         cause instanceof Error && !(cause instanceof SyntaxError) ? cause.message : 'Could not join the room. Please try again.',
       );
@@ -76,11 +80,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
             aria-invalid={Boolean(error)}
             aria-describedby={error ? 'join-error' : undefined}
           />
-          {error && (
-            <p id="join-error" role="alert" className="m-0 text-sm text-hazard">
-              {error}
-            </p>
-          )}
+          {error && <JoinAlert id="join-error" title={errorTitle} message={error} />}
           {isJoining && <output className="m-0 text-center">Joining room…</output>}
           <Button className="w-full" type="submit" size="large" disabled={isJoining}>
             {error ? 'Try Again' : 'Join Room'}

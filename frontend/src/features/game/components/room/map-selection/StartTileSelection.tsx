@@ -1,5 +1,5 @@
 import { Button } from '../../../../../foundation/components/button/Button';
-import type { JoinedRoom } from '../../../api/gameApi';
+import type { JoinedRoom } from '../../../api/roomApi';
 import { mapBounds, rotateTiles, TILE_GAP, TILE_PITCH, TILE_SIZE } from '../../../data/boardGeometry';
 import type { MapLayoutData } from '../../../types/MapLayout';
 

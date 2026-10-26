@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Pilot } from './pilots';
 
-/** Host opens a battle room; returns the room code shown on screen. */
-export async function hostBattleRoom(host: Pilot): Promise<string> {
+/** Host opens a battle room, optionally with a player limit; returns the room code shown on screen. */
+export async function hostBattleRoom(host: Pilot, maxPlayers?: number): Promise<string> {
   return test.step('host creates a battle room and gets a room code', async () => {
     await host.page.getByRole('button', { name: 'Host Battle' }).click();
+    if (maxPlayers) await host.page.getByRole('button', { name: `${maxPlayers} players` }).click();
+    await host.page.getByRole('button', { name: 'Open the Arena' }).click();
     await expect(host.page.getByRole('heading', { name: 'Room code' })).toBeVisible();
     return (await host.page.getByText(/^[A-HJ-NP-Z2-9]{6}$/).textContent())!.trim();
   });

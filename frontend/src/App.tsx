@@ -167,7 +167,7 @@ function App() {
               room={roomManager.hostRoom}
               isCreating={roomManager.isCreatingRoom}
               error={roomManager.roomError}
-              onRetry={roomManager.hostBattle}
+              onCreate={roomManager.createHostRoom}
               onBack={roomManager.returnToMenu}
               onRoomChange={roomManager.setHostRoom}
             />

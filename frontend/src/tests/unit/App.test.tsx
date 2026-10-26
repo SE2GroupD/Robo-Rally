@@ -267,7 +267,7 @@ describe('room routes after the navigation merge', () => {
     await user.click(screen.getByRole('button', { name: 'Public Rooms' }));
     await expectPath('/start-platform');
     expect(await screen.findByText('Friday factory race')).toBeInTheDocument();
-    expect(screen.getByText('Host: Mia · 2/6 pilots')).toBeInTheDocument();
+    expect(screen.getByText('Host: Mia · 2 / 6 pilots')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() =>
@@ -292,6 +292,7 @@ describe('room routes after the navigation merge', () => {
     renderApp();
 
     await user.click(screen.getByRole('button', { name: 'Host Battle' }));
+    await user.click(screen.getByRole('button', { name: 'Open the Arena' }));
     await screen.findByText('ABC234');
     expect(screen.getByRole('button', { name: 'Private' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Public' }));
@@ -310,6 +311,7 @@ describe('room routes after the navigation merge', () => {
     renderApp();
 
     await user.click(screen.getByRole('button', { name: 'Host Battle' }));
+    await user.click(screen.getByRole('button', { name: 'Open the Arena' }));
     await expectPath('/host-battle');
     await screen.findByText('ABC234');
 
@@ -332,6 +334,7 @@ describe('room routes after the navigation merge', () => {
     const user = userEvent.setup();
     renderApp();
     await user.click(screen.getByRole('button', { name: 'Host Battle' }));
+    await user.click(screen.getByRole('button', { name: 'Open the Arena' }));
     await expectPath('/host-battle');
     expect(await screen.findByText('ABC234')).toBeInTheDocument();
 

@@ -1,12 +1,19 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import type * as RoomApi from '../../features/game/api/gameApi';
-import { joinPublicRoom, joinRoom, listPublicRooms, type JoinedRoom, type PublicRoom } from '../../features/game/api/gameApi';
+import type * as RoomApi from '../../features/game/api/roomApi';
+import {
+  joinPublicRoom,
+  joinRoom,
+  listPublicRooms,
+  RoomFullError,
+  type JoinedRoom,
+  type PublicRoom,
+} from '../../features/game/api/roomApi';
 import { StartPlatformPage } from '../../features/game/pages/StartPlatformPage';
 import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
 
-vi.mock('../../features/game/api/gameApi', async (original) => ({
+vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   listPublicRooms: vi.fn(),
   joinPublicRoom: vi.fn(),
@@ -44,8 +51,16 @@ describe('StartPlatformPage', () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Friday Race' })).toBeInTheDocument();
-    expect(screen.getByText('Host: Ada · 2/6 pilots')).toBeInTheDocument();
+    expect(screen.getByText('Host: Ada · 2 / 6 pilots')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
+  });
+
+  it('shows full rooms without a way to join them', async () => {
+    vi.mocked(listPublicRooms).mockResolvedValue([{ ...friday, playerCount: 4, maxPlayers: 4 }]);
+    renderPage();
+
+    expect(await screen.findByText('Host: Ada · 4 / 4 pilots')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Full' })).toBeDisabled();
   });
 
   it('says when there are no rooms, and refreshes on request', async () => {
@@ -172,6 +187,43 @@ describe('JoinBattlePage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not join the room. Please try again.'));
+  });
+
+  it('calls out a full arena, and still lets the pilot try again', async () => {
+    vi.mocked(joinRoom).mockRejectedValueOnce(new RoomFullError(4, 4)).mockResolvedValueOnce(joined);
+    const onJoined = renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Arena's full!");
+    expect(alert).toHaveTextContent('All seats are taken. Ask the host to make room, or find another battle.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(onJoined).toHaveBeenCalledWith(joined);
+  });
+
+  it('does not send the pilot to the host when the arena is at its six-seat maximum', async () => {
+    vi.mocked(joinRoom).mockRejectedValueOnce(new RoomFullError(6, 6));
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Arena's full!");
+    expect(alert).toHaveTextContent('All seats are taken. Find another battle.');
+    expect(alert).not.toHaveTextContent('Ask the host');
+  });
+
+  it('titles other join failures differently from a full arena', async () => {
+    vi.mocked(joinRoom).mockRejectedValueOnce(new Error('Could not find that room. Check the code with your host.'));
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Can't join this room");
+    expect(alert).not.toHaveTextContent("Arena's full!");
   });
 
   it('ignores a second submit while joining', async () => {

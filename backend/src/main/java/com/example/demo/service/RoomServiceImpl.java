@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.exception.RoomFullException;
 import com.example.demo.model.GameRoom;
 import com.example.demo.model.Position;
 import com.example.demo.model.Tile;
@@ -61,9 +62,14 @@ public class RoomServiceImpl implements RoomService {
     }
 
     public synchronized GameRoom createRoom(String playerName, String playerId, boolean training) {
+        return createRoom(playerName, playerId, training, GameRoom.MAX_PLAYERS);
+    }
+
+    public synchronized GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers) {
         if (playerName == null || playerName.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Player name is required.");
         }
+        requireValidLimit(maxPlayers);
 
         String code;
         do {
@@ -72,7 +78,7 @@ public class RoomServiceImpl implements RoomService {
 
         // Use the actual JWT subject instead of generating a random UUID
         RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null);
-        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().id());
+        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().id(), maxPlayers);
         roomsByCode.put(code, room);
         return room;
     }
@@ -107,13 +113,15 @@ public class RoomServiceImpl implements RoomService {
             return room;
         }
 
-        if (room.players().size() >= spawnPositions(room).size()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This room has no free start tiles.");
+        // A map with fewer start tiles than the host's limit fills up early.
+        int capacity = Math.min(room.maxPlayers(), spawnPositions(room).size());
+        if (room.players().size() >= capacity) {
+            throw new RoomFullException(room.players().size(), capacity);
         }
 
         var players = new ArrayList<>(room.players());
         players.add(new RoomPlayer(playerId, playerName.strip(), null));
-        GameRoom updated = new GameRoom(room.gameId(), code, room.hostPlayerId(), players, room.status(), room.training(), room.mapId());
+        GameRoom updated = new GameRoom(room.gameId(), code, room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(code, updated);
         return updated;
     }
@@ -163,7 +171,7 @@ public class RoomServiceImpl implements RoomService {
         }
 
         GameRoom started = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                RoomStatus.STARTED, room.training(), room.mapId());
+                RoomStatus.STARTED, room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), started);
         return started;
     }
@@ -176,7 +184,7 @@ public class RoomServiceImpl implements RoomService {
         } else {
             var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
             roomsByCode.put(room.roomCode(),
-                    new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId()));
+                    new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers()));
         }
     }
 
@@ -201,7 +209,7 @@ public class RoomServiceImpl implements RoomService {
                         ? new RoomPlayer(player.playerId(), player.playerName(), avatarId, player.startPosition())
                         : player)
                 .toList();
-        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId());
+        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         return updated;
     }
@@ -232,7 +240,7 @@ public class RoomServiceImpl implements RoomService {
                 ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), position) : player).toList();
 
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                room.status(), room.training(), room.mapId());
+                room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         return updated;
     }
@@ -257,9 +265,37 @@ public class RoomServiceImpl implements RoomService {
         var players = room.players().stream().map(player ->
                 new RoomPlayer(player.playerId(), player.playerName(), player.avatarId())).toList();
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                room.status(), room.training(), layout.id());
+                room.status(), room.training(), layout.id(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         return updated;
+    }
+
+    public synchronized GameRoom setMaxPlayers(UUID gameId, String playerId, int maxPlayers) {
+        GameRoom room = getRoom(gameId, playerId);
+        requireWaiting(room);
+
+        if (!room.hostPlayerId().equals(playerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can change the player limit.");
+        }
+        if (room.training()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Training rooms are solo only.");
+        }
+        requireValidLimit(maxPlayers);
+        if (maxPlayers < room.players().size()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, room.players().size() + " players already joined.");
+        }
+
+        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), room.players(),
+                room.status(), room.training(), room.mapId(), maxPlayers);
+        roomsByCode.put(room.roomCode(), updated);
+        return updated;
+    }
+
+    private void requireValidLimit(int maxPlayers) {
+        if (maxPlayers < GameRoom.MIN_PLAYERS || maxPlayers > GameRoom.MAX_PLAYERS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Player limit must be between " + GameRoom.MIN_PLAYERS + " and " + GameRoom.MAX_PLAYERS + ".");
+        }
     }
 
     private void requireWaiting(GameRoom room) {

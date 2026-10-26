@@ -1,5 +1,5 @@
 import { Button } from '../../../../foundation/components/button/Button';
-import type { JoinedRoom } from '../../api/gameApi';
+import type { JoinedRoom } from '../../api/roomApi';
 import { useRoomSession } from '../../hooks/useRoomSession';
 import { useRoomSetup } from '../../hooks/useRoomSetup';
 import { RoomUnavailable } from './RoomUnavailable';
@@ -7,6 +7,7 @@ import { RoomCode } from './room-code/RoomCode';
 import { PlayerSection } from './player-section/PlayerSection';
 import { RobotSelection } from './robot-section/RobotSelection';
 import { RoomVisibility } from './room-visability/RoomVisibility';
+import { PlayerLimit } from './player-limit/PlayerLimit';
 import { MapSelection } from './map-selection/MapSelection';
 
 interface RoomSessionProps {
@@ -38,6 +39,14 @@ export function RoomSession(props: RoomSessionProps) {
 
       <RoomCode roomCode={room.roomCode} />
       {isHost && <RoomVisibility publicRoom={Boolean(room.publicRoom)} disabled={busy} onChange={setup.changeVisibility} />}
+      {isHost && (
+        <PlayerLimit
+          value={room.maxPlayers ?? 6}
+          minimum={room.players.length}
+          disabled={busy}
+          onChange={setup.changeMaxPlayers}
+        />
+      )}
       <PlayerSection room={room} />
       <MapSelection
         room={room}

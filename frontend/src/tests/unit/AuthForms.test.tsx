@@ -50,6 +50,26 @@ beforeEach(() => {
 });
 
 describe('LoginPage', () => {
+  it('asks for a required email and a hidden password', () => {
+    renderAt(<LoginPage />);
+
+    expect(screen.getByLabelText('Email Address')).toHaveAttribute('type', 'email');
+    expect(screen.getByLabelText('Email Address')).toBeRequired();
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Password')).toBeRequired();
+    expect(screen.getByRole('button', { name: 'Log In' })).toHaveAttribute('type', 'submit');
+  });
+
+  it('does not sign in until the player presses Log In', async () => {
+    renderAt(<LoginPage />);
+
+    await userEvent.type(screen.getByLabelText('Email Address'), 'ada@example.com');
+    await userEvent.type(screen.getByLabelText('Password'), 's3cret!');
+
+    expect(neon.signIn.email).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status', { name: 'Current location' })).not.toBeInTheDocument();
+  });
+
   it('signs in with the typed credentials and opens the main menu', async () => {
     vi.mocked(neon.signIn.email).mockResolvedValue({ data: {}, error: null } as never);
     renderAt(<LoginPage />);

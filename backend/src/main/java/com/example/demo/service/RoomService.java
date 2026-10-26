@@ -18,6 +18,8 @@ public interface RoomService {
 
     GameRoom createRoom(String playerName, String playerId, boolean training);
 
+    GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers);
+
     GameRoom joinRoom(String roomCode, String playerName, String playerId);
 
     GameRoom getRoom(UUID gameId, String playerId);
@@ -31,6 +33,8 @@ public interface RoomService {
     GameRoom selectStart(UUID gameId, String playerId, Position position, String mapId);
 
     GameRoom selectMap(UUID gameId, String playerId, String mapId);
+
+    GameRoom setMaxPlayers(UUID gameId, String playerId, int maxPlayers);
 
     GameRoom getRoomByGameId(UUID gameId);
 }

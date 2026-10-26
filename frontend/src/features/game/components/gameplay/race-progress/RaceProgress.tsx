@@ -1,4 +1,4 @@
-import type { JoinedRoom } from '../../../api/gameApi';
+import type { JoinedRoom } from '../../../api/roomApi';
 import type { CheckpointProgressDto } from '../../../types/GameStateDto';
 import { rankRacePlayers } from '../../../data/raceStandings';
 import { RacePlayerWidget } from './RacePlayerWidget';

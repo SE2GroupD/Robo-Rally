@@ -1,4 +1,4 @@
-import type { JoinedRoom } from '../../api/gameApi';
+import type { JoinedRoom } from '../../api/roomApi';
 import type { BoardStateDto } from '../../types/GameStateDto';
 interface RoundStatusProps {
   state: BoardStateDto;

@@ -16,7 +16,8 @@ public record RoomResponse(
         List<RoomPlayer> players,
         String mapId,
         List<Tile> startBoardConfig,
-        boolean publicRoom) {
+        boolean publicRoom,
+        int maxPlayers) {
 
     public static RoomResponse forPlayer(GameRoom room, String securePlayerId) {
         return forPlayer(room, securePlayerId, List.of());
@@ -36,6 +37,7 @@ public record RoomResponse(
                 room.players(),
                 room.mapId(),
                 startBoardConfig,
-                publicRoom);
+                publicRoom,
+                room.maxPlayers());
     }
 }

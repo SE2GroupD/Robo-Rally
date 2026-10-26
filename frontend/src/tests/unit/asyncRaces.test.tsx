@@ -1,13 +1,8 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
-import type * as RoomApi from '../../features/game/api/gameApi';
-import {
-  fetchBoardState,
-  fetchMaps,
-  fetchRoom,
-  listPublicRooms,
-  RoomRequestError,
-  type JoinedRoom,
-} from '../../features/game/api/gameApi';
+import type * as GameApi from '../../features/game/api/gameApi';
+import type * as RoomApi from '../../features/game/api/roomApi';
+import { fetchBoardState, fetchMaps } from '../../features/game/api/gameApi';
+import { fetchRoom, listPublicRooms, RoomRequestError, type JoinedRoom } from '../../features/game/api/roomApi';
 import { useGameState } from '../../features/game/hooks/useGameState';
 import { useMapCatalog } from '../../features/game/hooks/useMapCatalog';
 import { useRoomSession } from '../../features/game/hooks/useRoomSession';
@@ -15,9 +10,12 @@ import { StartPlatformPage } from '../../features/game/pages/StartPlatformPage';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
 
 vi.mock('../../features/game/api/gameApi', async (original) => ({
-  ...(await original<typeof RoomApi>()),
+  ...(await original<typeof GameApi>()),
   fetchBoardState: vi.fn(),
   fetchMaps: vi.fn(),
+}));
+vi.mock('../../features/game/api/roomApi', async (original) => ({
+  ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
   listPublicRooms: vi.fn(),
 }));
