@@ -300,7 +300,7 @@ class RoomServiceTests {
         assertNotNull(started.players().getFirst().startPosition());
     }
     @Test
-    void listsOnlyWaitingPublicRoomsWithAvailableSpace() {
+    void listsWaitingPublicRoomsIncludingFullOnes() {
         PublicRoomService publicRooms = new PublicRoomServiceImpl(service);
         GameRoom publicRoom = service.createRoom("Host", hostId);
         publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
@@ -314,7 +314,7 @@ class RoomServiceTests {
         for (int index = 1; index < 6; index++) {
             publicRooms.joinPublicRoom(publicRoom.gameId(), "Guest " + index, "guest-" + index);
         }
-        assertTrue(publicRooms.listPublicRooms().isEmpty());
+        assertEquals(6, publicRooms.listPublicRooms().getFirst().room().players().size());
         assertEquals(409, assertThrows(ResponseStatusException.class,
                 () -> publicRooms.joinPublicRoom(publicRoom.gameId(), "Late guest", "late-guest")).getStatusCode().value());
     }

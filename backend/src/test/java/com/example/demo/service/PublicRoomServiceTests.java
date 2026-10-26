@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.exception.RoomFullException;
 import com.example.demo.model.GameRoom;
 import com.example.demo.model.RoomPlayer;
 import com.example.demo.model.RoomStatus;
@@ -16,9 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PublicRoomServiceTests {
@@ -69,12 +68,11 @@ class PublicRoomServiceTests {
     }
 
     @Test
-    void listingHidesStartedFullAndClosedRoomsAndSortsByNameThenCode() {
+    void listingHidesStartedAndClosedRoomsAndSortsByNameThenCode() {
         created("BBBBBB", 2, RoomStatus.WAITING, "alpha");
         created("AAAAAA", 1, RoomStatus.WAITING, "Alpha");
         created("CCCCCC", 1, RoomStatus.WAITING, "beta");
         created("DDDDDD", 1, RoomStatus.STARTED, "started");
-        created("EEEEEE", 6, RoomStatus.WAITING, "full");
         GameRoom closed = created("FFFFFF", 1, RoomStatus.WAITING, "closed");
         when(rooms.getRoomByGameId(closed.gameId())).thenReturn(null);
 
@@ -95,12 +93,24 @@ class PublicRoomServiceTests {
     }
 
     @Test
-    void fullRoomsRejectNewPlayersButLetMembersRejoin() {
+    void fullRoomsAreRejectedByTheSharedJoinFlow() {
         GameRoom room = created("AAAAAA", 6, RoomStatus.WAITING, "full");
-        when(rooms.joinRoom(anyString(), anyString(), anyString())).thenReturn(room);
+        when(rooms.joinRoom("AAAAAA", "Guest", "guest")).thenThrow(new RoomFullException(6, 6));
+        when(rooms.joinRoom("AAAAAA", "P3", "p3")).thenReturn(room);
 
         assertStatus(409, () -> publicRooms.joinPublicRoom(room.gameId(), "Guest", "guest"));
         assertEquals(room, publicRooms.joinPublicRoom(room.gameId(), "P3", "p3"));
-        verify(rooms).joinRoom("AAAAAA", "P3", "p3");
+    }
+
+    @Test
+    void fullRoomsStayListedWithTheirLimit() {
+        GameRoom room = created("AAAAAA", 3, RoomStatus.WAITING, "small");
+        GameRoom limited = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), room.players(),
+                RoomStatus.WAITING, false, null, 3);
+        when(rooms.getRoomByGameId(room.gameId())).thenReturn(limited);
+
+        var listed = publicRooms.listPublicRooms();
+        assertEquals(1, listed.size());
+        assertEquals(3, listed.getFirst().room().maxPlayers());
     }
 }

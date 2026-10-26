@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.exception.RoomFullException;
 import com.example.demo.model.GameRoom;
 import com.example.demo.model.Position;
 import com.example.demo.model.Tile;
@@ -107,8 +108,10 @@ public class RoomServiceImpl implements RoomService {
             return room;
         }
 
-        if (room.players().size() >= spawnPositions(room).size()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This room has no free start tiles.");
+        // A map with fewer start tiles than the host's limit fills up early.
+        int capacity = Math.min(room.maxPlayers(), spawnPositions(room).size());
+        if (room.players().size() >= capacity) {
+            throw new RoomFullException(room.players().size(), capacity);
         }
 
         var players = new ArrayList<>(room.players());
