@@ -62,9 +62,14 @@ public class RoomServiceImpl implements RoomService {
     }
 
     public synchronized GameRoom createRoom(String playerName, String playerId, boolean training) {
+        return createRoom(playerName, playerId, training, GameRoom.MAX_PLAYERS);
+    }
+
+    public synchronized GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers) {
         if (playerName == null || playerName.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Player name is required.");
         }
+        requireValidLimit(maxPlayers);
 
         String code;
         do {
@@ -73,7 +78,7 @@ public class RoomServiceImpl implements RoomService {
 
         // Use the actual JWT subject instead of generating a random UUID
         RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null);
-        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().id());
+        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().id(), maxPlayers);
         roomsByCode.put(code, room);
         return room;
     }
@@ -275,10 +280,7 @@ public class RoomServiceImpl implements RoomService {
         if (room.training()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Training rooms are solo only.");
         }
-        if (maxPlayers < GameRoom.MIN_PLAYERS || maxPlayers > GameRoom.MAX_PLAYERS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Player limit must be between " + GameRoom.MIN_PLAYERS + " and " + GameRoom.MAX_PLAYERS + ".");
-        }
+        requireValidLimit(maxPlayers);
         if (maxPlayers < room.players().size()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, room.players().size() + " players already joined.");
         }
@@ -287,6 +289,13 @@ public class RoomServiceImpl implements RoomService {
                 room.status(), room.training(), room.mapId(), maxPlayers);
         roomsByCode.put(room.roomCode(), updated);
         return updated;
+    }
+
+    private void requireValidLimit(int maxPlayers) {
+        if (maxPlayers < GameRoom.MIN_PLAYERS || maxPlayers > GameRoom.MAX_PLAYERS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Player limit must be between " + GameRoom.MIN_PLAYERS + " and " + GameRoom.MAX_PLAYERS + ".");
+        }
     }
 
     private void requireWaiting(GameRoom room) {

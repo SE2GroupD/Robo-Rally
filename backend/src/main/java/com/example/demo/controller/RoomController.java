@@ -44,7 +44,8 @@ public class RoomController {
             @RequestBody CreateRoomRequest request,
             @AuthenticationPrincipal Jwt jwt) {
 
-        GameRoom room = roomService.createRoom(request.playerName(), jwt.getSubject(), Boolean.TRUE.equals(request.training()));
+        int maxPlayers = request.maxPlayers() != null ? request.maxPlayers() : GameRoom.MAX_PLAYERS;
+        GameRoom room = roomService.createRoom(request.playerName(), jwt.getSubject(), Boolean.TRUE.equals(request.training()), maxPlayers);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(responseFor(room, room.hostPlayerId()));
     }

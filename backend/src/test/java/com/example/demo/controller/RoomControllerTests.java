@@ -402,4 +402,23 @@ class RoomControllerTests {
                         .andExpect(status().isConflict())
                         .andExpect(jsonPath("$.error").value("ROOM_FULL"));
         }
+
+        @Test
+        void createRoomUsesTheChosenPlayerLimit() throws Exception {
+                currentMockSubject = hostId;
+                mvc.perform(post("/api/games")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Host\",\"maxPlayers\":4}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.maxPlayers").value(4));
+                mvc.perform(post("/api/games")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Host\"}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.maxPlayers").value(6));
+                mvc.perform(post("/api/games")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Host\",\"maxPlayers\":7}"))
+                        .andExpect(status().isBadRequest());
+        }
 }

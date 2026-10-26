@@ -358,6 +358,16 @@ class RoomServiceTests {
     }
 
     @Test
+    void hostChoosesThePlayerLimitWhenCreatingARoom() {
+        assertEquals(3, service.createRoom("Host", hostId, false, 3).maxPlayers());
+        assertEquals(2, service.createRoom("Host", "host-2", false, 2).maxPlayers());
+        for (int invalid : new int[] {1, 7}) {
+            assertEquals(400, assertThrows(ResponseStatusException.class,
+                    () -> service.createRoom("Host", "host-3", false, invalid)).getStatusCode().value());
+        }
+    }
+
+    @Test
     void hostCanChangeThePlayerLimitWhileWaiting() {
         GameRoom room = service.createRoom("Host", hostId);
         service.joinRoom(room.roomCode(), "Guest", guestId);

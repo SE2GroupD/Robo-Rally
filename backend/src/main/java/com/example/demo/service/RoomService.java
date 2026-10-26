@@ -18,6 +18,8 @@ public interface RoomService {
 
     GameRoom createRoom(String playerName, String playerId, boolean training);
 
+    GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers);
+
     GameRoom joinRoom(String roomCode, String playerName, String playerId);
 
     GameRoom getRoom(UUID gameId, String playerId);
