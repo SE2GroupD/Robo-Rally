@@ -58,3 +58,39 @@ body {
     animation: none;
   }
 }
+
+@keyframes weasel-choice-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes weasel-choice-glow {
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(246, 201, 69, 0.25),
+      0 0 48px rgba(246, 201, 69, 0.45),
+      0 24px 60px rgba(0, 0, 0, 0.8);
+  }
+}
+
+.weasel-choice-dialog[open] {
+  box-shadow:
+    0 0 0 2px rgba(246, 201, 69, 0.15),
+    0 0 28px rgba(246, 201, 69, 0.3),
+    0 24px 60px rgba(0, 0, 0, 0.8);
+  animation:
+    weasel-choice-enter 260ms ease-out,
+    weasel-choice-glow 1.8s ease-in-out 260ms infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weasel-choice-dialog[open] {
+    animation: none;
+  }
+}
