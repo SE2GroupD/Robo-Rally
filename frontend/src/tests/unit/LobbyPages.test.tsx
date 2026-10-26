@@ -197,7 +197,7 @@ describe('JoinBattlePage', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Arena's full!");
-    expect(alert).toHaveTextContent('All 4 seats are taken (4 / 4). Ask the host to make room, or find another battle.');
+    expect(alert).toHaveTextContent('All seats are taken. Ask the host to make room, or find another battle.');
 
     await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(onJoined).toHaveBeenCalledWith(joined);

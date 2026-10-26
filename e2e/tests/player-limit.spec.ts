@@ -20,7 +20,7 @@ test('the host limits the room, a late pilot is told it is full, and the game st
     await late.page.getByRole('button', { name: 'Join Room' }).click();
     const alert = late.page.getByRole('alert');
     await expect(alert).toContainText("Arena's full!");
-    await expect(alert).toContainText('All 2 seats are taken (2 / 2).');
+    await expect(alert).toContainText('All seats are taken. Ask the host to make room, or find another battle.');
   });
 
   await test.step('the host raises the limit and cannot go below the players in the room', async () => {

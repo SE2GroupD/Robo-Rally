@@ -88,9 +88,7 @@ export class RoomFullError extends Error {
   readonly maxPlayers: number;
 
   constructor(playerCount: number, maxPlayers: number) {
-    super(
-      `All ${maxPlayers} seats are taken (${playerCount} / ${maxPlayers}). Ask the host to make room, or find another battle.`,
-    );
+    super('All seats are taken. Ask the host to make room, or find another battle.');
     this.playerCount = playerCount;
     this.maxPlayers = maxPlayers;
   }
