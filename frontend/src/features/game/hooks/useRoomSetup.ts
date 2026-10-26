@@ -1,13 +1,24 @@
 import { useState } from 'react';
 import { roomStartBlockReason } from '../data/roomReadiness';
-import { startRoom, setRoomVisibility, setMaxPlayers, selectRobot, updateRoomSetup, RoomRequestError } from '../api/roomApi';
+import {
+  startRoom,
+  setRoomVisibility,
+  setMaxPlayers,
+  selectRobot,
+  setRobotName,
+  updateRoomSetup,
+  RoomRequestError,
+} from '../api/roomApi';
 import type { useRoomSession } from './useRoomSession';
 
 export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
   const { room, runAction, setError } = session;
   const [setupError, setSetupError] = useState('');
+  const [robotNameError, setRobotNameError] = useState('');
   const isHost = room.playerId === room.hostPlayerId;
-  const selectedAvatarId = room.players.find((player) => player.playerId === room.playerId)?.avatarId ?? null;
+  const currentPlayer = room.players.find((player) => player.playerId === room.playerId);
+  const selectedAvatarId = currentPlayer?.avatarId ?? null;
+  const robotName = currentPlayer?.robotName ?? '';
   const takenAvatarIds = room.players
     .filter((player) => player.playerId !== room.playerId && player.avatarId !== null)
     .map((player) => player.avatarId as number);
@@ -50,6 +61,22 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
         );
       },
     );
+  const renameRobot = (name: string) => {
+    setRobotNameError('');
+    return runAction(
+      () => setRobotName(room, name),
+      (cause) => {
+        const status = cause instanceof RoomRequestError ? cause.status : 0;
+        setRobotNameError(
+          status === 400
+            ? 'Robot name must be 1 to 20 characters.'
+            : status === 409
+              ? 'Another robot in this room already has that name.'
+              : 'Could not rename your robot. Please try again.',
+        );
+      },
+    );
+  };
   const updateSetup = (
     action: 'map' | 'start-tile',
     value: { mapId: string } | { mapId: string; position: { x: number; y: number } | null },
@@ -70,12 +97,15 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     isHost,
     selectedAvatarId,
     takenAvatarIds,
+    robotName,
+    robotNameError,
     setupError,
     startBlockReason,
     start,
     changeVisibility,
     changeMaxPlayers,
     chooseRobot,
+    renameRobot,
     updateSetup,
   };
 }

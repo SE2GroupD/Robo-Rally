@@ -1,7 +1,14 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type * as RoomApi from '../../features/game/api/roomApi';
-import { fetchRoom, RoomRequestError, setMaxPlayers, updateRoomSetup, type JoinedRoom } from '../../features/game/api/roomApi';
+import {
+  fetchRoom,
+  RoomRequestError,
+  setMaxPlayers,
+  setRobotName,
+  updateRoomSetup,
+  type JoinedRoom,
+} from '../../features/game/api/roomApi';
 import { RoomSession } from '../../features/game/components/room/RoomSession';
 import { MapSelection } from '../../features/game/components/room/map-selection/MapSelection';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
@@ -15,6 +22,7 @@ vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
   setMaxPlayers: vi.fn(),
+  setRobotName: vi.fn(),
   updateRoomSetup: vi.fn(),
 }));
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
@@ -123,4 +131,52 @@ it('explains why a limit change was rejected', async () => {
   await waitFor(() =>
     expect(screen.getByRole('alert')).toHaveTextContent('Could not change the player limit. Please try again.'),
   );
+});
+
+it('shows each player together with their robot name', () => {
+  render(
+    <RoomSession
+      initialRoom={{ ...room, players: [{ ...room.players[0], robotName: 'Smash Bot' }, room.players[1]] }}
+      onLeft={vi.fn()}
+    />,
+  );
+  expect(screen.getByText('Host – Smash Bot')).toBeInTheDocument();
+});
+
+it('renames the robot and shows the saved name', async () => {
+  const named = { ...room, players: [{ ...room.players[0], robotName: 'Hammer Bot' }, room.players[1]] };
+  vi.mocked(setRobotName).mockResolvedValue({
+    ...named,
+    players: [{ ...named.players[0], robotName: 'Rusty' }, named.players[1]],
+  });
+  render(<RoomSession initialRoom={named} onLeft={vi.fn()} />);
+
+  const input = screen.getByRole('textbox', { name: 'Robot name' });
+  expect(input).toHaveValue('Hammer Bot');
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await userEvent.clear(input);
+  await userEvent.type(input, ' Rusty {Enter}');
+
+  expect(setRobotName).toHaveBeenCalledWith(named, ' Rusty ');
+  expect(await screen.findByText('Host – Rusty')).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Robot name' })).toHaveValue('Rusty');
+});
+
+it('explains why a robot name was rejected', async () => {
+  vi.mocked(setRobotName)
+    .mockRejectedValueOnce(new RoomRequestError('Bad request', 400))
+    .mockRejectedValueOnce(new RoomRequestError('Conflict', 409))
+    .mockRejectedValueOnce(new Error('offline'));
+  render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
+
+  const input = screen.getByRole('textbox', { name: 'Robot name' });
+  await userEvent.type(input, '   ');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Robot name must be 1 to 20 characters.');
+  expect(input).toHaveAccessibleDescription('Robot name must be 1 to 20 characters.');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Another robot in this room already has that name.'));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not rename your robot. Please try again.'));
 });

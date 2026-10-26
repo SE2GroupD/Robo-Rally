@@ -39,7 +39,7 @@ test('each pilot is told over WebSocket when the other one locks in', async ({ b
     await programAndLockIn(host.page);
     await expect.poll(() => readyEventFor(guestFrames, host)).toBeTruthy();
     await expect(
-      guest.page.getByRole('complementary', { name: 'Race standings' }).getByRole('button', { name: /^Swift Host, .*Ready$/ }),
+      guest.page.getByRole('complementary', { name: 'Race standings' }).getByRole('button', { name: /^Swift Host – Hammer Bot, .*Ready$/ }),
     ).toBeVisible();
   });
 

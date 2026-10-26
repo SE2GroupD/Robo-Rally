@@ -6,6 +6,7 @@ import com.example.demo.dto.JoinPublicRoomRequest;
 import com.example.demo.dto.PublicRoomResponse;
 import com.example.demo.dto.JoinRoomRequest;
 import com.example.demo.dto.MaxPlayersRequest;
+import com.example.demo.dto.RobotNameRequest;
 import com.example.demo.dto.RoomResponse;
 import com.example.demo.dto.SelectRobotRequest;
 import com.example.demo.dto.SelectStartRequest;
@@ -144,6 +145,15 @@ public class RoomController {
         GameRoom room = roomService.selectRobot(gameId, playerId, request.avatarId());
 
         return responseFor(room, playerId);
+    }
+
+    @PutMapping("/{gameId}/robot-name")
+    public RoomResponse setRobotName(
+            @PathVariable UUID gameId,
+            @RequestBody RobotNameRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        return responseFor(roomService.setRobotName(gameId, jwt.getSubject(), request.robotName()), jwt.getSubject());
     }
 
     @PostMapping("/{gameId}/start-tile")

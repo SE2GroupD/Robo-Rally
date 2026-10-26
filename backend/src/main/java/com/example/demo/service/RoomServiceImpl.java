@@ -26,6 +26,9 @@ public class RoomServiceImpl implements RoomService {
     private final Map<String, GameRoom> roomsByCode = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
     private static final String CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    // The six robots from the rulebook, one per seat, so a free default always exists.
+    static final List<String> DEFAULT_ROBOT_NAMES = List.of("Hammer Bot", "Hulk x90", "Smash Bot", "Spin Bot", "Twonky", "Zoom Bot");
+    static final int MAX_ROBOT_NAME_LENGTH = 20;
 
     private final MapLayoutService mapLayoutService;
 
@@ -77,7 +80,7 @@ public class RoomServiceImpl implements RoomService {
         } while (roomsByCode.containsKey(code));
 
         // Use the actual JWT subject instead of generating a random UUID
-        RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null);
+        RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null, null, DEFAULT_ROBOT_NAMES.getFirst());
         GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().id(), maxPlayers);
         roomsByCode.put(code, room);
         return room;
@@ -120,7 +123,7 @@ public class RoomServiceImpl implements RoomService {
         }
 
         var players = new ArrayList<>(room.players());
-        players.add(new RoomPlayer(playerId, playerName.strip(), null));
+        players.add(new RoomPlayer(playerId, playerName.strip(), null, null, defaultRobotName(room.players())));
         GameRoom updated = new GameRoom(room.gameId(), code, room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(code, updated);
         return updated;
@@ -156,7 +159,8 @@ public class RoomServiceImpl implements RoomService {
                     player.playerId(),
                     player.playerName(),
                     player.avatarId() != null ? player.avatarId() : 1,
-                    player.startPosition() != null ? player.startPosition() : available.removeFirst()
+                    player.startPosition() != null ? player.startPosition() : available.removeFirst(),
+                    player.robotName()
             )).toList();
         } else {
             if (room.players().size() < 2) {
@@ -206,7 +210,7 @@ public class RoomServiceImpl implements RoomService {
         }
         var players = room.players().stream()
                 .map(player -> player.playerId().equals(playerId)
-                        ? new RoomPlayer(player.playerId(), player.playerName(), avatarId, player.startPosition())
+                        ? new RoomPlayer(player.playerId(), player.playerName(), avatarId, player.startPosition(), player.robotName())
                         : player)
                 .toList();
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
@@ -237,7 +241,7 @@ public class RoomServiceImpl implements RoomService {
         }
 
         var players = room.players().stream().map(player -> player.playerId().equals(playerId)
-                ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), position) : player).toList();
+                ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), position, player.robotName()) : player).toList();
 
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                 room.status(), room.training(), room.mapId(), room.maxPlayers());
@@ -263,11 +267,41 @@ public class RoomServiceImpl implements RoomService {
         }
 
         var players = room.players().stream().map(player ->
-                new RoomPlayer(player.playerId(), player.playerName(), player.avatarId())).toList();
+                new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), null, player.robotName())).toList();
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                 room.status(), room.training(), layout.id(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         return updated;
+    }
+
+    public synchronized GameRoom setRobotName(UUID gameId, String playerId, String robotName) {
+        GameRoom room = getRoom(gameId, playerId);
+        requireWaiting(room);
+
+        String name = robotName == null ? "" : robotName.strip();
+        if (name.isEmpty() || name.codePointCount(0, name.length()) > MAX_ROBOT_NAME_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Robot name must be 1 to " + MAX_ROBOT_NAME_LENGTH + " characters.");
+        }
+        boolean nameTaken = room.players().stream()
+                .anyMatch(player -> !player.playerId().equals(playerId) && name.equalsIgnoreCase(player.robotName()));
+        if (nameTaken) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Another robot in this room is already called " + name + ".");
+        }
+
+        var players = room.players().stream().map(player -> player.playerId().equals(playerId)
+                ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), player.startPosition(), name) : player).toList();
+        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
+                room.status(), room.training(), room.mapId(), room.maxPlayers());
+        roomsByCode.put(room.roomCode(), updated);
+        return updated;
+    }
+
+    private String defaultRobotName(List<RoomPlayer> players) {
+        return DEFAULT_ROBOT_NAMES.stream()
+                .filter(name -> players.stream().noneMatch(player -> name.equalsIgnoreCase(player.robotName())))
+                .findFirst()
+                .orElseThrow();
     }
 
     public synchronized GameRoom setMaxPlayers(UUID gameId, String playerId, int maxPlayers) {
