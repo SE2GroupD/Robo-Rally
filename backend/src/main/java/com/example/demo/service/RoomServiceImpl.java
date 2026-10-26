@@ -113,7 +113,7 @@ public class RoomServiceImpl implements RoomService {
 
         var players = new ArrayList<>(room.players());
         players.add(new RoomPlayer(playerId, playerName.strip(), null));
-        GameRoom updated = new GameRoom(room.gameId(), code, room.hostPlayerId(), players, room.status(), room.training(), room.mapId());
+        GameRoom updated = new GameRoom(room.gameId(), code, room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(code, updated);
         return updated;
     }
@@ -163,7 +163,7 @@ public class RoomServiceImpl implements RoomService {
         }
 
         GameRoom started = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                RoomStatus.STARTED, room.training(), room.mapId());
+                RoomStatus.STARTED, room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), started);
         return started;
     }
@@ -176,7 +176,7 @@ public class RoomServiceImpl implements RoomService {
         } else {
             var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
             roomsByCode.put(room.roomCode(),
-                    new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId()));
+                    new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers()));
         }
     }
 
@@ -201,7 +201,7 @@ public class RoomServiceImpl implements RoomService {
                         ? new RoomPlayer(player.playerId(), player.playerName(), avatarId, player.startPosition())
                         : player)
                 .toList();
-        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId());
+        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         return updated;
     }
@@ -232,7 +232,7 @@ public class RoomServiceImpl implements RoomService {
                 ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), position) : player).toList();
 
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                room.status(), room.training(), room.mapId());
+                room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         return updated;
     }
