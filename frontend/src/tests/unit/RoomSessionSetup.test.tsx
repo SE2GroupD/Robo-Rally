@@ -173,10 +173,79 @@ it('explains why a robot name was rejected', async () => {
   await userEvent.type(input, '   ');
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Robot name must be 1 to 20 characters.');
-  expect(input).toHaveAccessibleDescription('Robot name must be 1 to 20 characters.');
+  expect(input).toHaveAccessibleDescription('Robot name must be 1 to 20 characters. 0/20');
 
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Another robot in this room already has that name.'));
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not rename your robot. Please try again.'));
+});
+
+it('shows the chosen robot on a nameplate with a live character count', async () => {
+  render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
+  const nameplate = screen.getByTestId('robot-nameplate');
+  expect(nameplate.querySelector('img')).toBeInTheDocument();
+
+  const input = screen.getByRole('textbox', { name: 'Robot name' });
+  await userEvent.type(input, '  Rusty  ');
+  expect(screen.getByText('5/20')).not.toHaveClass('text-red-400');
+  await userEvent.type(input, 'x'.repeat(14));
+  expect(screen.getByText('21/20')).toHaveClass('text-red-400');
+});
+
+it('picks a random name without saving it', async () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+  render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
+  const input = screen.getByRole('textbox', { name: 'Robot name' });
+
+  await userEvent.click(screen.getByRole('button', { name: 'Pick a random name' }));
+  expect(input).toHaveValue('Bolt Bandit');
+  // The same name is never picked twice in a row.
+  await userEvent.click(screen.getByRole('button', { name: 'Pick a random name' }));
+  expect(input).toHaveValue('Captain Cog');
+  expect(setRobotName).not.toHaveBeenCalled();
+  random.mockRestore();
+});
+
+it('asks for a robot before its name can be changed', () => {
+  render(<RoomSession initialRoom={{ ...room, playerId: 'guest' }} onLeft={vi.fn()} />);
+  expect(screen.getByText('Pick a robot above first, then give it a name.')).toBeInTheDocument();
+  expect(screen.getByTestId('robot-nameplate').querySelector('img')).toBeNull();
+  expect(screen.getByRole('textbox', { name: 'Robot name' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Pick a random name' })).toBeDisabled();
+});
+
+it('lights up the nameplate when a new name is saved', async () => {
+  vi.mocked(setRobotName).mockResolvedValue({
+    ...room,
+    players: [{ ...room.players[0], robotName: 'Rusty' }, room.players[1]],
+  });
+  render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
+  expect(screen.getByTestId('robot-nameplate')).not.toHaveClass('robot-nameplate-saved');
+
+  await userEvent.type(screen.getByRole('textbox', { name: 'Robot name' }), 'Rusty{Enter}');
+  await waitFor(() => expect(screen.getByTestId('robot-nameplate')).toHaveClass('robot-nameplate-saved'));
+});
+
+it('never offers a name another robot already has', async () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+  const named = {
+    ...room,
+    players: [
+      { ...room.players[0], robotName: 'Hammer Bot' },
+      { ...room.players[1], robotName: 'Bolt Bandit' },
+    ],
+  };
+  render(<RoomSession initialRoom={named} onLeft={vi.fn()} />);
+  const input = screen.getByRole('textbox', { name: 'Robot name' });
+
+  await userEvent.click(screen.getByRole('button', { name: 'Pick a random name' }));
+  expect(input).toHaveValue('Captain Cog');
+
+  await userEvent.clear(input);
+  await userEvent.type(input, ' bolt BANDIT ');
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(input).toHaveAccessibleDescription(expect.stringContaining('Another robot in this room is already called bolt BANDIT.'));
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  random.mockRestore();
 });

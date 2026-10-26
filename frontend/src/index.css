@@ -94,3 +94,20 @@ body {
     animation: none;
   }
 }
+
+@keyframes robot-nameplate-saved {
+  50% {
+    border-color: var(--color-hazard);
+    box-shadow: 0 0 24px rgba(246, 201, 69, 0.45);
+  }
+}
+
+.robot-nameplate-saved {
+  animation: robot-nameplate-saved 900ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .robot-nameplate-saved {
+    animation: none;
+  }
+}
