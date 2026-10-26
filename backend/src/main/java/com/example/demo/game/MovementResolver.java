@@ -25,7 +25,7 @@ public class MovementResolver {
         void onPhaseResolved(int registerNumber, ResolutionPhase phase, Map<Robot, CardType> cardsPlayed);
     }
 
-    /** Resolves a whole round in one go; open choices get their default. */
+    /** Resolves a whole round in one go, for programs that need no choices. */
     public void resolveRound(GameBoard board, Map<Robot, List<CardType>> programmedRegisters,
                              RegisterCallback callback) {
         resolveRound(board, programmedRegisters, callback, () -> true);
@@ -35,9 +35,8 @@ public class MovementResolver {
                              RegisterCallback callback, BooleanSupplier shouldContinue) {
         RoundResolution round = new RoundResolution(programmedRegisters);
         advance(board, round, callback, shouldContinue);
-        while (!round.isFinished()) {
-            round.chooseDefaults();
-            advance(board, round, callback, shouldContinue);
+        if (!round.isFinished()) {
+            throw new IllegalStateException("This round waits for a choice; resolve it with advance().");
         }
     }
 

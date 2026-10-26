@@ -151,23 +151,13 @@ class RoundResolutionTests {
     }
 
     @Test
-    void defaultsTurnLeftForAnyoneStillChoosing() {
-        RoundResolution round = round(program(CardType.WEASEL_ROUTINE), program(CardType.POWER_UP));
-        advance(round);
+    void resolvingAWholeRoundAtOnceRefusesARoundThatNeedsAChoice() {
+        Map<Robot, List<CardType>> programmed = Map.of(weasel, program(CardType.MOVE_1, CardType.WEASEL_ROUTINE));
 
-        round.chooseDefaults();
-        advance(round);
+        var error = assertThrows(IllegalStateException.class, () -> resolver.resolveRound(openBoard, programmed, null));
 
-        assertTrue(round.isFinished());
-        assertEquals(Direction.NORTH, weasel.getDirection());
-    }
-
-    @Test
-    void resolvingAWholeRoundAtOnceUsesTheDefaultChoice() {
-        resolver.resolveRound(openBoard, Map.of(weasel, program(CardType.MOVE_1, CardType.WEASEL_ROUTINE, CardType.MOVE_1)), null);
-
-        assertEquals(Direction.NORTH, weasel.getDirection());
-        assertEquals(new Position(2, 0), weasel.getPosition());
+        assertEquals("This round waits for a choice; resolve it with advance().", error.getMessage());
+        assertEquals(new Position(2, 1), weasel.getPosition());
     }
 
     @Test

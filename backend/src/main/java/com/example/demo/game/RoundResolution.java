@@ -21,9 +21,6 @@ public class RoundResolution {
     public static final List<CardType> WEASEL_OPTIONS =
             List.of(CardType.TURN_LEFT, CardType.TURN_RIGHT, CardType.U_TURN);
 
-    /** Picked for a player who doesn't choose in time (hook for the US54 timer). */
-    public static final CardType WEASEL_DEFAULT = CardType.TURN_LEFT;
-
     private final Map<Robot, List<CardType>> programmed;
     private final Map<Robot, CardType> lastEffective = new HashMap<>(); // for AGAIN
     private final Map<Robot, CardType> choices = new HashMap<>(); // for the upcoming register
@@ -59,11 +56,6 @@ public class RoundResolution {
             throw new IllegalArgumentException("Weasel Routine can only turn left, turn right or U-turn.");
         }
         choices.put(robot, choice);
-    }
-
-    /** Makes the default choice for everyone still deciding. */
-    public void chooseDefaults() {
-        waitingFor().forEach(robot -> choices.put(robot, WEASEL_DEFAULT));
     }
 
     /** A player left: their robot stops taking part (and stops being waited for). */
