@@ -7,20 +7,17 @@ interface PlayerLimitProps {
   /** Limits below this (the players already in the room) cannot be chosen. */
   minimum?: number;
   disabled: boolean;
+  /** Draws the bordered panel used in the lobby; the setup step shows it without a frame. */
+  framed?: boolean;
   onChange: (maxPlayers: number) => void;
 }
 
-export function PlayerLimit({ value, minimum = 0, disabled, onChange }: PlayerLimitProps) {
+export function PlayerLimit({ value, minimum = 0, disabled, framed = true, onChange }: PlayerLimitProps) {
   return (
-    <section className="rounded border border-metal-light p-4" aria-labelledby="player-limit-heading">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="player-limit-heading" className="m-0 text-lg font-bold">
-          Squad size
-        </h2>
-        <p className="m-0 text-sm text-text-muted" aria-live="polite">
-          {value} pilots max, you included.
-        </p>
-      </div>
+    <section className={cn(framed && 'rounded border border-metal-light p-4')} aria-labelledby="player-limit-heading">
+      <h2 id="player-limit-heading" className="m-0 text-lg font-bold">
+        Squad size
+      </h2>
       <fieldset className="m-0 mt-3 grid grid-cols-5 gap-2 border-0 p-0" aria-label="Squad size">
         {PLAYER_LIMITS.map((limit) => {
           const selected = value === limit;
