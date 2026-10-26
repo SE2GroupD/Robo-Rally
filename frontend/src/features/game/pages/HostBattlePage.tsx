@@ -37,6 +37,9 @@ export function HostBattlePage({ username, room, isCreating, error, onCreate, on
         <RoomSession initialRoom={room} onLeft={onBack} onRoomChange={onRoomChange} />
       ) : (
         <>
+          <p className="m-0 text-center text-text-muted">
+            Choose how many pilots can join. You can change it until the battle starts.
+          </p>
           <PlayerLimit value={maxPlayers} disabled={isCreating} onChange={setMaxPlayers} />
           {isCreating && <output>Creating room…</output>}
           {error && (
