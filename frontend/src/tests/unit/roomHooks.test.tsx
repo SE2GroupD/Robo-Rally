@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type * as RoomApi from '../../features/game/api/gameApi';
+import type * as RoomApi from '../../features/game/api/roomApi';
 import {
   createRoom,
   leaveRoom,
@@ -10,12 +10,12 @@ import {
   updateRoomSetup,
   type CreatedRoom,
   type JoinedRoom,
-} from '../../features/game/api/gameApi';
+} from '../../features/game/api/roomApi';
 import { useRoomSetup } from '../../features/game/hooks/useRoomSetup';
 import { useRoomManager } from '../../features/game/hooks/useRoomManager';
 import type { useRoomSession } from '../../features/game/hooks/useRoomSession';
 
-vi.mock('../../features/game/api/gameApi', async (original) => ({
+vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   createRoom: vi.fn(),
   leaveRoom: vi.fn(),

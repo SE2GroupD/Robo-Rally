@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
-import { createRoom, leaveRoom, startRoom, type CreatedRoom, type JoinedRoom } from '../api/gameApi';
+import { createRoom, leaveRoom, startRoom, type CreatedRoom, type JoinedRoom } from '../api/roomApi';
 
 interface UseRoomManagerOptions {
   username?: string;

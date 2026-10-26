@@ -1,4 +1,4 @@
-import type { JoinedRoom } from '../api/gameApi';
+import type { JoinedRoom } from '../api/roomApi';
 
 export function roomStartBlockReason(players: JoinedRoom['players']): string | null {
   if (players.length < 2) return 'Waiting for at least 2 players to join.';

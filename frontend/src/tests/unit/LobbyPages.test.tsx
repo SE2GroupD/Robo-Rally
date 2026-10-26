@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import type * as RoomApi from '../../features/game/api/gameApi';
+import type * as RoomApi from '../../features/game/api/roomApi';
 import {
   joinPublicRoom,
   joinRoom,
@@ -9,11 +9,11 @@ import {
   RoomFullError,
   type JoinedRoom,
   type PublicRoom,
-} from '../../features/game/api/gameApi';
+} from '../../features/game/api/roomApi';
 import { StartPlatformPage } from '../../features/game/pages/StartPlatformPage';
 import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
 
-vi.mock('../../features/game/api/gameApi', async (original) => ({
+vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   listPublicRooms: vi.fn(),
   joinPublicRoom: vi.fn(),

@@ -1,5 +1,5 @@
 import { Button } from '../../../../foundation/components/button/Button';
-import type { JoinedRoom } from '../../api/gameApi';
+import type { JoinedRoom } from '../../api/roomApi';
 import { useRoomSession } from '../../hooks/useRoomSession';
 import { useRoomSetup } from '../../hooks/useRoomSetup';
 import { RoomUnavailable } from './RoomUnavailable';

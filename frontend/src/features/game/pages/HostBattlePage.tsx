@@ -6,7 +6,7 @@ import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
 import { PlayerLimit } from '../components/room/player-limit/PlayerLimit';
 import { RobotLineup } from '../components/room/player-limit/RobotLineup';
-import type { CreatedRoom, JoinedRoom } from '../api/gameApi';
+import type { CreatedRoom, JoinedRoom } from '../api/roomApi';
 
 const DEFAULT_PLAYER_LIMIT = 6;
 

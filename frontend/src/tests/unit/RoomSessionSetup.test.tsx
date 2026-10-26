@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type * as RoomApi from '../../features/game/api/gameApi';
-import { fetchRoom, RoomRequestError, setMaxPlayers, updateRoomSetup, type JoinedRoom } from '../../features/game/api/gameApi';
+import type * as RoomApi from '../../features/game/api/roomApi';
+import { fetchRoom, RoomRequestError, setMaxPlayers, updateRoomSetup, type JoinedRoom } from '../../features/game/api/roomApi';
 import { RoomSession } from '../../features/game/components/room/RoomSession';
 import { MapSelection } from '../../features/game/components/room/map-selection/MapSelection';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
@@ -11,7 +11,7 @@ const secondMap = { ...defaultMapLayout, id: 'second', name: 'Second Course' };
 vi.mock('../../features/game/hooks/useMapCatalog', () => ({
   useMapCatalog: () => ({ maps: [defaultMapLayout, secondMap], loading: false, error: '', retry: vi.fn() }),
 }));
-vi.mock('../../features/game/api/gameApi', async (original) => ({
+vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
   setMaxPlayers: vi.fn(),

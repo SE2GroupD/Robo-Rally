@@ -6,7 +6,7 @@ import { TextInput } from '../../../foundation/components/text-input/TextInput';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
 import { JoinAlert } from '../components/room/join-alert/JoinAlert';
-import { joinRoom, RoomFullError, type JoinedRoom } from '../api/gameApi';
+import { joinRoom, RoomFullError, type JoinedRoom } from '../api/roomApi';
 
 interface JoinBattlePageProps {
   username: string;

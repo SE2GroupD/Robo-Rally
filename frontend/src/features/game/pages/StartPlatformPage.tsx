@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
-import { joinPublicRoom, listPublicRooms, type JoinedRoom, type PublicRoom } from '../api/gameApi';
+import { joinPublicRoom, listPublicRooms, type JoinedRoom, type PublicRoom } from '../api/roomApi';
 
 interface StartPlatformPageProps {
   username: string;

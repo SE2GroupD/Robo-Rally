@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { roomStartBlockReason } from '../data/roomReadiness';
-import { startRoom, setRoomVisibility, setMaxPlayers, selectRobot, updateRoomSetup, RoomRequestError } from '../api/gameApi';
+import { startRoom, setRoomVisibility, setMaxPlayers, selectRobot, updateRoomSetup, RoomRequestError } from '../api/roomApi';
 import type { useRoomSession } from './useRoomSession';
 
 export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {

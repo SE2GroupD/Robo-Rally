@@ -1,5 +1,5 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import type * as RoomApi from '../../features/game/api/gameApi';
+import type * as GameApi from '../../features/game/api/gameApi';
 import { fetchBoardState } from '../../features/game/api/gameApi';
 import { MapCarusel } from '../../features/game/components/room/map-selection/MapCarusel';
 import { useGameState } from '../../features/game/hooks/useGameState';
@@ -7,7 +7,7 @@ import type { BoardStateDto } from '../../features/game/types/GameStateDto';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 
 vi.mock('../../features/game/api/gameApi', async (original) => ({
-  ...(await original<typeof RoomApi>()),
+  ...(await original<typeof GameApi>()),
   fetchBoardState: vi.fn(),
 }));
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));

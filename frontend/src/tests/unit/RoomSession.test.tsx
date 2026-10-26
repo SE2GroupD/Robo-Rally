@@ -2,27 +2,31 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { HostBattlePage } from '../../features/game/pages/HostBattlePage';
 import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
 import { useState } from 'react';
-import type * as RoomApi from '../../features/game/api/gameApi';
+import type * as GameApi from '../../features/game/api/gameApi';
+import type * as RoomApi from '../../features/game/api/roomApi';
 import { act, render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomSession } from '../../features/game/components/room/RoomSession';
+import { fetchBoardState } from '../../features/game/api/gameApi';
 import {
   fetchRoom,
-  fetchBoardState,
   startRoom,
   setRoomVisibility,
   selectRobot,
   leaveRoom,
   RoomRequestError,
   type JoinedRoom,
-} from '../../features/game/api/gameApi';
+} from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
 
 vi.mock('../../features/game/api/gameApi', async (original) => ({
+  ...(await original<typeof GameApi>()),
+  fetchBoardState: vi.fn(),
+}));
+vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
-  fetchBoardState: vi.fn(),
   startRoom: vi.fn(),
   setRoomVisibility: vi.fn(),
   selectRobot: vi.fn(),

@@ -1,11 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type * as RoomApi from '../../features/game/api/gameApi';
+import type * as GameApi from '../../features/game/api/gameApi';
 import { fetchPlayerHand, submitProgramRegister } from '../../features/game/api/gameApi';
 import { useProgramming } from '../../features/game/hooks/useProgramming';
 import type { PlayerHandDto } from '../../features/game/types/PlayerHandDto';
 
 vi.mock('../../features/game/api/gameApi', async (original) => ({
-  ...(await original<typeof RoomApi>()),
+  ...(await original<typeof GameApi>()),
   fetchPlayerHand: vi.fn(),
   submitProgramRegister: vi.fn(),
 }));

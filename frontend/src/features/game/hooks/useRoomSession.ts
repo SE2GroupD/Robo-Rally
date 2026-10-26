@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../api/gameApi';
+import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../api/roomApi';
 
 interface RoomSessionOptions {
   initialRoom: JoinedRoom;
