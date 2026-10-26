@@ -1,0 +1,124 @@
+package com.example.demo.controller;
+
+import com.example.demo.dto.BoardStateDto;
+import com.example.demo.dto.PlayerHandDto;
+import com.example.demo.dto.ProgramRegisterDto;
+import com.example.demo.model.CardType;
+import com.example.demo.service.GameService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.support.WebDataBinderFactory;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.method.support.ModelAndViewContainer;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class GameControllerEndpointTests {
+
+    private final GameService service = mock(GameService.class);
+    private final UUID roomId = UUID.randomUUID();
+    private final List<CardType> program = List.of(
+            CardType.MOVE_1, CardType.MOVE_2, CardType.TURN_LEFT, CardType.MOVE_3, CardType.U_TURN);
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        HandlerMethodArgumentResolver principalResolver = new HandlerMethodArgumentResolver() {
+            @Override
+            public boolean supportsParameter(MethodParameter parameter) {
+                return parameter.hasParameterAnnotation(AuthenticationPrincipal.class);
+            }
+
+            @Override
+            public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
+                                          NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
+                return JwtMockFactory.createJwt("player-1");
+            }
+        };
+        mvc = MockMvcBuilders.standaloneSetup(new GameController(service), new HealthController())
+                .setCustomArgumentResolvers(principalResolver)
+                .build();
+    }
+
+    @Test
+    void handIsReturnedForTheAuthenticatedPlayer() throws Exception {
+        when(service.getPlayerHand(roomId, "player-1"))
+                .thenReturn(new PlayerHandDto("player-1", program, 11, 0, List.of(), false));
+
+        mvc.perform(get("/api/game/" + roomId + "/hand"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.playerId").value("player-1"))
+                .andExpect(jsonPath("$.cards.length()").value(5))
+                .andExpect(jsonPath("$.drawPileCount").value(11));
+    }
+
+    @Test
+    void fiveCardsAreLockedInForTheAuthenticatedPlayer() throws Exception {
+        mvc.perform(post("/api/game/" + roomId + "/registers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"registers\":[\"MOVE_1\",\"MOVE_2\",\"TURN_LEFT\",\"MOVE_3\",\"U_TURN\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Registers locked in successfully."));
+
+        verify(service).submitPlayerRegisters(roomId, "player-1", new ProgramRegisterDto(program));
+    }
+
+    @Test
+    void boardStateIsReturnedForTheAuthenticatedPlayer() throws Exception {
+        when(service.getBoardState(roomId, "player-1")).thenReturn(new BoardStateDto(
+                roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, null, null));
+
+        mvc.perform(get("/api/game/" + roomId + "/state"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.width").value(12))
+                .andExpect(jsonPath("$.round").value(3));
+    }
+
+    @Test
+    void invalidSubmissionsBecomeBadRequest() throws Exception {
+        doThrow(new IllegalArgumentException("Card MOVE_3 is not in the hand"))
+                .when(service).submitPlayerRegisters(eq(roomId), eq("player-1"), any());
+
+        mvc.perform(post("/api/game/" + roomId + "/registers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"registers\":[\"MOVE_1\",\"MOVE_2\",\"TURN_LEFT\",\"MOVE_3\",\"U_TURN\"]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Card MOVE_3 is not in the hand"));
+    }
+
+    @Test
+    void stateConflictsBecomeConflict() throws Exception {
+        when(service.getPlayerHand(roomId, "player-1")).thenThrow(new IllegalStateException("The game has not started yet."));
+
+        mvc.perform(get("/api/game/" + roomId + "/hand"))
+                .andExpect(status().isConflict())
+                .andExpect(content().string("The game has not started yet."));
+    }
+
+    @Test
+    void healthCheckReportsTheBackendIsRunning() throws Exception {
+        mvc.perform(get("/api"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Robo Rally Backend is up and running!")));
+    }
+}

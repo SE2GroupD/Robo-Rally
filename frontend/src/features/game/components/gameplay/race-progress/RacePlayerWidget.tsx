@@ -20,8 +20,8 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
 
   function show() {
     clearTimeout(hideTimer.current);
-    const bounds = trigger.current?.getBoundingClientRect();
-    if (bounds) setPosition({ left: Math.max(8, Math.min(bounds.left, window.innerWidth - 248)), top: bounds.bottom + 8 });
+    const bounds = trigger.current!.getBoundingClientRect();
+    setPosition({ left: Math.max(8, Math.min(bounds.left, window.innerWidth - 248)), top: bounds.bottom + 8 });
   }
 
   function hideSoon() {
@@ -34,8 +34,8 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
     const dismiss = () => setPosition(null);
     const reposition = () => {
       if (document.activeElement === trigger.current) {
-        const bounds = trigger.current?.getBoundingClientRect();
-        if (bounds) setPosition({ left: Math.max(8, Math.min(bounds.left, window.innerWidth - 248)), top: bounds.bottom + 8 });
+        const bounds = trigger.current!.getBoundingClientRect();
+        setPosition({ left: Math.max(8, Math.min(bounds.left, window.innerWidth - 248)), top: bounds.bottom + 8 });
       } else dismiss();
     };
     window.addEventListener('resize', reposition);

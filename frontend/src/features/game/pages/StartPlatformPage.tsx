@@ -47,7 +47,6 @@ export function StartPlatformPage({ username, onBack, onJoined }: StartPlatformP
   }, [loadRooms]);
 
   async function handleJoin(room: PublicRoom) {
-    if (joiningGameId) return;
     setJoiningGameId(room.gameId);
     setError('');
     try {
@@ -55,7 +54,8 @@ export function StartPlatformPage({ username, onBack, onJoined }: StartPlatformP
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not join the room.');
       setJoiningGameId(null);
-      void loadRooms();
+      // Refresh quietly: a loading refresh would clear the error the player needs to see.
+      void loadRooms(undefined, false);
     }
   }
 

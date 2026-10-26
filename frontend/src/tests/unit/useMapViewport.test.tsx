@@ -297,3 +297,74 @@ it.each(['zoom', 'pan', 'scroll', 'keyboard'] as const)(
     expect(element.scrollTop).toBe(90);
   },
 );
+
+it('zooms from a native Ctrl + wheel event on the map element, scaling line and page deltas', () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback));
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+  const view = fittedViewport();
+  const element = view.getByLabelText('Viewport');
+  const start = view.controls.scale;
+
+  const wheel = (init: WheelEventInit) => {
+    const event = new WheelEvent('wheel', { cancelable: true, ctrlKey: true, ...init });
+    element.dispatchEvent(event);
+    return event;
+  };
+  expect(wheel({ deltaY: 1, deltaMode: 1, clientX: 10, clientY: 10 }).defaultPrevented).toBe(true);
+  // Further input inside the same frame is batched into one zoom step.
+  wheel({ deltaY: 1, deltaMode: 2 });
+  act(() => frames.at(-1)!(0));
+  expect(view.controls.scale).toBeLessThan(start);
+
+  // Plain wheel input scrolls normally.
+  expect(wheel({ deltaY: 5, ctrlKey: false }).defaultPrevented).toBe(false);
+});
+
+it('ignores keys that do not move the view, blocks native image dragging, and only ends its own drag', () => {
+  const { result, element, pointer } = setupViewport();
+  act(() => result.current.onKeyDown({ key: 'a' } as KeyboardEvent<HTMLElement>));
+
+  const preventDefault = vi.fn();
+  result.current.onDragStart({ preventDefault } as unknown as Parameters<typeof result.current.onDragStart>[0]);
+  expect(preventDefault).toHaveBeenCalled();
+
+  act(() => result.current.onPointerDown(pointer()));
+  act(() => result.current.onPointerUp(pointer({ pointerId: 2 })));
+  expect(result.current.isDragging).toBe(true);
+
+  vi.mocked(element.hasPointerCapture).mockReturnValue(false);
+  act(() => result.current.onPointerUp(pointer()));
+  expect(result.current.isDragging).toBe(false);
+  expect(element.releasePointerCapture).not.toHaveBeenCalled();
+});
+
+it('centres the fitted board on the next frame, unless the player has taken over the view', () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback));
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+  const view = fittedViewport();
+  const element = view.getByLabelText('Viewport');
+
+  act(() => frames.at(-1)!(0));
+  expect(element.scrollLeft).toBeCloseTo((500 * view.controls.scale) / 2);
+  expect(element.scrollTop).toBeCloseTo((400 * view.controls.scale) / 2);
+
+  view.resize(900, 700);
+  act(() => view.controls.onKeyDown({ key: 'Home' } as KeyboardEvent<HTMLElement>));
+  element.scrollLeft = 7;
+  act(() => frames.at(-1)!(0));
+  expect(element.scrollLeft).toBe(7);
+});
+
+it('cancels a pending wheel zoom on unmount, and ignores sideways-only wheel input', () => {
+  const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 42);
+  const view = fittedViewport();
+  const element = view.getByLabelText('Viewport');
+
+  element.dispatchEvent(new WheelEvent('wheel', { cancelable: true, ctrlKey: true, deltaY: 0, deltaX: 30 }));
+  element.dispatchEvent(new WheelEvent('wheel', { cancelable: true, ctrlKey: true, deltaY: 3 }));
+  view.unmount();
+  expect(cancel).toHaveBeenCalledWith(42);
+});

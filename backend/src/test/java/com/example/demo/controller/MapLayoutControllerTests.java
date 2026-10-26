@@ -30,8 +30,6 @@ class MapLayoutControllerTests {
 
     @Test
     void requiresAuthentication() throws Exception {
-        mvc.perform(get("/api/maps/default"))
-                .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/maps"))
                 .andExpect(status().isUnauthorized());
     }
@@ -57,31 +55,31 @@ class MapLayoutControllerTests {
                 .andExpect(jsonPath("$[1].boards[1].tiles[?(@.checkpointNumber == 1)].x").value(5))
                 .andExpect(jsonPath("$[1].boards[1].tiles[?(@.checkpointNumber == 2)].y").value(0));
 
-        var first = mvc.perform(get("/api/maps/default").header("Authorization", "Bearer preview-token"))
+        var first = mvc.perform(get("/api/maps").header("Authorization", "Bearer preview-token"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("application/json"))
-                .andExpect(jsonPath("$.boards.length()").value(2))
-                .andExpect(jsonPath("$.boards[0].id").value("start"))
-                .andExpect(jsonPath("$.boards[0].kind").value("start"))
-                .andExpect(jsonPath("$.boards[0].x").value(0))
-                .andExpect(jsonPath("$.boards[0].y").value(0))
-                .andExpect(jsonPath("$.boards[0].rotation").value(0))
-                .andExpect(jsonPath("$.boards[0].tiles[0].isSpawnPoint").value(true))
-                .andExpect(jsonPath("$.boards[0].tiles[0].conveyor").doesNotExist())
-                .andExpect(jsonPath("$.boards[0].tiles[1].x").value(0))
-                .andExpect(jsonPath("$.boards[0].tiles[1].y").value(3))
-                .andExpect(jsonPath("$.boards[0].tiles[1].isSpawnPoint").value(true))
-                .andExpect(jsonPath("$.boards[1].id").value("game-1"))
-                .andExpect(jsonPath("$.boards[1].kind").value("game"))
-                .andExpect(jsonPath("$.boards[1].x").value(3))
-                .andExpect(jsonPath("$.boards[1].y").value(0))
-                .andExpect(jsonPath("$.boards[1].rotation").value(0))
-                .andExpect(jsonPath("$.id").value("extra-crispy"))
-                .andExpect(jsonPath("$.name").value("Extra Crispy"))
-                .andExpect(jsonPath("$.boards[1].tiles[?(@.checkpointNumber == 1)].x").value(7))
+                .andExpect(jsonPath("$[0].boards.length()").value(2))
+                .andExpect(jsonPath("$[0].boards[0].id").value("start"))
+                .andExpect(jsonPath("$[0].boards[0].kind").value("start"))
+                .andExpect(jsonPath("$[0].boards[0].x").value(0))
+                .andExpect(jsonPath("$[0].boards[0].y").value(0))
+                .andExpect(jsonPath("$[0].boards[0].rotation").value(0))
+                .andExpect(jsonPath("$[0].boards[0].tiles[0].isSpawnPoint").value(true))
+                .andExpect(jsonPath("$[0].boards[0].tiles[0].conveyor").doesNotExist())
+                .andExpect(jsonPath("$[0].boards[0].tiles[1].x").value(0))
+                .andExpect(jsonPath("$[0].boards[0].tiles[1].y").value(3))
+                .andExpect(jsonPath("$[0].boards[0].tiles[1].isSpawnPoint").value(true))
+                .andExpect(jsonPath("$[0].boards[1].id").value("game-1"))
+                .andExpect(jsonPath("$[0].boards[1].kind").value("game"))
+                .andExpect(jsonPath("$[0].boards[1].x").value(3))
+                .andExpect(jsonPath("$[0].boards[1].y").value(0))
+                .andExpect(jsonPath("$[0].boards[1].rotation").value(0))
+                .andExpect(jsonPath("$[0].id").value("extra-crispy"))
+                .andExpect(jsonPath("$[0].name").value("Extra Crispy"))
+                .andExpect(jsonPath("$[0].boards[1].tiles[?(@.checkpointNumber == 1)].x").value(7))
                 .andReturn().getResponse().getContentAsString();
 
-        var second = mvc.perform(get("/api/maps/default").header("Authorization", "Bearer preview-token"))
+        var second = mvc.perform(get("/api/maps").header("Authorization", "Bearer preview-token"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 

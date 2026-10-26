@@ -18,6 +18,8 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -203,25 +205,20 @@ class RoomControllerTests {
         }
 
         @Test
-        void standaloneStartSelectionRemainsCompatibleAndReportsOccupancy() throws Exception {
-                var room = service.createRoom("Host", hostId, "classic_start");
+        void startSelectionReportsOccupancy() throws Exception {
+                var room = service.createRoom("Host", hostId);
                 currentMockSubject = hostId;
 
                 mvc.perform(post("/api/games/" + room.gameId() + "/start-tile")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"x\":1,\"y\":2}"))
+                                .content("{\"mapId\":\"extra-crispy\",\"position\":{\"x\":0,\"y\":3}}"))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.players[0].startPosition.y").value(2))
-                        .andExpect(jsonPath("$.startBoardConfig[?(@.y == 2)].occupyingPlayerId").value(hostId));
-
-                mvc.perform(post("/api/games/" + room.gameId() + "/start-tile")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"x\":1.5,\"y\":2}"))
-                        .andExpect(status().isBadRequest());
+                        .andExpect(jsonPath("$.players[0].startPosition.y").value(3))
+                        .andExpect(jsonPath("$.startBoardConfig[?(@.y == 3)].occupyingPlayerId").value(hostId));
         }
 
         @Test
-        void catalogRoomsRejectLegacySelectionsWithoutAMapId() throws Exception {
+        void selectionsWithoutAMapIdAreRejected() throws Exception {
                 var room = service.createRoom("Host", hostId);
                 currentMockSubject = hostId;
 
@@ -231,12 +228,12 @@ class RoomControllerTests {
                         .andExpect(status().isConflict());
         }
     @Test
-    void selectStartTileReturnsUpdatedRoom() throws Exception {
-        var room = service.createRoom("Host", hostId, "classic_start");
+    void selectStartReturnsUpdatedRoom() throws Exception {
+        var room = service.createRoom("Host", hostId);
         currentMockSubject = hostId;
         mvc.perform(post("/api/games/" + room.gameId() + "/start-tile")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"x\":1,\"y\":1}"))
+                .content("{\"mapId\":\"extra-crispy\",\"position\":{\"x\":1,\"y\":1}}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.players[0].startPosition.x").value(1))
                 .andExpect(jsonPath("$.players[0].startPosition.y").value(1));
@@ -268,19 +265,22 @@ class RoomControllerTests {
     @Test
     void listsAndJoinsPublicRooms() throws Exception {
         currentMockSubject = hostId;
-        String publicRoomJson = mvc.perform(post("/api/games/public")
+        String publicRoomJson = mvc.perform(post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"playerName\":\"Host\",\"roomName\":\"Morning Shift\"}"))
+                        .content("{\"playerName\":\"Host\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.mapId").value("extra-crispy"))
                 .andExpect(jsonPath("$.startBoardConfig.length()").value(6))
                 .andReturn().getResponse().getContentAsString();
         String gameId = com.jayway.jsonpath.JsonPath.read(publicRoomJson, "$.gameId");
+        mvc.perform(put("/api/games/" + gameId + "/visibility")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"publicRoom\":true}"))
+                .andExpect(status().isOk());
 
         mvc.perform(get("/api/games/public"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].gameId").value(gameId))
-                .andExpect(jsonPath("$[0].roomName").value("Morning Shift"))
+                .andExpect(jsonPath("$[0].roomName").value("Host's battle room"))
                 .andExpect(jsonPath("$[0].hostPlayerName").value("Host"))
                 .andExpect(jsonPath("$[0].playerCount").value(1))
                 .andExpect(jsonPath("$[0].maxPlayers").value(6));
@@ -294,5 +294,62 @@ class RoomControllerTests {
                 .andExpect(jsonPath("$.mapId").value("extra-crispy"))
                 .andExpect(jsonPath("$.players.length()").value(2));
     }
+
+        @Test
+        void guestLeavingRemovesOnlyTheirRobot() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                service.joinRoom(room.roomCode(), "Guest", guestId);
+                currentMockSubject = guestId;
+
+                mvc.perform(post("/api/games/" + room.gameId() + "/leave"))
+                        .andExpect(status().isNoContent());
+
+                verify(gameService).removePlayer(room.gameId(), guestId);
+                verify(gameService, never()).endGame(room.gameId());
+                currentMockSubject = hostId;
+                mvc.perform(get("/api/games/" + room.gameId()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.players.length()").value(1));
+        }
+
+        @Test
+        void hostLeavingEndsTheGame() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                currentMockSubject = hostId;
+
+                mvc.perform(post("/api/games/" + room.gameId() + "/leave"))
+                        .andExpect(status().isNoContent());
+
+                verify(gameService).endGame(room.gameId());
+                verify(gameService, never()).removePlayer(room.gameId(), hostId);
+        }
+
+        @Test
+        void robotSelectionEndpointUsesAuthenticatedIdentity() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                service.joinRoom(room.roomCode(), "Guest", guestId);
+                currentMockSubject = guestId;
+
+                mvc.perform(post("/api/games/" + room.gameId() + "/robot")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"avatarId\":4}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.playerId").value(guestId))
+                        .andExpect(jsonPath("$.players[0].avatarId").isEmpty())
+                        .andExpect(jsonPath("$.players[1].avatarId").value(4));
+        }
+
+        @Test
+        void hostCanSwitchTheMap() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                currentMockSubject = hostId;
+
+                mvc.perform(post("/api/games/" + room.gameId() + "/map")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"mapId\":\"burnout\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.mapId").value("burnout"))
+                        .andExpect(jsonPath("$.startBoardConfig.length()").value(6));
+        }
 
 }

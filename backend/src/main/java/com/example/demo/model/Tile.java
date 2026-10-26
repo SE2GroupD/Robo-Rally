@@ -67,8 +67,4 @@ public record Tile(
                         this.isSpawnPoint, this.gear, this.conveyor, 
                         this.checkpointNumber, this.pushPanel, newPlayerId);
     }
-
-    public boolean isAvailableSpawn() {
-        return this.isSpawnPoint && (this.occupyingPlayerId == null);
-    }
 }

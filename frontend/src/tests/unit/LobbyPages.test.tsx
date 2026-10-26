@@ -1,0 +1,189 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import type * as RoomApi from '../../features/game/api/gameApi';
+import { joinPublicRoom, joinRoom, listPublicRooms, type JoinedRoom, type PublicRoom } from '../../features/game/api/gameApi';
+import { StartPlatformPage } from '../../features/game/pages/StartPlatformPage';
+import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
+
+vi.mock('../../features/game/api/gameApi', async (original) => ({
+  ...(await original<typeof RoomApi>()),
+  listPublicRooms: vi.fn(),
+  joinPublicRoom: vi.fn(),
+  joinRoom: vi.fn(),
+}));
+
+vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
+
+const friday: PublicRoom = { gameId: 'g1', roomName: 'Friday Race', hostPlayerName: 'Ada', playerCount: 2, maxPlayers: 6 };
+const monday: PublicRoom = { gameId: 'g2', roomName: 'Monday Mayhem', hostPlayerName: 'Bob', playerCount: 1, maxPlayers: 6 };
+const joined: JoinedRoom = {
+  gameId: 'g1',
+  roomCode: 'ABCDEF',
+  playerId: 'me',
+  hostPlayerId: 'host',
+  status: 'WAITING',
+  players: [
+    { playerId: 'host', playerName: 'Ada', avatarId: null },
+    { playerId: 'me', playerName: 'Pilot', avatarId: null },
+  ],
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('StartPlatformPage', () => {
+  function renderPage(onJoined = vi.fn(), onBack = vi.fn()) {
+    render(<StartPlatformPage username="Pilot" onBack={onBack} onJoined={onJoined} />);
+    return { onJoined, onBack };
+  }
+
+  it('lists the public rooms waiting for players', async () => {
+    vi.mocked(listPublicRooms).mockResolvedValue([friday, monday]);
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Friday Race' })).toBeInTheDocument();
+    expect(screen.getByText('Host: Ada · 2/6 pilots')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
+  });
+
+  it('says when there are no rooms, and refreshes on request', async () => {
+    vi.mocked(listPublicRooms).mockResolvedValueOnce([]).mockResolvedValueOnce([friday]);
+    renderPage();
+
+    expect(await screen.findByText('No public rooms are waiting for players.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByRole('heading', { name: 'Friday Race' })).toBeInTheDocument();
+  });
+
+  it('refreshes the list in the background every five seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(listPublicRooms).mockResolvedValueOnce([]).mockResolvedValue([monday]);
+    renderPage();
+    expect(await screen.findByText('No public rooms are waiting for players.')).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(await screen.findByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('shows loading errors, with a fallback for unknown failures', async () => {
+    vi.mocked(listPublicRooms).mockRejectedValueOnce(new Error('Server down')).mockRejectedValueOnce('boom');
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server down');
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not load public rooms.'));
+  });
+
+  it('joins a room and hands it to the app', async () => {
+    vi.mocked(listPublicRooms).mockResolvedValue([friday, monday]);
+    let finish: (room: JoinedRoom) => void = () => {};
+    vi.mocked(joinPublicRoom).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { onJoined } = renderPage();
+
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Join' }))[0]);
+    expect(screen.getByRole('button', { name: 'Joining…' })).toBeDisabled();
+    // Other joins and leaving are blocked while the request runs.
+    expect(screen.getByRole('button', { name: 'Join' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Back to Menu' })).toBeDisabled();
+
+    await act(async () => finish(joined));
+    expect(joinPublicRoom).toHaveBeenCalledWith('g1', 'Pilot');
+    expect(onJoined).toHaveBeenCalledWith(joined);
+  });
+
+  it('reloads the list after a failed join so the player can pick again', async () => {
+    vi.mocked(listPublicRooms).mockResolvedValueOnce([friday]).mockResolvedValue([monday]);
+    vi.mocked(joinPublicRoom)
+      .mockRejectedValueOnce(new Error('This room is full or has already started.'))
+      .mockRejectedValueOnce(42);
+    const { onJoined } = renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    expect(await screen.findByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Friday Race' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await waitFor(() => expect(listPublicRooms).toHaveBeenCalledTimes(3));
+    expect(onJoined).not.toHaveBeenCalled();
+  });
+
+  it('keeps the reason a join failed visible after the list reloads', async () => {
+    vi.mocked(listPublicRooms).mockResolvedValue([friday]);
+    vi.mocked(joinPublicRoom).mockRejectedValue(new Error('This room is full or has already started.'));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This room is full or has already started.');
+    await waitFor(() => expect(listPublicRooms).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('alert')).toHaveTextContent('This room is full or has already started.');
+  });
+
+  it('goes back to the menu', async () => {
+    vi.mocked(listPublicRooms).mockResolvedValue([]);
+    const { onBack } = renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Menu' }));
+    expect(onBack).toHaveBeenCalled();
+  });
+});
+
+describe('JoinBattlePage', () => {
+  function renderPage(onJoined = vi.fn()) {
+    render(
+      <MemoryRouter>
+        <JoinBattlePage username="Pilot" room={null} onJoined={onJoined} onBack={vi.fn()} />
+      </MemoryRouter>,
+    );
+    return onJoined;
+  }
+
+  it('asks for a code before calling the server', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), '   ');
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a room code.');
+    expect(joinRoom).not.toHaveBeenCalled();
+    // Typing again clears the error.
+    await userEvent.type(screen.getByLabelText('Room code'), 'A');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('joins with the trimmed code', async () => {
+    vi.mocked(joinRoom).mockResolvedValue(joined);
+    const onJoined = renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), ' abcdef ');
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+
+    expect(joinRoom).toHaveBeenCalledWith('abcdef', 'Pilot');
+    expect(onJoined).toHaveBeenCalledWith(joined);
+  });
+
+  it('shows the server message, but hides raw parse errors', async () => {
+    vi.mocked(joinRoom).mockRejectedValueOnce(new Error('This room is not accepting players.'));
+    vi.mocked(joinRoom).mockRejectedValueOnce(new SyntaxError('Unexpected token <'));
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This room is not accepting players.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not join the room. Please try again.'));
+  });
+
+  it('ignores a second submit while joining', async () => {
+    let finish: (room: JoinedRoom) => void = () => {};
+    vi.mocked(joinRoom).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    expect(screen.getByText('Joining room…')).toBeInTheDocument();
+
+    screen.getByRole('button', { name: 'Join Room' }).closest('form')!.requestSubmit();
+    await act(async () => finish(joined));
+    expect(joinRoom).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,6 +1,5 @@
 package com.example.demo.controller;
 
-import com.example.demo.dto.CreatePublicRoomRequest;
 import com.example.demo.dto.CreateRoomRequest;
 import com.example.demo.dto.RoomVisibilityRequest;
 import com.example.demo.dto.JoinPublicRoomRequest;
@@ -42,7 +41,7 @@ public class RoomController {
             @RequestBody CreateRoomRequest request,
             @AuthenticationPrincipal Jwt jwt) {
 
-        GameRoom room = roomService.createRoom(request.playerName(), jwt.getSubject(), Boolean.TRUE.equals(request.training()), request.startBoardId());
+        GameRoom room = roomService.createRoom(request.playerName(), jwt.getSubject(), Boolean.TRUE.equals(request.training()));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(responseFor(room, room.hostPlayerId()));
     }
@@ -50,15 +49,6 @@ public class RoomController {
     @GetMapping("/public")
     public List<PublicRoomResponse> listPublicRooms() {
         return publicRoomService.listPublicRooms().stream().map(PublicRoomResponse::from).toList();
-    }
-
-    @PostMapping("/public")
-    public ResponseEntity<RoomResponse> createPublicRoom(
-            @RequestBody CreatePublicRoomRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
-        GameRoom room = publicRoomService.createPublicRoom(request.playerName(), jwt.getSubject(), request.roomName());
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(responseFor(room, room.hostPlayerId()));
     }
 
     @PostMapping("/public/{gameId}/join")
@@ -147,9 +137,7 @@ public class RoomController {
             @RequestBody SelectStartRequest request,
             @AuthenticationPrincipal Jwt jwt) {
 
-        var room = request.mapId() == null
-                ? roomService.selectStartTile(gameId, jwt.getSubject(), request.position())
-                : roomService.selectStart(gameId, jwt.getSubject(), request.position(), request.mapId());
+        var room = roomService.selectStart(gameId, jwt.getSubject(), request.position(), request.mapId());
         return responseFor(room, jwt.getSubject());
     }
 

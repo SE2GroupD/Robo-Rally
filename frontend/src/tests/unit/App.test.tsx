@@ -377,3 +377,20 @@ describe('room routes after the navigation merge', () => {
     expect(screen.getByLabelText('Room code')).toHaveValue('');
   });
 });
+
+describe('session states', () => {
+  it('shows a loading screen while the session is being checked', () => {
+    vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: true, error: null } as any);
+    renderApp();
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ name: '', email: 'ada.l@example.com' }, 'Pilot ada.l'],
+    [{ name: '', email: undefined }, 'Pilot Unknown Pilot'],
+  ])('names a pilot without a display name from %j', async (user, subtitle) => {
+    vi.mocked(neon.useSession).mockReturnValue({ data: { session: { token: 't' }, user }, isPending: false, error: null } as any);
+    renderApp();
+    expect(await screen.findByText(subtitle)).toBeInTheDocument();
+  });
+});

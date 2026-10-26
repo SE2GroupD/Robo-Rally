@@ -14,7 +14,8 @@
     "test": "npm run test:boundaries && vitest run",
     "test:watch": "vitest",
     "lint:boundaries": "node scripts/check-boundaries.mjs",
-    "test:boundaries": "node --test scripts/check-boundaries.cases.mjs"
+    "test:boundaries": "node --test scripts/check-boundaries.cases.mjs",
+    "test:coverage": "vitest run --coverage --coverage.include='src/**' --coverage.exclude='src/tests/**' --coverage.exclude='src/main.ts' --coverage.exclude='src/features/auth/lib/neon.ts'"
   },
   "dependencies": {
     "@neondatabase/neon-js": "^0.7.0-beta",
@@ -38,6 +39,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
+    "@vitest/coverage-v8": "^5.0.0",
     "jsdom": "^29.1.1",
     "oxlint": "^1.79.0",
     "prettier": "^3.9.6",

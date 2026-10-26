@@ -88,7 +88,8 @@ public final class MapResourceLoader {
 
     /** Tile booleans may be omitted; coordinates must never silently become zero or be truncated. */
     private void requireIntegerFields(JsonNode node) {
-        if (node == null || node.isNull()) {
+        // An empty file reads as a missing node.
+        if (node.isNull() || node.isMissingNode()) {
             throw new IllegalArgumentException("Definition must not be null.");
         }
 
