@@ -10,6 +10,7 @@ import moveBackImage from '../../../../assets/cards/moveBack.png';
 import powerUpImage from '../../../../assets/cards/powerUp.png';
 import rightTurnImage from '../../../../assets/cards/rightTurn.png';
 import uTurnImage from '../../../../assets/cards/uturn.png';
+import weaselRoutineImage from '../../../../assets/cards/weaselRoutine.png';
 
 interface ProgrammingCardProps {
   type: CardType;
@@ -48,6 +49,7 @@ export function ProgrammingCard({ type, onClick, disabled, variant = 'program' }
     U_TURN: uTurnImage,
     POWER_UP: powerUpImage,
     AGAIN: againImage,
+    WEASEL_ROUTINE: weaselRoutineImage,
   };
 
   const label = cardLabels[type];
