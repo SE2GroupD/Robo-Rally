@@ -30,9 +30,20 @@ vi.mock('../../features/game/components/map/Map', () => ({
 }));
 
 vi.mock('../../features/game/components/programming/ProgrammingPhase', () => ({
-  ProgrammingPhase: ({ roomId, round, board }: { roomId: string; round: number | null; board?: ReactNode }) => (
+  ProgrammingPhase: ({
+    roomId,
+    round,
+    board,
+    pendingAction,
+  }: {
+    roomId: string;
+    round: number | null;
+    board?: ReactNode;
+    pendingAction?: ReactNode;
+  }) => (
     <div>
       {board}
+      {pendingAction}
       {`${roomId}/round-${round}`}
     </div>
   ),

@@ -65,6 +65,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   );
 
   // Only once the replay has caught up, so the player sees the board as it is when deciding.
+  // It replaces the (empty, locked) hand so the whole board stays in view.
   const myChoice = isReplaying ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
   const mapRobots = robots.map((robot) => {
@@ -155,18 +156,16 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             round={state.winner ? null : programmingRound}
             completed={Boolean(state.winner) && !isReplaying}
             onCardsLocked={() => sendReadyStatus(true)}
+            pendingAction={myChoice && <WeaselChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
             board={
-              <>
-                {myChoice && <WeaselChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
-                <Map
-                  layout={state.layout}
-                  width={state.width}
-                  height={state.height}
-                  tiles={state.tiles.map(toTileData)}
-                  robots={mapRobots}
-                  currentPlayerId={room.playerId}
-                />
-              </>
+              <Map
+                layout={state.layout}
+                width={state.width}
+                height={state.height}
+                tiles={state.tiles.map(toTileData)}
+                robots={mapRobots}
+                currentPlayerId={room.playerId}
+              />
             }
           />
         ) : (
