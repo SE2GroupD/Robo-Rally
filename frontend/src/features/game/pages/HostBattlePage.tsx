@@ -38,7 +38,7 @@ export function HostBattlePage({ username, room, isCreating, error, onCreate, on
       ) : (
         <>
           <p className="m-0 text-center text-text-muted">
-            Choose how many pilots can join. You can change it until the battle starts.
+            How many robots are rolling into this arena? You can change it until the battle starts.
           </p>
           <PlayerLimit value={maxPlayers} disabled={isCreating} onChange={setMaxPlayers} />
           {isCreating && <output>Creating room…</output>}
@@ -48,10 +48,10 @@ export function HostBattlePage({ username, room, isCreating, error, onCreate, on
             </p>
           )}
           <Button size="large" onClick={() => onCreate(maxPlayers)} disabled={isCreating}>
-            {error ? 'Retry' : 'Create Room'}
+            {error ? 'Retry' : 'Open the Arena'}
           </Button>
           <Button onClick={onBack} disabled={isCreating} variant="secondary">
-            Back to Menu
+            Retreat to Base
           </Button>
         </>
       )}

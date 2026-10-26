@@ -76,7 +76,7 @@ it('shows everyone the player count against the limit', () => {
   expect(screen.getByLabelText('2 of 4 players')).toHaveTextContent('2 / 4');
   expect(screen.getAllByText('Open seat')).toHaveLength(2);
   // Only the host can change the limit.
-  expect(screen.queryByRole('heading', { name: 'Player limit' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Squad size' })).not.toBeInTheDocument();
 });
 
 it('counts against six players when the server sends no limit', () => {

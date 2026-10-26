@@ -15,13 +15,13 @@ export function PlayerLimit({ value, minimum = 0, disabled, onChange }: PlayerLi
     <section className="rounded border border-metal-light p-4" aria-labelledby="player-limit-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="player-limit-heading" className="m-0 text-lg font-bold">
-          Player limit
+          Squad size
         </h2>
         <p className="m-0 text-sm text-text-muted" aria-live="polite">
-          Up to {value} pilots, including you.
+          {value} pilots max, you included.
         </p>
       </div>
-      <fieldset className="m-0 mt-3 grid grid-cols-5 gap-2 border-0 p-0" aria-label="Player limit">
+      <fieldset className="m-0 mt-3 grid grid-cols-5 gap-2 border-0 p-0" aria-label="Squad size">
         {PLAYER_LIMITS.map((limit) => {
           const selected = value === limit;
           return (

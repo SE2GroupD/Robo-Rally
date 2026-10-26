@@ -154,8 +154,8 @@ describe('host battle page', () => {
     expect(screen.getByRole('button', { name: '6 players' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: '3 players' }));
     expect(screen.getByRole('button', { name: '3 players' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Up to 3 pilots, including you.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Room' }));
+    expect(screen.getByText('3 pilots max, you included.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open the Arena' }));
     expect(onCreate).toHaveBeenCalledWith(3);
   });
 
