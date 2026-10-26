@@ -267,7 +267,7 @@ describe('room routes after the navigation merge', () => {
     await user.click(screen.getByRole('button', { name: 'Public Rooms' }));
     await expectPath('/start-platform');
     expect(await screen.findByText('Friday factory race')).toBeInTheDocument();
-    expect(screen.getByText('Host: Mia · 2/6 pilots')).toBeInTheDocument();
+    expect(screen.getByText('Host: Mia · 2 / 6 pilots')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() =>

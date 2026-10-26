@@ -44,8 +44,16 @@ describe('StartPlatformPage', () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Friday Race' })).toBeInTheDocument();
-    expect(screen.getByText('Host: Ada · 2/6 pilots')).toBeInTheDocument();
+    expect(screen.getByText('Host: Ada · 2 / 6 pilots')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
+  });
+
+  it('shows full rooms without a way to join them', async () => {
+    vi.mocked(listPublicRooms).mockResolvedValue([{ ...friday, playerCount: 4, maxPlayers: 4 }]);
+    renderPage();
+
+    expect(await screen.findByText('Host: Ada · 4 / 4 pilots')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Full' })).toBeDisabled();
   });
 
   it('says when there are no rooms, and refreshes on request', async () => {

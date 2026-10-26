@@ -84,22 +84,25 @@ export function StartPlatformPage({ username, onBack, onJoined }: StartPlatformP
           </div>
           <div className="mt-3 flex flex-col gap-3" aria-live="polite">
             {!isLoading && rooms.length === 0 && <p className="m-0 text-text-muted">No public rooms are waiting for players.</p>}
-            {rooms.map((room) => (
-              <article
-                className="flex flex-wrap items-center justify-between gap-3 rounded border border-metal-dark bg-black/15 p-3"
-                key={room.gameId}
-              >
-                <div className="min-w-0 flex-1">
-                  <h3 className="m-0 break-words font-bold">{room.roomName}</h3>
-                  <p className="mb-0 mt-1 text-sm text-text-muted">
-                    Host: {room.hostPlayerName} · {room.playerCount}/{room.maxPlayers} pilots
-                  </p>
-                </div>
-                <Button disabled={Boolean(joiningGameId)} onClick={() => void handleJoin(room)} size="small">
-                  {joiningGameId === room.gameId ? 'Joining…' : 'Join'}
-                </Button>
-              </article>
-            ))}
+            {rooms.map((room) => {
+              const full = room.playerCount >= room.maxPlayers;
+              return (
+                <article
+                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-metal-dark bg-black/15 p-3"
+                  key={room.gameId}
+                >
+                  <div className="min-w-0 flex-1">
+                    <h3 className="m-0 break-words font-bold">{room.roomName}</h3>
+                    <p className="mb-0 mt-1 text-sm text-text-muted">
+                      Host: {room.hostPlayerName} · {room.playerCount} / {room.maxPlayers} pilots
+                    </p>
+                  </div>
+                  <Button disabled={full || Boolean(joiningGameId)} onClick={() => void handleJoin(room)} size="small">
+                    {full ? 'Full' : joiningGameId === room.gameId ? 'Joining…' : 'Join'}
+                  </Button>
+                </article>
+              );
+            })}
           </div>
         </section>
       </div>
