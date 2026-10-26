@@ -63,7 +63,7 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
               <div className="flex flex-wrap items-center gap-2">
                 {hasRobot ? (
                   <span className="rounded border border-emerald-500/40 bg-emerald-950/70 px-2 py-0.5 text-xs text-emerald-300">
-                    Robot {player.avatarId}
+                    Robot ✓
                   </span>
                 ) : (
                   <span className="rounded border border-amber-500/40 bg-amber-950/70 px-2 py-0.5 text-xs text-amber-300">
@@ -73,7 +73,7 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
 
                 {hasPosition ? (
                   <span className="rounded border border-emerald-500/40 bg-emerald-950/70 px-2 py-0.5 text-xs text-emerald-300">
-                    Tile
+                    Tile ✓
                   </span>
                 ) : (
                   <span className="rounded border border-amber-500/40 bg-amber-950/70 px-2 py-0.5 text-xs text-amber-300">

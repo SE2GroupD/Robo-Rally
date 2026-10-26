@@ -192,9 +192,8 @@ describe('room lifecycle', () => {
   it('displays readiness badges for all players in the lobby', async () => {
     render(<RoomSession initialRoom={readyRoom} onLeft={vi.fn()} />);
 
-    expect(screen.getByText('Robot 1')).toBeInTheDocument();
-    expect(screen.getByText('Robot 2')).toBeInTheDocument();
-    expect(screen.getAllByText('Tile')).toHaveLength(2);
+    expect(screen.getAllByText('Robot ✓')).toHaveLength(2);
+    expect(screen.getAllByText('Tile ✓')).toHaveLength(2);
     expect(screen.getAllByText('Ready')).toHaveLength(2);
   });
 
