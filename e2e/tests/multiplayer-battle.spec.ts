@@ -10,7 +10,7 @@ test('two pilots create a room, join, program their robots and play a round', as
   const roomCode = await hostBattleRoom(host);
   await joinBattleRoom(guest, roomCode);
   // The host's lobby picks up the new player by polling.
-  await expect(host.page.getByText('Guest Pilot – Hulk x90')).toBeVisible();
+  await expect(host.page.getByRole('listitem').filter({ hasText: 'Guest Pilot' })).toContainText('Hulk x90');
 
   await test.step('host cannot start until everyone is set up', async () => {
     await expect(host.page.getByRole('button', { name: 'Start Battle' })).toBeDisabled();

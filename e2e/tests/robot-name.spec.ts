@@ -10,7 +10,7 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
   await joinBattleRoom(guest, roomCode);
 
   await test.step('robots start with rulebook names and are named after picking a robot', async () => {
-    await expect(host.page.getByText('Name Guest – Hulk x90')).toBeVisible();
+    await expect(host.page.getByRole('listitem').filter({ hasText: 'Name Guest' })).toContainText('Hulk x90');
     await expect(guest.page.getByRole('textbox', { name: 'Robot name' })).toHaveValue('Hulk x90');
     await expect(guest.page.getByRole('textbox', { name: 'Robot name' })).toBeDisabled();
     await chooseRobotAndStartTile(host.page, 1);
@@ -21,7 +21,7 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
     await host.page.getByRole('textbox', { name: 'Robot name' }).fill('Smash Bot');
     await host.page.getByRole('button', { name: 'Save' }).click();
     await expect(host.page.getByTestId('robot-nameplate')).toContainText('Smash Bot');
-    await expect(guest.page.getByText('Name Host – Smash Bot')).toBeVisible();
+    await expect(guest.page.getByRole('listitem').filter({ hasText: 'Name Host' })).toContainText('Smash Bot');
   });
 
   await test.step('taken and invalid names are refused with a reason', async () => {
@@ -36,14 +36,14 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
     await expect(input).not.toHaveValue('   ');
     await input.fill('Rusty');
     await guest.page.getByRole('button', { name: 'Save' }).click();
-    await expect(host.page.getByText('Name Guest – Rusty')).toBeVisible();
+    await expect(host.page.getByRole('listitem').filter({ hasText: 'Name Guest' })).toContainText('Rusty');
   });
 
   await test.step('the race positions show each pilot with their robot', async () => {
     await startBattle(host, guest);
     const positions = host.page.getByRole('region', { name: 'Race positions' });
-    await expect(positions).toContainText('Name Host – Smash Bot');
-    await expect(positions).toContainText('Name Guest – Rusty');
+    await expect(positions.getByRole('button', { name: /^Smash Bot \(Name Host\)/ })).toBeVisible();
+    await expect(positions.getByRole('button', { name: /^Rusty \(Name Guest\)/ })).toBeVisible();
   });
 
   for (const pilot of [host, guest]) await pilot.context.close();

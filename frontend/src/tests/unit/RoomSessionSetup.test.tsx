@@ -41,6 +41,9 @@ const room: JoinedRoom = {
   ],
 };
 
+/** The lobby row of the player whose name is shown in it. */
+const playerRow = (playerName: string) => screen.getAllByRole('listitem').find((row) => row.textContent?.includes(playerName))!;
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(fetchRoom).mockReturnValue(new Promise(() => {}));
@@ -141,7 +144,11 @@ it('shows each player together with their robot name', () => {
       onLeft={vi.fn()}
     />,
   );
-  expect(screen.getByText('Host – Smash Bot')).toBeInTheDocument();
+  // The robot name leads the row, in front of the smaller player name.
+  expect(playerRow('Host')).toHaveTextContent(/^Smash BotHost/);
+  expect(screen.getAllByText('Smash Bot')[0]).toHaveClass('text-hazard');
+  // Without a robot name, the row starts with the player name.
+  expect(playerRow('Guest')).toHaveTextContent(/^\?GuestGuest/);
 });
 
 it('renames the robot and shows the saved name', async () => {
@@ -159,7 +166,7 @@ it('renames the robot and shows the saved name', async () => {
   await userEvent.type(input, ' Rusty {Enter}');
 
   expect(setRobotName).toHaveBeenCalledWith(named, ' Rusty ');
-  expect(await screen.findByText('Host – Rusty')).toBeInTheDocument();
+  await waitFor(() => expect(playerRow('Host')).toHaveTextContent(/^RustyHost/));
   expect(screen.getByRole('textbox', { name: 'Robot name' })).toHaveValue('Rusty');
 });
 
