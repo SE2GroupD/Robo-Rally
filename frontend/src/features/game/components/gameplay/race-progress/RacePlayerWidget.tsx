@@ -94,8 +94,13 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
           )}
         </span>
         <span aria-hidden="true" className="min-w-0 flex-1">
-          <span className="block truncate font-bold">{name}</span>
-          <span className={`mt-1 block truncate text-[9px] uppercase ${isCurrentPlayer ? 'text-hazard' : 'text-metal-light'}`}>
+          {player.robotName && (
+            <span className="block truncate font-mono font-black tracking-wide text-hazard">{player.robotName}</span>
+          )}
+          <span className={player.robotName ? 'block truncate text-xs text-metal-light' : 'block truncate font-bold'}>
+            {player.playerName}
+          </span>
+          <span className={`mt-0.5 block truncate text-[9px] uppercase ${isCurrentPlayer ? 'text-hazard' : 'text-metal-light'}`}>
             {isCurrentPlayer ? 'You · ' : ''}
             {ready ? 'Ready' : 'Choosing cards'}
           </span>

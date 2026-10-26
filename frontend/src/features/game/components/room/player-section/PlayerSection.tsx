@@ -1,6 +1,5 @@
 import type { JoinedRoom } from '../../../api/roomApi';
 import { AVATAR_MAP } from '../../../data/avatars';
-import { playerLabel } from '../../../data/playerLabel';
 
 export function PlayerSection({ room }: { room: JoinedRoom }) {
   const maxPlayers = room.maxPlayers ?? 6;
@@ -39,26 +38,35 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
               key={player.playerId}
               className="flex flex-wrap items-center justify-between gap-3 rounded border border-white/5 bg-slate-900/40 p-2.5"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
                 {player.avatarId && AVATAR_MAP[player.avatarId] ? (
                   <img
                     src={AVATAR_MAP[player.avatarId]}
                     alt={`Robot ${player.avatarId}`}
-                    className="h-7 w-7 rounded border border-metal-light bg-slate-800 p-0.5 object-contain"
+                    className="h-9 w-9 shrink-0 rounded border border-metal-light bg-slate-800 p-0.5 object-contain"
                   />
                 ) : (
                   <div
-                    className="flex h-7 w-7 items-center justify-center rounded border border-dashed border-metal-light bg-slate-900 text-xs text-text-muted"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-dashed border-metal-light bg-slate-900 text-xs text-text-muted"
                     title="No robot selected"
                   >
                     ?
                   </div>
                 )}
-                <span className="font-medium text-white">{playerLabel(player)}</span>
-                <span className="text-xs text-text-muted">
-                  {player.playerId === room.hostPlayerId ? 'Host' : 'Guest'}
-                  {player.playerId === room.playerId ? ' · You' : ''}
-                </span>
+                <div className="min-w-0">
+                  {player.robotName && (
+                    <span className="block truncate font-mono text-base font-black tracking-wide text-hazard">
+                      {player.robotName}
+                    </span>
+                  )}
+                  <span className="block truncate">
+                    <span className="text-sm font-medium text-white">{player.playerName}</span>
+                    <span className="ml-1.5 text-xs text-text-muted">
+                      {player.playerId === room.hostPlayerId ? 'Host' : 'Guest'}
+                      {player.playerId === room.playerId ? ' · You' : ''}
+                    </span>
+                  </span>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
