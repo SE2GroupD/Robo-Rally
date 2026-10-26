@@ -57,7 +57,13 @@ it('offers the seven Sandbox Routine actions with the card from the rulebook', a
   expect(screen.getByText('Sandbox Routine · Register 1')).toBeInTheDocument();
   expect(container.querySelector('img')).toHaveAttribute('src', expect.stringContaining('sandboxRoutine'));
   expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
-    'Move 1', 'Move 2', 'Move 3', 'Back Up', 'Turn Left', 'Turn Right', 'U-Turn',
+    'Move 1',
+    'Move 2',
+    'Move 3',
+    'Back Up',
+    'Turn Left',
+    'Turn Right',
+    'U-Turn',
   ]);
 
   await userEvent.click(screen.getByRole('button', { name: 'Move 2' }));
