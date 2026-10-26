@@ -5,11 +5,26 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
   const maxPlayers = room.maxPlayers ?? 6;
   return (
     <section className="rounded border border-metal-light p-4">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="m-0 text-lg font-bold">Players</h2>
-        <span className="font-semibold text-text-muted" aria-label={`${room.players.length} of ${maxPlayers} players`}>
-          {room.players.length} / {maxPlayers}
-        </span>
+        <div
+          className="flex items-center gap-2 rounded-full border border-metal-dark bg-black/30 px-3 py-1"
+          aria-label={`${room.players.length} of ${maxPlayers} players`}
+        >
+          <span className="flex gap-1" aria-hidden="true">
+            {Array.from({ length: maxPlayers }, (_, seat) => (
+              <span
+                key={seat}
+                className={
+                  seat < room.players.length ? 'h-2 w-2 rounded-full bg-hazard' : 'h-2 w-2 rounded-full border border-metal-dark'
+                }
+              />
+            ))}
+          </span>
+          <span className="text-sm font-bold tabular-nums text-text-light">
+            {room.players.length} / {maxPlayers}
+          </span>
+        </div>
       </div>
 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -79,6 +94,15 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
             </li>
           );
         })}
+        {Array.from({ length: Math.max(0, maxPlayers - room.players.length) }, (_, seat) => (
+          <li
+            key={`open-${seat}`}
+            className="flex items-center gap-2 rounded border border-dashed border-metal-dark p-2.5 text-sm text-text-muted"
+          >
+            <span className="h-7 w-7 rounded border border-dashed border-metal-dark" aria-hidden="true" />
+            Open seat
+          </li>
+        ))}
       </ul>
     </section>
   );

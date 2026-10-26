@@ -74,6 +74,7 @@ it('shows guests that the host chooses the course, plus any setup error', () => 
 it('shows everyone the player count against the limit', () => {
   render(<RoomSession initialRoom={{ ...room, playerId: 'guest', maxPlayers: 4 }} onLeft={vi.fn()} />);
   expect(screen.getByLabelText('2 of 4 players')).toHaveTextContent('2 / 4');
+  expect(screen.getAllByText('Open seat')).toHaveLength(2);
   // Only the host can change the limit.
   expect(screen.queryByRole('heading', { name: 'Player limit' })).not.toBeInTheDocument();
 });
