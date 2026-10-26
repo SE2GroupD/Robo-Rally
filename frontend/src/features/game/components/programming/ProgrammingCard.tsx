@@ -30,6 +30,7 @@ export function ProgrammingCard({ type, onClick, disabled, variant = 'program' }
     U_TURN: 'U-Turn',
     POWER_UP: 'Power Up',
     AGAIN: 'Again',
+    WEASEL_ROUTINE: 'Weasel Routine',
     SPAM: 'SPAM',
     WORM: 'WORM',
     VIRUS: 'VIRUS',

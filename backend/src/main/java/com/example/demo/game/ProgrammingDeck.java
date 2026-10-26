@@ -32,6 +32,7 @@ public class ProgrammingDeck {
         addCards(CardType.U_TURN, 1);
         addCards(CardType.POWER_UP, 1);
         addCards(CardType.AGAIN, 1);
+        addCards(CardType.WEASEL_ROUTINE, 1);
 
         Collections.shuffle(this.drawPile);
     }

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgrammingDeckTests {
 
-    private static final int DECK_SIZE = 20;
+    private static final int DECK_SIZE = 21;
 
     private static Map<CardType, Long> counts(List<CardType> cards) {
         return cards.stream().collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
@@ -35,7 +35,8 @@ class ProgrammingDeckTests {
         assertEquals(Map.of(
                 CardType.MOVE_1, 4L, CardType.MOVE_2, 3L, CardType.MOVE_3, 2L, CardType.BACK_UP, 2L,
                 CardType.TURN_LEFT, 3L, CardType.TURN_RIGHT, 3L, CardType.U_TURN, 1L,
-                CardType.POWER_UP, 1L, CardType.AGAIN, 1L), counts(everything));
+                CardType.POWER_UP, 1L, CardType.AGAIN, 1L,
+                CardType.WEASEL_ROUTINE, 1L), counts(everything));
     }
 
     @Test
@@ -132,10 +133,10 @@ class ProgrammingDeckTests {
     @Test
     void emptyDrawPileIsRefilledFromTheDiscardPile() {
         ProgrammingDeck deck = new ProgrammingDeck();
-        List<CardType> firstHand = deck.drawCards(18);
+        List<CardType> firstHand = deck.drawCards(DECK_SIZE - 2);
         deck.discardRemainingHand(List.of());
         assertEquals(2, deck.getDrawPileSize());
-        assertEquals(18, deck.getDiscardPileSize());
+        assertEquals(DECK_SIZE - 2, deck.getDiscardPileSize());
 
         List<CardType> secondHand = deck.drawCards(9);
 
