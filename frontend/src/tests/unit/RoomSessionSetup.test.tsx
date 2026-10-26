@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type * as RoomApi from '../../features/game/api/gameApi';
-import { fetchRoom, updateRoomSetup, type JoinedRoom } from '../../features/game/api/gameApi';
+import { fetchRoom, RoomRequestError, setMaxPlayers, updateRoomSetup, type JoinedRoom } from '../../features/game/api/gameApi';
 import { RoomSession } from '../../features/game/components/room/RoomSession';
 import { MapSelection } from '../../features/game/components/room/map-selection/MapSelection';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
@@ -14,6 +14,7 @@ vi.mock('../../features/game/hooks/useMapCatalog', () => ({
 vi.mock('../../features/game/api/gameApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
+  setMaxPlayers: vi.fn(),
   updateRoomSetup: vi.fn(),
 }));
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
@@ -68,4 +69,57 @@ it('shows guests that the host chooses the course, plus any setup error', () => 
   // The guest sees the host's tile by name and their own as "You".
   expect(screen.getAllByRole('button', { name: /· Host$/ })[0]).toBeDisabled();
   expect(screen.getAllByRole('button', { name: /· You$/ })[0]).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('shows everyone the player count against the limit', () => {
+  render(<RoomSession initialRoom={{ ...room, playerId: 'guest', maxPlayers: 4 }} onLeft={vi.fn()} />);
+  expect(screen.getByLabelText('2 of 4 players')).toHaveTextContent('2 / 4');
+  // Only the host can change the limit.
+  expect(screen.queryByRole('heading', { name: 'Player limit' })).not.toBeInTheDocument();
+});
+
+it('counts against six players when the server sends no limit', () => {
+  render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
+  expect(screen.getByLabelText('2 of 6 players')).toHaveTextContent('2 / 6');
+});
+
+it('lets the host change the limit, but not below the players in the room', async () => {
+  const limited = { ...room, maxPlayers: 3 };
+  vi.mocked(setMaxPlayers).mockResolvedValue(limited);
+  render(<RoomSession initialRoom={{ ...room, maxPlayers: 6 }} onLeft={vi.fn()} />);
+
+  // Two players are in, so a limit of 2 is the lowest choice.
+  expect(screen.getByRole('button', { name: '2 players' })).toBeEnabled();
+  await userEvent.click(screen.getByRole('button', { name: '6 players' }));
+  expect(setMaxPlayers).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole('button', { name: '3 players' }));
+  expect(setMaxPlayers).toHaveBeenCalledWith(expect.objectContaining({ maxPlayers: 6 }), 3);
+  await waitFor(() => expect(screen.getByLabelText('2 of 3 players')).toBeInTheDocument());
+  expect(screen.getByRole('button', { name: '3 players' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('disables limits below the current player count', () => {
+  const crowded = {
+    ...room,
+    maxPlayers: 4,
+    players: [...room.players, { playerId: 'third', playerName: 'Third', avatarId: null }],
+  };
+  render(<RoomSession initialRoom={crowded} onLeft={vi.fn()} />);
+  expect(screen.getByRole('button', { name: '2 players' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '3 players' })).toBeEnabled();
+});
+
+it('explains why a limit change was rejected', async () => {
+  vi.mocked(setMaxPlayers)
+    .mockRejectedValueOnce(new RoomRequestError('Conflict', 409))
+    .mockRejectedValueOnce(new Error('offline'));
+  render(<RoomSession initialRoom={{ ...room, maxPlayers: 6 }} onLeft={vi.fn()} />);
+
+  await userEvent.click(screen.getByRole('button', { name: '2 players' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('The limit cannot be lower than the players already in the room.');
+  await userEvent.click(screen.getByRole('button', { name: '4 players' }));
+  await waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not change the player limit. Please try again.'),
+  );
 });

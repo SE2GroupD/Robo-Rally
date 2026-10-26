@@ -2,9 +2,15 @@ import type { JoinedRoom } from '../../../api/gameApi';
 import { AVATAR_MAP } from '../../../data/avatars';
 
 export function PlayerSection({ room }: { room: JoinedRoom }) {
+  const maxPlayers = room.maxPlayers ?? 6;
   return (
     <section className="rounded border border-metal-light p-4">
-      <h2 className="mb-3 mt-0 text-lg font-bold">Players</h2>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="m-0 text-lg font-bold">Players</h2>
+        <span className="font-semibold text-text-muted" aria-label={`${room.players.length} of ${maxPlayers} players`}>
+          {room.players.length} / {maxPlayers}
+        </span>
+      </div>
 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {room.players.map((player) => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { roomStartBlockReason } from '../data/roomReadiness';
-import { startRoom, setRoomVisibility, selectRobot, updateRoomSetup, RoomRequestError } from '../api/gameApi';
+import { startRoom, setRoomVisibility, setMaxPlayers, selectRobot, updateRoomSetup, RoomRequestError } from '../api/gameApi';
 import type { useRoomSession } from './useRoomSession';
 
 export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
@@ -24,6 +24,19 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     return runAction(
       () => setRoomVisibility(room, publicRoom),
       () => setError('Could not change room visibility. Please try again.'),
+    );
+  };
+  const changeMaxPlayers = (maxPlayers: number) => {
+    if (maxPlayers === room.maxPlayers) return;
+    return runAction(
+      () => setMaxPlayers(room, maxPlayers),
+      (cause) => {
+        setError(
+          cause instanceof RoomRequestError && cause.status === 409
+            ? 'The limit cannot be lower than the players already in the room.'
+            : 'Could not change the player limit. Please try again.',
+        );
+      },
     );
   };
   const chooseRobot = (avatarId: number) =>
@@ -61,6 +74,7 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     startBlockReason,
     start,
     changeVisibility,
+    changeMaxPlayers,
     chooseRobot,
     updateSetup,
   };
