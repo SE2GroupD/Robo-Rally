@@ -1,19 +1,19 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../../../../../foundation/components/button/Button';
 import { AVATAR_MAP } from '../../../data/avatars';
+import { RANDOM_ROBOT_NAMES } from '../../../data/robotNames';
 import { cn } from '../../../../../utils/cn';
 
 const MAX_LENGTH = 20;
-const RANDOM_NAMES = [
-  'Bolt Bandit',
-  'Captain Cog',
-  'Gear Grinder',
-  'Nuts & Bolts',
-  'Rusty Rocket',
-  'Sir Sparks',
-  'Turbo Toaster',
-  'Zap Attack',
-];
+
+function shuffle(names: string[]): string[] {
+  const deck = [...names];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
 
 interface RobotNameProps {
   robotName: string;
@@ -29,6 +29,7 @@ export function RobotName({ robotName, avatarId, takenNames, error, disabled = f
   const [draft, setDraft] = useState(robotName);
   const [savedName, setSavedName] = useState(robotName);
   const [firstName] = useState(robotName);
+  const unseenNames = useRef<string[]>([]);
   // A newly saved name replaces the draft.
   if (robotName !== savedName) {
     setSavedName(robotName);
@@ -41,8 +42,12 @@ export function RobotName({ robotName, avatarId, takenNames, error, disabled = f
   const length = draft.trim().length;
 
   function pickRandomName() {
-    const choices = RANDOM_NAMES.filter((name) => name !== draft && !isTaken(name));
-    setDraft(choices[Math.floor(Math.random() * choices.length)]);
+    const available = (names: string[]) => names.filter((name) => name !== draft && !isTaken(name));
+    // Deal names from a shuffled deck so none repeats until every name has been shown.
+    const deck = available(unseenNames.current);
+    const [next, ...rest] = deck.length > 0 ? deck : shuffle(available(RANDOM_ROBOT_NAMES));
+    unseenNames.current = rest;
+    setDraft(next);
   }
 
   return (
