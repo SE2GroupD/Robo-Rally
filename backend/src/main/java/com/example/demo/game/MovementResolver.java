@@ -191,7 +191,7 @@ public class MovementResolver {
             if (gear == null) continue;
             if(gear == GearRotation.CLOCKWISE) {
                 robot.turnRight();
-            } else if(gear == GearRotation.COUNTERCLOCKWISE) {
+            } else {
                 robot.turnLeft();
             }
         }
@@ -219,7 +219,6 @@ public class MovementResolver {
 
             for (Robot robot : new ArrayList<>(moves.keySet())) {
                 Position target = moves.get(robot);
-                if (target == null) continue;
                 Robot other = robotAt(robots, target, robot);
                 if (other == null) continue;
                 Position otherTarget = moves.get(other);

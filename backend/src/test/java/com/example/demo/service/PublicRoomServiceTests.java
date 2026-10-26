@@ -1,0 +1,106 @@
+package com.example.demo.service;
+
+import com.example.demo.model.GameRoom;
+import com.example.demo.model.RoomPlayer;
+import com.example.demo.model.RoomStatus;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class PublicRoomServiceTests {
+
+    private final RoomService rooms = mock(RoomService.class);
+    private final PublicRoomServiceImpl publicRooms = new PublicRoomServiceImpl(rooms);
+
+    private static void assertStatus(int expected, Executable action) {
+        assertEquals(expected, assertThrows(ResponseStatusException.class, action).getStatusCode().value());
+    }
+
+    private static List<RoomPlayer> players(int count) {
+        return IntStream.range(0, count).mapToObj(i -> new RoomPlayer("p" + i, "P" + i, null)).toList();
+    }
+
+    /** Publishes a waiting room hosted by "p0", then reports it in the given status. */
+    private GameRoom created(String code, int playerCount, RoomStatus status, String hostName) {
+        List<RoomPlayer> players = new ArrayList<>(players(playerCount));
+        players.set(0, new RoomPlayer("p0", hostName, null));
+        UUID id = UUID.randomUUID();
+        when(rooms.getRoom(id, "p0")).thenReturn(new GameRoom(id, code, "p0", players, RoomStatus.WAITING));
+        publicRooms.setVisibility(id, "p0", true);
+        GameRoom room = new GameRoom(id, code, "p0", players, status);
+        when(rooms.getRoomByGameId(id)).thenReturn(room);
+        return room;
+    }
+
+    @Test
+    void publishedRoomsAreNamedAfterTheHost() {
+        GameRoom room = created("AAAAAA", 1, RoomStatus.WAITING, "Host");
+
+        assertTrue(publicRooms.isPublic(room.gameId()));
+        assertEquals("Host's battle room", publicRooms.listPublicRooms().getFirst().roomName());
+    }
+
+    @Test
+    void onlyTheHostOfAWaitingBattleRoomCanChangeVisibility() {
+        UUID id = UUID.randomUUID();
+        when(rooms.getRoom(id, "guest")).thenReturn(new GameRoom(id, "AAAAAA", "host", players(1), RoomStatus.WAITING));
+        assertStatus(403, () -> publicRooms.setVisibility(id, "guest", true));
+
+        when(rooms.getRoom(id, "host")).thenReturn(new GameRoom(id, "AAAAAA", "host", players(1), RoomStatus.STARTED));
+        assertStatus(409, () -> publicRooms.setVisibility(id, "host", true));
+
+        when(rooms.getRoom(id, "host")).thenReturn(new GameRoom(id, "AAAAAA", "host", players(1), RoomStatus.WAITING, true));
+        assertStatus(409, () -> publicRooms.setVisibility(id, "host", true));
+        assertFalse(publicRooms.isPublic(id));
+    }
+
+    @Test
+    void listingHidesStartedFullAndClosedRoomsAndSortsByNameThenCode() {
+        created("BBBBBB", 2, RoomStatus.WAITING, "alpha");
+        created("AAAAAA", 1, RoomStatus.WAITING, "Alpha");
+        created("CCCCCC", 1, RoomStatus.WAITING, "beta");
+        created("DDDDDD", 1, RoomStatus.STARTED, "started");
+        created("EEEEEE", 6, RoomStatus.WAITING, "full");
+        GameRoom closed = created("FFFFFF", 1, RoomStatus.WAITING, "closed");
+        when(rooms.getRoomByGameId(closed.gameId())).thenReturn(null);
+
+        var listed = publicRooms.listPublicRooms();
+
+        assertEquals(List.of("AAAAAA", "BBBBBB", "CCCCCC"), listed.stream().map(room -> room.room().roomCode()).toList());
+        assertThrows(UnsupportedOperationException.class, () -> listed.remove(0));
+    }
+
+    @Test
+    void joiningAClosedPublicRoomForgetsIt() {
+        GameRoom room = created("AAAAAA", 1, RoomStatus.WAITING, "gone");
+        when(rooms.getRoomByGameId(room.gameId())).thenReturn(null);
+
+        assertStatus(404, () -> publicRooms.joinPublicRoom(room.gameId(), "Guest", "guest"));
+        assertFalse(publicRooms.isPublic(room.gameId()));
+        assertStatus(404, () -> publicRooms.joinPublicRoom(room.gameId(), "Guest", "guest"));
+    }
+
+    @Test
+    void fullRoomsRejectNewPlayersButLetMembersRejoin() {
+        GameRoom room = created("AAAAAA", 6, RoomStatus.WAITING, "full");
+        when(rooms.joinRoom(anyString(), anyString(), anyString())).thenReturn(room);
+
+        assertStatus(409, () -> publicRooms.joinPublicRoom(room.gameId(), "Guest", "guest"));
+        assertEquals(room, publicRooms.joinPublicRoom(room.gameId(), "P3", "p3"));
+        verify(rooms).joinRoom("AAAAAA", "P3", "p3");
+    }
+}

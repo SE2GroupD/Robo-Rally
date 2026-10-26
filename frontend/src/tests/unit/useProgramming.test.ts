@@ -1,0 +1,168 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type * as RoomApi from '../../features/game/api/gameApi';
+import { fetchPlayerHand, submitProgramRegister } from '../../features/game/api/gameApi';
+import { useProgramming } from '../../features/game/hooks/useProgramming';
+import type { PlayerHandDto } from '../../features/game/types/PlayerHandDto';
+
+vi.mock('../../features/game/api/gameApi', async (original) => ({
+  ...(await original<typeof RoomApi>()),
+  fetchPlayerHand: vi.fn(),
+  submitProgramRegister: vi.fn(),
+}));
+vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
+
+const hand: PlayerHandDto = {
+  playerId: 'me',
+  cards: ['MOVE_1', 'MOVE_2', 'MOVE_3', 'TURN_LEFT', 'TURN_RIGHT', 'U_TURN', 'BACK_UP', 'POWER_UP', 'AGAIN'],
+  drawPileCount: 11,
+  discardPileCount: 0,
+  lockedRegisters: [],
+  isLockedIn: false,
+};
+
+async function dealt(round: number | null = 1) {
+  const hook = renderHook((props: { round: number | null }) => useProgramming('g1', props.round), { initialProps: { round } });
+  if (round !== null) await waitFor(() => expect(hook.result.current.hand[0]).toBe('MOVE_1'));
+  return hook;
+}
+
+function pick(result: { current: ReturnType<typeof useProgramming> }, ...indexes: number[]) {
+  indexes.forEach((index) => act(() => result.current.placeCardInRegister(index)));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(fetchPlayerHand).mockResolvedValue(hand);
+});
+
+it('loads the hand and pile sizes for the round', async () => {
+  const { result } = await dealt();
+  expect(fetchPlayerHand).toHaveBeenCalledWith('g1');
+  expect(result.current).toMatchObject({
+    drawPileCount: 11,
+    discardPileCount: 0,
+    isLockedIn: false,
+    registers: [null, null, null, null, null],
+  });
+});
+
+it('does not load a hand while no round is being programmed, and stays locked', async () => {
+  const { result } = await dealt(null);
+  pick(result, 0);
+  expect(fetchPlayerHand).not.toHaveBeenCalled();
+  expect(result.current.isLockedIn).toBe(true);
+  expect(result.current.registers[0]).toBeNull();
+});
+
+it('restores a program that was already locked in, e.g. after a reload', async () => {
+  vi.mocked(fetchPlayerHand).mockResolvedValue({
+    ...hand,
+    cards: [],
+    lockedRegisters: ['MOVE_1', 'MOVE_1', 'AGAIN', 'U_TURN', 'MOVE_2'],
+    isLockedIn: true,
+  });
+  const { result } = renderHook(() => useProgramming('g1', 1));
+  await waitFor(() => expect(result.current.registers).toEqual(['MOVE_1', 'MOVE_1', 'AGAIN', 'U_TURN', 'MOVE_2']));
+  expect(result.current.isLockedIn).toBe(true);
+  expect(result.current.hand.every((card) => card === null)).toBe(true);
+});
+
+it('moves cards from the hand into the first free register and back', async () => {
+  const { result } = await dealt();
+  pick(result, 2, 0);
+  expect(result.current.registers.slice(0, 2)).toEqual(['MOVE_3', 'MOVE_1']);
+  expect(result.current.hand[2]).toBeNull();
+
+  // Empty hand slots and empty registers are ignored.
+  pick(result, 2);
+  act(() => result.current.returnCardToHand(4));
+  expect(result.current.registers.filter(Boolean)).toHaveLength(2);
+
+  act(() => result.current.returnCardToHand(0));
+  expect(result.current.hand[2]).toBe('MOVE_3');
+  expect(result.current.registers[0]).toBeNull();
+});
+
+it('ignores a sixth card and clears the whole program back into the hand', async () => {
+  const { result } = await dealt();
+  pick(result, 0, 1, 2, 3, 4, 5);
+  expect(result.current.registers).toEqual(['MOVE_1', 'MOVE_2', 'MOVE_3', 'TURN_LEFT', 'TURN_RIGHT']);
+  expect(result.current.hand[5]).toBe('U_TURN');
+
+  act(() => result.current.clearProgram());
+  expect(result.current.hand).toEqual(hand.cards);
+  expect(result.current.registers).toEqual([null, null, null, null, null]);
+});
+
+it('submits exactly five cards and then locks the program', async () => {
+  vi.mocked(submitProgramRegister).mockResolvedValue();
+  const { result } = await dealt();
+
+  pick(result, 0, 1, 2, 3);
+  await act(() => result.current.submitProgram());
+  expect(submitProgramRegister).not.toHaveBeenCalled();
+
+  pick(result, 8);
+  await act(() => result.current.submitProgram());
+  expect(submitProgramRegister).toHaveBeenCalledWith('g1', { registers: ['MOVE_1', 'MOVE_2', 'MOVE_3', 'TURN_LEFT', 'AGAIN'] });
+  expect(result.current.isLockedIn).toBe(true);
+
+  // Nothing can change after locking in.
+  act(() => result.current.returnCardToHand(0));
+  act(() => result.current.clearProgram());
+  await act(() => result.current.submitProgram());
+  expect(result.current.registers[0]).toBe('MOVE_1');
+  expect(submitProgramRegister).toHaveBeenCalledTimes(1);
+});
+
+it('blocks edits while a submission is in flight and recovers if it fails', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let fail: (error: Error) => void = () => {};
+  vi.mocked(submitProgramRegister).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  const { result } = await dealt();
+  pick(result, 0, 1, 2, 3, 4);
+
+  let submission!: Promise<void>;
+  act(() => {
+    submission = result.current.submitProgram();
+  });
+  expect(result.current.isSubmitting).toBe(true);
+  act(() => result.current.returnCardToHand(0));
+  pick(result, 5);
+  await act(() => result.current.submitProgram());
+  expect(result.current.registers[0]).toBe('MOVE_1');
+  expect(submitProgramRegister).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    fail(new Error('409'));
+    await submission;
+  });
+  expect(result.current.isSubmitting).toBe(false);
+  expect(result.current.isLockedIn).toBe(false);
+  expect(console.warn).toHaveBeenCalledWith('Failed to lock in registers.');
+});
+
+it('logs a failed hand request, but not one for a round that already ended', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(fetchPlayerHand).mockRejectedValueOnce(new Error('offline'));
+  renderHook(() => useProgramming('g1', 1));
+  await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
+
+  let rejectStale: (error: Error) => void = () => {};
+  let resolveStale: (value: PlayerHandDto) => void = () => {};
+  vi.mocked(fetchPlayerHand)
+    .mockReturnValueOnce(new Promise((_, r) => (rejectStale = r)))
+    .mockReturnValueOnce(new Promise((r) => (resolveStale = r)))
+    .mockReturnValueOnce(new Promise(() => {}));
+  const { result, rerender } = renderHook((props: { round: number }) => useProgramming('g1', props.round), {
+    initialProps: { round: 1 },
+  });
+  rerender({ round: 2 });
+  rerender({ round: 3 });
+
+  await act(async () => rejectStale(new Error('stale')));
+  await act(async () => resolveStale(hand));
+  expect(error).toHaveBeenCalledTimes(1);
+  expect(result.current.hand.every((card) => card === null)).toBe(true);
+});

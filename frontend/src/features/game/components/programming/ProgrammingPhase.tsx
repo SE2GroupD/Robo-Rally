@@ -37,8 +37,7 @@ export function ProgrammingPhase({ board, roomId, round, completed = false, onCa
       requestAnimationFrame(() => {
         const target =
           root.current?.querySelector<HTMLButtonElement>('[aria-label="Programming Hand"] button:not(:disabled)') ??
-          root.current?.querySelector<HTMLButtonElement>('[aria-label="Program Register"] button:not(:disabled)') ??
-          root.current?.querySelector<HTMLButtonElement>('button[data-ready]');
+          root.current?.querySelector<HTMLButtonElement>('[aria-label="Program Register"] button:not(:disabled)');
         target?.focus();
       });
   };

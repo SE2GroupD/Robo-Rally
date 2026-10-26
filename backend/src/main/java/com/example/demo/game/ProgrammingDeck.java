@@ -59,10 +59,6 @@ public class ProgrammingDeck {
         return new ArrayList<>(currentHand);
     }
 
-    public void addDamageCard(CardType damageType) {
-        discardPile.add(damageType);
-    }
-
     public void discardRemainingHand(List<CardType> playedCards) {
         // 1. Create a temporary working copy to validate against
         List<CardType> remainingToDiscard = new ArrayList<>(currentHand);
@@ -86,10 +82,6 @@ public class ProgrammingDeck {
         discardPile.addAll(remainingToDiscard);
         currentHand.clear();
         lockedIn = true;
-    }
-
-    public void discardPlayedCards(List<CardType> executedCards) {
-        discardPile.addAll(executedCards);
     }
 
     private void reshuffleDiscardIntoDraw() {

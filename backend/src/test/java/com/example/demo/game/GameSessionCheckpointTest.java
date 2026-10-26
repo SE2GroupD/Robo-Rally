@@ -77,7 +77,7 @@ class GameSessionCheckpointTest {
         Robot robot = session.getRobots().get("player-1");
 
         assertTrue(session.claimCheckpointIfNext(robot));
-        robot.moveForward(session.getBoard(), 1);
+        robot.moveTo(new Position(2, 1));
 
         assertTrue(session.claimCheckpointIfNext(robot));
         assertEquals(3, session.getNextCheckpointFor("player-1"));
@@ -95,7 +95,7 @@ class GameSessionCheckpointTest {
         Robot second = session.getRobots().get("player-2");
 
         assertTrue(session.claimCheckpointIfNext(first));
-        first.moveForward(session.getBoard(), 1);
+        first.moveTo(new Position(2, 1));
         assertTrue(session.claimCheckpointIfNext(first));
 
         assertFalse(session.claimCheckpointIfNext(second));

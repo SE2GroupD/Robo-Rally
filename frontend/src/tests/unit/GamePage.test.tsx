@@ -16,7 +16,12 @@ vi.mock('../../features/game/api/gameApi', async (original) => ({
 }));
 
 vi.mock('../../features/game/components/map/Map', () => ({
-  Map: () => <div>Game board</div>,
+  Map: ({ robots }: { robots: { playerId: string; avatarId: number }[] }) => (
+    <>
+      <div>Game board</div>
+      <output aria-label="Robot avatars">{robots.map((robot) => `${robot.playerId}:${robot.avatarId}`).join(' ')}</output>
+    </>
+  ),
 }));
 
 vi.mock('../../features/game/components/programming/ProgrammingPhase', () => ({
@@ -346,4 +351,37 @@ it('shows fallback board robots in both the podium and standings when no robot w
   expect(within(dialog).getAllByRole('img', { name: 'Robot 2' })).toHaveLength(2);
   expect(within(dialog).getAllByRole('img', { name: 'Robot 1' })).toHaveLength(2);
   expect(within(dialog).queryByLabelText('Robot unavailable')).not.toBeInTheDocument();
+});
+
+describe('error states', () => {
+  it('offers a retry when a solo game could not start', async () => {
+    const onRetry = vi.fn();
+    const onBack = vi.fn();
+    render(<GamePage room={null} isStarting={false} error="Could not start the game." onRetry={onRetry} onBack={onBack} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not start the game.');
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Menu' }));
+    expect(onRetry).toHaveBeenCalled();
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('tells the player when the game state cannot be refreshed', async () => {
+    vi.mocked(fetchRoom).mockResolvedValue({ ...host, status: 'STARTED' });
+    vi.mocked(fetchBoardState).mockRejectedValue(new Error('offline'));
+    render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to refresh the game. Reconnecting…');
+  });
+});
+
+it('draws a robot whose player already left with the default artwork', async () => {
+  vi.mocked(fetchRoom).mockResolvedValue({ ...host, status: 'STARTED' });
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    robots: [{ playerId: 'departed', x: 0, y: 0, direction: 'EAST' }],
+  });
+  render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+
+  await waitFor(() => expect(screen.getByRole('status', { name: 'Robot avatars' })).toHaveTextContent('departed:1'));
 });

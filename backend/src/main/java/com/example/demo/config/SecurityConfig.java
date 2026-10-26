@@ -110,13 +110,8 @@ public class SecurityConfig {
                 return Jwt.withTokenValue(token)
                         .headers(h -> h.putAll(signedJWT.getHeader().toJSONObject()))
                         .claims(c -> claims.getClaims().forEach((key, value) -> {
-                            if (value instanceof Date) {
-                                c.put(key, ((Date) value).toInstant());
-                            } else if (key.equals("exp") || key.equals("iat") || key.equals("nbf")) {
-                                c.put(key, java.time.Instant.ofEpochSecond(((Number) value).longValue()));
-                            } else {
-                                c.put(key, value);
-                            }
+                            // Nimbus already parses exp, iat and nbf into Dates.
+                            c.put(key, value instanceof Date date ? date.toInstant() : value);
                         }))
                         .build();
 

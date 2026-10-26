@@ -9,8 +9,6 @@ import java.util.UUID;
 public interface PublicRoomService {
     record PublicRoom(GameRoom room, String roomName) { }
 
-    GameRoom createPublicRoom(String playerName, String playerId, String roomName);
-
     GameRoom setVisibility(UUID gameId, String playerId, boolean publicRoom);
 
     boolean isPublic(UUID gameId);

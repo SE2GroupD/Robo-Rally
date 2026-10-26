@@ -16,14 +16,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class RoomServiceTests {
     private final String hostId = "host-123";
     private final String guestId = "guest-456";
-    private BoardRegistry boardRegistry;
     private RoomService service;
 
     @BeforeEach
     void setUp() {
-        boardRegistry = new BoardRegistry();
-        boardRegistry.loadBoards();
-        service = new RoomServiceImpl(boardRegistry);
+        service = new RoomServiceImpl();
     }
 
     @Test
@@ -47,7 +44,7 @@ class RoomServiceTests {
 
     @Test
     void repeatedStartIsSafeWhenReadyAndRejectsAlone() {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
+        GameRoom room = service.createRoom("Host", hostId);
         var soloError = assertThrows(ResponseStatusException.class,
                 () -> service.startRoom(room.gameId(), hostId));
         assertEquals(409, soloError.getStatusCode().value());
@@ -55,8 +52,8 @@ class RoomServiceTests {
         service.joinRoom(room.roomCode(), "Guest", guestId);
         service.selectRobot(room.gameId(), hostId, 1);
         service.selectRobot(room.gameId(), guestId, 2);
-        service.selectStartTile(room.gameId(), hostId, new com.example.demo.model.Position(1, 1));
-        service.selectStartTile(room.gameId(), guestId, new com.example.demo.model.Position(1, 2));
+        service.selectStart(room.gameId(), hostId, new com.example.demo.model.Position(1, 1), room.mapId());
+        service.selectStart(room.gameId(), guestId, new com.example.demo.model.Position(0, 3), room.mapId());
 
         assertEquals(com.example.demo.model.RoomStatus.STARTED,
                 service.startRoom(room.gameId(), room.hostPlayerId()).status());
@@ -69,7 +66,7 @@ class RoomServiceTests {
 
     @Test
     void guestLeavesWithoutClosingRoomAndHostClosesIt() {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
+        GameRoom room = service.createRoom("Host", hostId);
         var joined = service.joinRoom(room.roomCode(), "Guest", guestId);
 
         assertEquals(2, service.getRoom(room.gameId(), room.hostPlayerId()).players().size());
@@ -93,7 +90,7 @@ class RoomServiceTests {
 
     @Test
     void unknownPlayersCannotReadStartOrLeave() {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
+        GameRoom room = service.createRoom("Host", hostId);
         String outsider = "outsider-id";
 
         assertEquals(403, assertThrows(ResponseStatusException.class,
@@ -108,7 +105,7 @@ class RoomServiceTests {
 
     @Test
     void joinsExistingRoomWithNormalizedCodeAndPreservesHost() {
-        GameRoom original = service.createRoom("Host", hostId, "classic_start");
+        GameRoom original = service.createRoom("Host", hostId);
         GameRoom joined = service.joinRoom(" " + original.roomCode().toLowerCase(java.util.Locale.ROOT) + " ",
                 " Guest ", guestId);
 
@@ -138,8 +135,8 @@ class RoomServiceTests {
 
     @Test
     void concurrentJoinsAreRetainedAndOtherRoomsAreUnaffected() throws Exception {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
-        GameRoom other = service.createRoom("Other host", "other-host-id", "classic_start");
+        GameRoom room = service.createRoom("Host", hostId);
+        GameRoom other = service.createRoom("Other host", "other-host-id");
 
         List<Callable<GameRoom>> tasks = IntStream.range(0, 4)
                 .mapToObj(i -> (Callable<GameRoom>) () -> service.joinRoom(room.roomCode(), "Guest", "guest-" + i))
@@ -159,7 +156,7 @@ class RoomServiceTests {
 
     @Test
     void createsRoomWithItsHostAndTrimsName() {
-        GameRoom room = service.createRoom("  Guest_1234  ", hostId, "classic_start");
+        GameRoom room = service.createRoom("  Guest_1234  ", hostId);
         assertNotNull(room.gameId());
         assertTrue(room.roomCode().matches("[A-HJ-NP-Z2-9]{6}"));
         assertEquals(1, room.players().size());
@@ -171,7 +168,7 @@ class RoomServiceTests {
     @Test
     void rejectsMissingBlankAndMalformedInput() {
         for (String name : new String[] { null, "", " \t\n " }) {
-            var error = assertThrows(ResponseStatusException.class, () -> service.createRoom(name, hostId, "classic_start"));
+            var error = assertThrows(ResponseStatusException.class, () -> service.createRoom(name, hostId));
             assertEquals(400, error.getStatusCode().value());
         }
     }
@@ -179,7 +176,7 @@ class RoomServiceTests {
     @Test
     void concurrentCreationsHaveDistinctCodesRoomsAndPlayers() throws Exception {
         List<Callable<GameRoom>> tasks = IntStream.range(0, 200)
-                .mapToObj(i -> (Callable<GameRoom>) () -> service.createRoom("Guest", "host-" + i, "classic_start"))
+                .mapToObj(i -> (Callable<GameRoom>) () -> service.createRoom("Guest", "host-" + i))
                 .toList();
 
         try (var executor = Executors.newFixedThreadPool(8)) {
@@ -197,79 +194,77 @@ class RoomServiceTests {
     }
 
         @Test
-    void selectStartTileAssignsValidSpawnPointSuccessfully() {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
+    void selectStartAssignsValidSpawnPointSuccessfully() {
+        GameRoom room = service.createRoom("Host", hostId);
         com.example.demo.model.Position validSpawn = new com.example.demo.model.Position(1, 1);
 
-        GameRoom updated = service.selectStartTile(room.gameId(), hostId, validSpawn);
+        GameRoom updated = service.selectStart(room.gameId(), hostId, validSpawn, room.mapId());
 
         assertEquals(validSpawn, updated.players().getFirst().startPosition());
     }
 
     @Test
-    void selectStartTileRejectsTileAlreadyTakenByAnotherPlayer() {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
+    void selectStartRejectsTileAlreadyTakenByAnotherPlayer() {
+        GameRoom room = service.createRoom("Host", hostId);
         service.joinRoom(room.roomCode(), "Guest", guestId);
 
         com.example.demo.model.Position sharedSpawn = new com.example.demo.model.Position(1, 1);
-        service.selectStartTile(room.gameId(), hostId, sharedSpawn);
+        service.selectStart(room.gameId(), hostId, sharedSpawn, room.mapId());
 
         // Le guest tente de choisir la même case
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.selectStartTile(room.gameId(), guestId, sharedSpawn));
+                () -> service.selectStart(room.gameId(), guestId, sharedSpawn, room.mapId()));
 
         assertEquals(409, exception.getStatusCode().value(), "Expected 409 CONFLICT for already taken tile");
     }
 
     @Test
-    void selectStartTileRejectsNonSpawnCoordinates() {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
+    void selectStartRejectsNonSpawnCoordinates() {
+        GameRoom room = service.createRoom("Host", hostId);
 
         // Position (0, 0) est une case normale (pas un spawner)
         com.example.demo.model.Position invalidSpawn = new com.example.demo.model.Position(0, 0);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.selectStartTile(room.gameId(), hostId, invalidSpawn));
+                () -> service.selectStart(room.gameId(), hostId, invalidSpawn, room.mapId()));
 
         assertEquals(400, exception.getStatusCode().value(), "Expected 400 BAD_REQUEST for invalid spawn position");
     }
 
     @Test
     void allowsPlayerToChangeTheirOwnSelection() {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
+        GameRoom room = service.createRoom("Host", hostId);
         com.example.demo.model.Position firstChoice = new com.example.demo.model.Position(1, 1);
-        com.example.demo.model.Position secondChoice = new com.example.demo.model.Position(1, 2);
+        com.example.demo.model.Position secondChoice = new com.example.demo.model.Position(0, 3);
 
-        service.selectStartTile(room.gameId(), hostId, firstChoice);
-        GameRoom updated = service.selectStartTile(room.gameId(), hostId, secondChoice);
+        service.selectStart(room.gameId(), hostId, firstChoice, room.mapId());
+        GameRoom updated = service.selectStart(room.gameId(), hostId, secondChoice, room.mapId());
 
         assertEquals(secondChoice, updated.players().getFirst().startPosition());
     }
 
     @Test
-    void standaloneGameplayUsesTheReservedSpawnAndCombinedBoards() {
-        var room = service.createRoom("Host", hostId, "classic_start");
+    void gameplayUsesTheReservedSpawnOnTheRoomMap() {
+        var room = service.createRoom("Host", hostId);
         service.joinRoom(room.roomCode(), "Guest", guestId);
         service.selectRobot(room.gameId(), hostId, 1);
         service.selectRobot(room.gameId(), guestId, 2);
-        var spawn = new com.example.demo.model.Position(1, 2);
-        service.selectStartTile(room.gameId(), hostId, spawn);
-        service.selectStartTile(room.gameId(), guestId, new com.example.demo.model.Position(1, 1));
+        var spawn = new com.example.demo.model.Position(0, 3);
+        service.selectStart(room.gameId(), hostId, spawn, room.mapId());
+        service.selectStart(room.gameId(), guestId, new com.example.demo.model.Position(1, 1), room.mapId());
         service.startRoom(room.gameId(), hostId);
 
         var state = new GameServiceImpl(service).getBoardState(room.gameId(), hostId);
-        assertEquals(33, state.width());
-        assertEquals(10, state.height());
+        assertEquals(room.mapId(), state.layout().id());
         assertEquals(spawn.x(), state.robots().getFirst().x());
         assertEquals(spawn.y(), state.robots().getFirst().y());
-        assertNull(state.layout());
     }
 
     @Test
     void startRoomRejectsWhenLessThanTwoPlayers() {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
+        GameRoom room = service.createRoom("Host", hostId);
         service.selectRobot(room.gameId(), hostId, 1);
-        service.selectStartTile(room.gameId(), hostId, new com.example.demo.model.Position(1, 1));
+        service.selectStart(room.gameId(), hostId, new com.example.demo.model.Position(1, 1), room.mapId());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> service.startRoom(room.gameId(), hostId));
@@ -278,20 +273,20 @@ class RoomServiceTests {
 
     @Test
     void startRoomRejectsWhenSetupIsIncomplete() {
-        GameRoom room = service.createRoom("Host", hostId, "classic_start");
+        GameRoom room = service.createRoom("Host", hostId);
         service.joinRoom(room.roomCode(), "Guest", guestId);
 
         assertEquals(409, assertThrows(ResponseStatusException.class,
                 () -> service.startRoom(room.gameId(), hostId)).getStatusCode().value());
 
         service.selectRobot(room.gameId(), hostId, 1);
-        service.selectStartTile(room.gameId(), hostId, new com.example.demo.model.Position(1, 1));
+        service.selectStart(room.gameId(), hostId, new com.example.demo.model.Position(1, 1), room.mapId());
         service.selectRobot(room.gameId(), guestId, 2);
 
         assertEquals(409, assertThrows(ResponseStatusException.class,
                 () -> service.startRoom(room.gameId(), hostId)).getStatusCode().value());
 
-        service.selectStartTile(room.gameId(), guestId, new com.example.demo.model.Position(1, 2));
+        service.selectStart(room.gameId(), guestId, new com.example.demo.model.Position(0, 3), room.mapId());
         assertEquals(com.example.demo.model.RoomStatus.STARTED,
                 service.startRoom(room.gameId(), hostId).status());
     }
@@ -307,12 +302,13 @@ class RoomServiceTests {
     @Test
     void listsOnlyWaitingPublicRoomsWithAvailableSpace() {
         PublicRoomService publicRooms = new PublicRoomServiceImpl(service);
-        GameRoom publicRoom = publicRooms.createPublicRoom("Host", hostId, "  Friday race  ");
-        GameRoom privateRoom = service.createRoom("Private host", "private-host", "classic_start");
+        GameRoom publicRoom = service.createRoom("Host", hostId);
+        publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
+        GameRoom privateRoom = service.createRoom("Private host", "private-host");
 
         assertEquals(1, publicRooms.listPublicRooms().size());
         assertEquals(publicRoom.gameId(), publicRooms.listPublicRooms().getFirst().room().gameId());
-        assertEquals("Friday race", publicRooms.listPublicRooms().getFirst().roomName());
+        assertEquals("Host's battle room", publicRooms.listPublicRooms().getFirst().roomName());
         assertFalse(publicRooms.listPublicRooms().stream().anyMatch(room -> room.room().gameId().equals(privateRoom.gameId())));
 
         for (int index = 1; index < 6; index++) {
@@ -327,8 +323,9 @@ class RoomServiceTests {
     @Test
     void joiningPublicRoomsKeepsPrivateRoomsOnTheExistingJoinFlow() {
         PublicRoomService publicRooms = new PublicRoomServiceImpl(service);
-        GameRoom publicRoom = publicRooms.createPublicRoom("Host", hostId, "Public race");
-        GameRoom privateRoom = service.createRoom("Private host", "private-host", "classic_start");
+        GameRoom publicRoom = service.createRoom("Host", hostId);
+        publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
+        GameRoom privateRoom = service.createRoom("Private host", "private-host");
 
         assertEquals(2, publicRooms.joinPublicRoom(publicRoom.gameId(), "Guest", guestId).players().size());
         assertEquals(404, assertThrows(ResponseStatusException.class,
@@ -340,7 +337,8 @@ class RoomServiceTests {
     @Test
     void publicRoomRemainsListedWhenAGuestLeavesAndClosesWhenTheHostLeaves() {
         PublicRoomService publicRooms = new PublicRoomServiceImpl(service);
-        GameRoom publicRoom = publicRooms.createPublicRoom("Host", hostId, "Public race");
+        GameRoom publicRoom = service.createRoom("Host", hostId);
+        publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
         publicRooms.joinPublicRoom(publicRoom.gameId(), "Guest", guestId);
 
         service.leaveRoom(publicRoom.gameId(), guestId);

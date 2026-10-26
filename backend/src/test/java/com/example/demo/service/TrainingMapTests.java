@@ -1,7 +1,6 @@
 package com.example.demo.service;
 
 import com.example.demo.game.GameBoard;
-import com.example.demo.game.Robot;
 import com.example.demo.model.Direction;
 import com.example.demo.model.Position;
 import org.junit.jupiter.api.Test;
@@ -49,14 +48,14 @@ class TrainingMapTests {
     @Test
     void robotCrossesBoardSeamAndStopsAtTheActualMapEdge() {
         var board = GameBoard.training(new MapLayoutService().getDefaultLayout());
-        var robot = new Robot("pilot", board.getSpawnPositions().getFirst(), Direction.EAST);
+        assertEquals(new Position(1, 1), board.getSpawnPositions().getFirst());
 
-        robot.moveForward(board, 2);
-        assertEquals(new Position(3, 1), robot.getPosition());
+        // Row 1 is open from the start board, across the seam at x = 3, to the far edge.
+        for (int x = 1; x < 12; x++) {
+            assertTrue(board.canMove(new Position(x, 1), Direction.EAST), "blocked at x = " + x);
+        }
+        assertFalse(board.canMove(new Position(12, 1), Direction.EAST));
 
         assertEquals(Integer.valueOf(1), board.checkpointAt(new Position(10, 2)));
-
-        robot.moveForward(board, 20);
-        assertEquals(new Position(12, 1), robot.getPosition());
     }
 }

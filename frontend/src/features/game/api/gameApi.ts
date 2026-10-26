@@ -154,7 +154,7 @@ export interface PublicRoom {
   maxPlayers: number;
 }
 
-function validateRoom(room: unknown, playerId?: string): room is JoinedRoom {
+function validateRoom(room: unknown): room is JoinedRoom {
   return Boolean(
     room &&
     typeof room === 'object' &&
@@ -170,7 +170,6 @@ function validateRoom(room: unknown, playerId?: string): room is JoinedRoom {
     'hostPlayerId' in room &&
     typeof room.hostPlayerId === 'string' &&
     room.hostPlayerId &&
-    (!playerId || room.playerId === playerId) &&
     'status' in room &&
     room.status === 'WAITING' &&
     'players' in room &&

@@ -192,3 +192,22 @@ it('shows server draw/discard counts beside the hand and refreshes them with the
   );
   expect(within(screen.getByRole('region', { name: 'Draw pile' })).getByText('1 card')).toBeInTheDocument();
 });
+
+it('moves keyboard focus to the registers once the hand is empty', async () => {
+  vi.mocked(fetchPlayerHand).mockResolvedValue({
+    cards: cards.slice(0, 5),
+    drawPileCount: 0,
+    discardPileCount: 0,
+    playerId: '',
+    lockedRegisters: [],
+    isLockedIn: false,
+  });
+  const user = userEvent.setup();
+  render(<ProgrammingPhase roomId="room" round={1} />);
+  await handSlot(1).findByRole('button');
+  for (let slot = 1; slot <= 5; slot++) {
+    act(() => handSlot(slot).getByRole('button').focus());
+    await user.keyboard('{Enter}');
+  }
+  await waitFor(() => expect(programSlot(1).getByRole('button')).toHaveFocus());
+});

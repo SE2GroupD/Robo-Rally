@@ -25,21 +25,6 @@ public class PublicRoomServiceImpl implements PublicRoomService {
     }
 
     @Override
-    public synchronized GameRoom createPublicRoom(String playerName, String playerId, String roomName) {
-        if (roomName == null || roomName.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Room name is required.");
-        }
-        String cleanRoomName = roomName.strip();
-        if (cleanRoomName.length() > 40) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Room name must be 40 characters or fewer.");
-        }
-
-        GameRoom room = roomService.createRoom(playerName, playerId);
-        roomNamesByGameId.put(room.gameId(), cleanRoomName);
-        return room;
-    }
-
-    @Override
     public synchronized GameRoom setVisibility(UUID gameId, String playerId, boolean publicRoom) {
         GameRoom room = roomService.getRoom(gameId, playerId);
         if (!room.hostPlayerId().equals(playerId)) {
