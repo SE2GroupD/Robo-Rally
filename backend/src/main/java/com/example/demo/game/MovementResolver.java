@@ -42,18 +42,24 @@ public class MovementResolver {
     }
 
     /**
-     * Resolves registers until the round ends or a register needs a choice
-     * nobody has made yet (see RoundResolution#waitingFor). Call again once the
-     * choices are in.
+     * Resolves registers until the round ends or it is the turn of a robot whose
+     * card needs a choice nobody has made yet (see RoundResolution#waitingFor).
+     * Call again once the choice is in. A register that stops halfway reports
+     * its CARD phase twice: the cards played before the stop, then the rest.
      */
     public void advance(GameBoard board, RoundResolution round,
                         RegisterCallback callback, BooleanSupplier shouldContinue) {
-        while (!round.isFinished() && round.waitingFor().isEmpty()) {
+        while (!round.isFinished()) {
             int registerNumber = round.getNextRegister();
             List<Robot> robots = List.copyOf(round.getProgrammed().keySet());
 
             // Activation order of one register:
             Map<Robot, CardType> played = doProgrammingCards(board, robots, round, registerNumber);
+            if (round.currentRobot() != null) {
+                // Stopped at a robot's turn to wait for its player's choice.
+                if (!played.isEmpty()) notify(callback, registerNumber, ResolutionPhase.CARD, played);
+                return;
+            }
             notify(callback, registerNumber, ResolutionPhase.CARD, played);
 
             doBlueConveyors(board, robots);
@@ -82,18 +88,20 @@ public class MovementResolver {
 
     // cards
 
+    /** Plays cards in priority order, stopping early at a robot that is waiting on a choice. */
     private Map<Robot, CardType> doProgrammingCards(GameBoard board, List<Robot> robots,
                                                     RoundResolution round, int registerNumber) {
         Map<Robot, CardType> played = new LinkedHashMap<>();
-        for (Robot robot : robots) {
+        for (Robot robot = round.currentRobot(); robot != null && round.waitingFor().isEmpty(); robot = round.currentRobot()) {
             CardType card = round.cardAt(robot, registerNumber);
-            if (card == null) continue;
-
-            CardType effective = round.effectiveCard(robot, card);
-            if (effective != null) {
-                applyCard(board, robots, robot, effective);
+            if (card != null) {
+                CardType effective = round.effectiveCard(robot, card);
+                if (effective != null) {
+                    applyCard(board, robots, robot, effective);
+                }
+                played.put(robot, card);
             }
-            played.put(robot, card);
+            round.robotDone();
         }
         return played;
     }

@@ -5,6 +5,7 @@ import com.example.demo.model.Direction;
 import com.example.demo.model.Position;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,16 +81,60 @@ class RoundResolutionTests {
     }
 
     @Test
-    void everyoneWithAWeaselInTheSameRegisterIsWaitedOn() {
+    void robotsAheadInPriorityPlayFirstAndThoseBehindWaitForTheChoice() {
+        // `other` comes first in priority order, so it plays before the stop.
+        Map<Robot, List<CardType>> programmed = new LinkedHashMap<>();
+        programmed.put(other, program(CardType.MOVE_1));
+        programmed.put(weasel, program(CardType.WEASEL_ROUTINE));
+        Robot behind = new Robot("behind", new Position(4, 1), Direction.EAST);
+        programmed.put(behind, program(CardType.MOVE_1));
+        RoundResolution round = new RoundResolution(programmed);
+        List<String> phases = new ArrayList<>();
+        MovementResolver.RegisterCallback record = (register, phase, played) ->
+                phases.add(phase + " " + played.keySet().stream().map(Robot::getPlayerId).toList());
+
+        resolver.advance(openBoard, round, record, () -> true);
+
+        assertEquals(List.of(weasel), round.waitingFor());
+        assertEquals(new Position(2, 4), other.getPosition());
+        assertEquals(new Position(4, 1), behind.getPosition());
+        assertEquals(List.of("CARD [other]"), phases);
+
+        round.choose(weasel, CardType.TURN_LEFT);
+        resolver.advance(openBoard, round, record, () -> true);
+
+        assertEquals(Direction.NORTH, weasel.getDirection());
+        assertEquals(new Position(5, 1), behind.getPosition());
+        assertEquals("CARD [weasel, behind]", phases.get(1));
+    }
+
+    @Test
+    void twoWeaselsInOneRegisterAreAskedOneAfterTheOther() {
         RoundResolution round = round(
                 program(CardType.WEASEL_ROUTINE), program(CardType.WEASEL_ROUTINE));
 
         advance(round);
-        round.choose(other, CardType.TURN_LEFT);
+        assertEquals(List.of(weasel), round.waitingFor());
+        round.choose(weasel, CardType.TURN_RIGHT);
         advance(round);
 
-        assertEquals(List.of(weasel), round.waitingFor());
+        assertEquals(List.of(other), round.waitingFor());
+        assertEquals(Direction.SOUTH, weasel.getDirection());
         assertEquals(Direction.EAST, other.getDirection());
+    }
+
+    @Test
+    void someoneAheadLeavingDuringTheStopDoesNotSkipAnyone() {
+        Map<Robot, List<CardType>> programmed = new LinkedHashMap<>();
+        programmed.put(other, program(CardType.MOVE_1));
+        programmed.put(weasel, program(CardType.WEASEL_ROUTINE));
+        RoundResolution round = new RoundResolution(programmed);
+        advance(round);
+
+        round.removeRobot(other);
+        round.removeRobot(new Robot("stranger", new Position(0, 0), Direction.EAST));
+
+        assertEquals(List.of(weasel), round.waitingFor());
     }
 
     @Test
