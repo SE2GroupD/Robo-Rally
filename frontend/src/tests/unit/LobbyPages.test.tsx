@@ -203,6 +203,18 @@ describe('JoinBattlePage', () => {
     expect(onJoined).toHaveBeenCalledWith(joined);
   });
 
+  it('does not send the pilot to the host when the arena is at its six-seat maximum', async () => {
+    vi.mocked(joinRoom).mockRejectedValueOnce(new RoomFullError(6, 6));
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Arena's full!");
+    expect(alert).toHaveTextContent('All seats are taken. Find another battle.');
+    expect(alert).not.toHaveTextContent('Ask the host');
+  });
+
   it('titles other join failures differently from a full arena', async () => {
     vi.mocked(joinRoom).mockRejectedValueOnce(new Error('Could not find that room. Check the code with your host.'));
     renderPage();

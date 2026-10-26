@@ -82,13 +82,21 @@ export async function createRoom(playerName: string, training = false, maxPlayer
   return room;
 }
 
+/** The largest squad a host can choose. */
+const MAX_PLAYER_LIMIT = 6;
+
 /** A join rejected because every seat in the room is taken. */
 export class RoomFullError extends Error {
   readonly playerCount: number;
   readonly maxPlayers: number;
 
   constructor(playerCount: number, maxPlayers: number) {
-    super('All seats are taken. Ask the host to make room, or find another battle.');
+    // A room already at the largest limit cannot grow, so asking the host is pointless.
+    super(
+      maxPlayers >= MAX_PLAYER_LIMIT
+        ? 'All seats are taken. Find another battle.'
+        : 'All seats are taken. Ask the host to make room, or find another battle.',
+    );
     this.playerCount = playerCount;
     this.maxPlayers = maxPlayers;
   }

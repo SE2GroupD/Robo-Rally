@@ -147,6 +147,9 @@ describe('joinRoom', () => {
       message: 'All seats are taken. Ask the host to make room, or find another battle.',
     });
 
+    reply(409, { error: 'ROOM_FULL', playerCount: 6, maxPlayers: 6 });
+    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow(/^All seats are taken\. Find another battle\.$/);
+
     reply(409, { error: 'ROOM_FULL', message: 'This room is full.' });
     await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('This game has already started.');
     reply(409, { error: 'OTHER', message: 'Nope' });
@@ -219,7 +222,9 @@ describe('public rooms', () => {
   it('says when a public room is full', async () => {
     const api = await loadApi();
     reply(409, { error: 'ROOM_FULL', message: 'This room is full (2 / 2).', playerCount: 2, maxPlayers: 2 });
-    await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('All seats are taken.');
+    await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('Ask the host to make room');
+    reply(409, { error: 'ROOM_FULL', playerCount: 6, maxPlayers: 6 });
+    await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('All seats are taken. Find another battle.');
   });
 
   it('changes the player limit and validates the result', async () => {
