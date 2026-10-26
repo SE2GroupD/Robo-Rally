@@ -66,6 +66,7 @@ describe('authentication', () => {
     'joinRoom',
     'listPublicRooms',
     'setRoomVisibility',
+    'setMaxPlayers',
     'joinPublicRoom',
     'selectRobot',
     'leaveRoom',
@@ -88,6 +89,13 @@ describe('createRoom', () => {
     reply(201, room);
     await api.createRoom('Ada', true);
     expect(JSON.parse(lastCall().init.body as string)).toEqual({ playerName: 'Ada', training: true });
+  });
+
+  it('sends the chosen player limit', async () => {
+    const api = await loadApi();
+    reply(201, { ...room, maxPlayers: 4 });
+    await expect(api.createRoom('Ada', false, 4)).resolves.toMatchObject({ maxPlayers: 4 });
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ playerName: 'Ada', maxPlayers: 4 });
   });
 
   it('rejects failed requests and malformed rooms', async () => {
@@ -126,6 +134,23 @@ describe('joinRoom', () => {
     const api = await loadApi();
     reply(status);
     await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow(message);
+  });
+
+  it('says when the room is full, apart from other conflicts', async () => {
+    const api = await loadApi();
+    reply(409, { error: 'ROOM_FULL', message: 'This room is full (4 / 4).', playerCount: 4, maxPlayers: 4 });
+    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('This room is full (4 / 4).');
+
+    reply(409, { error: 'OTHER', message: 'Nope' });
+    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('not accepting players');
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => {
+        throw new SyntaxError('empty');
+      },
+    });
+    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('not accepting players');
   });
 
   it('explains network failures and malformed rooms', async () => {
@@ -175,12 +200,30 @@ describe('public rooms', () => {
   it.each([
     [400, 'Check the room details'],
     [404, 'no longer available'],
-    [409, 'full or has already started'],
+    [409, 'has already started'],
     [500, 'could not be completed'],
   ])('explains a %i response when joining', async (status, message) => {
     const api = await loadApi();
     reply(status);
     await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow(message);
+  });
+
+  it('says when a public room is full', async () => {
+    const api = await loadApi();
+    reply(409, { error: 'ROOM_FULL', message: 'This room is full (2 / 2).' });
+    await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('This room is full (2 / 2).');
+  });
+
+  it('changes the player limit and validates the result', async () => {
+    const api = await loadApi();
+    reply(200, { ...room, maxPlayers: 3 });
+    await expect(api.setMaxPlayers(room, 3)).resolves.toMatchObject({ maxPlayers: 3 });
+    expect(lastCall().url).toBe('https://api.test/api/games/g1/max-players');
+    expect(lastCall().init.method).toBe('PUT');
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ maxPlayers: 3 });
+
+    reply(409);
+    await expect(api.setMaxPlayers(room, 1)).rejects.toMatchObject({ status: 409 });
   });
 
   it('changes visibility and validates the result', async () => {

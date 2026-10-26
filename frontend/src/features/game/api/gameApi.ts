@@ -34,10 +34,11 @@ export interface CreatedRoom {
   mapId?: string;
   startBoardConfig?: TileData[];
   publicRoom?: boolean;
+  maxPlayers?: number;
   players: { playerId: string; playerName: string; avatarId: number | null; startPosition?: { x: number; y: number } | null }[];
 }
 
-export async function createRoom(playerName: string, training = false): Promise<CreatedRoom> {
+export async function createRoom(playerName: string, training = false, maxPlayers?: number): Promise<CreatedRoom> {
   if (!API_BASE_URL) throw new Error('Room service is unavailable. Please try again later.');
 
   const token = await getValidToken();
@@ -48,7 +49,7 @@ export async function createRoom(playerName: string, training = false): Promise<
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ playerName, ...(training ? { training: true } : {}) }),
+    body: JSON.stringify({ playerName, ...(training ? { training: true } : {}), ...(maxPlayers ? { maxPlayers } : {}) }),
     signal: AbortSignal.timeout(15000),
   });
 
@@ -81,6 +82,16 @@ export async function createRoom(playerName: string, training = false): Promise<
   return room;
 }
 
+/** The server marks a join rejected for a full room with error ROOM_FULL and a message like "This room is full (4 / 4)." */
+async function roomFullMessage(response: Response): Promise<string | null> {
+  try {
+    const body = await response.json();
+    return body?.error === 'ROOM_FULL' && typeof body.message === 'string' ? body.message : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface JoinedRoom {
   gameId: string;
   roomCode: string;
@@ -90,6 +101,7 @@ export interface JoinedRoom {
   mapId?: string;
   startBoardConfig?: TileData[];
   publicRoom?: boolean;
+  maxPlayers?: number;
   players: { playerId: string; playerName: string; avatarId: number | null; startPosition?: { x: number; y: number } | null }[];
 }
 
@@ -115,7 +127,7 @@ export async function joinRoom(roomCode: string, playerName: string): Promise<Jo
 
   if (response.status === 400) throw new Error('Check your room code and try again.');
   if (response.status === 404) throw new Error('Could not find that room. Check the code with your host.');
-  if (response.status === 409) throw new Error('This room is not accepting players.');
+  if (response.status === 409) throw new Error((await roomFullMessage(response)) ?? 'This room is not accepting players.');
   if (!response.ok) throw new Error('Could not join the room. Please try again.');
 
   const room = await response.json();
@@ -186,7 +198,7 @@ function validateRoom(room: unknown): room is JoinedRoom {
 function publicRoomError(status: number): Error {
   if (status === 400) return new Error('Check the room details and try again.');
   if (status === 404) return new Error('That public room is no longer available.');
-  if (status === 409) return new Error('This room is full or has already started.');
+  if (status === 409) return new Error('This room has already started.');
   return new Error('The public room request could not be completed. Please try again.');
 }
 
@@ -235,6 +247,19 @@ export async function setRoomVisibility(room: JoinedRoom, publicRoom: boolean): 
   return updated;
 }
 
+export async function setMaxPlayers(room: JoinedRoom, maxPlayers: number): Promise<JoinedRoom> {
+  if (!API_BASE_URL) throw new Error('Room service is unavailable. Please try again later.');
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/games/${encodeURIComponent(room.gameId)}/max-players`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ maxPlayers }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new RoomRequestError('Could not change the player limit.', response.status);
+  return readRoom(response, room);
+}
+
 export async function joinPublicRoom(gameId: string, playerName: string): Promise<JoinedRoom> {
   if (!API_BASE_URL) throw new Error('Room service is unavailable. Please try again later.');
 
@@ -245,6 +270,10 @@ export async function joinPublicRoom(gameId: string, playerName: string): Promis
     body: JSON.stringify({ playerName }),
     signal: AbortSignal.timeout(15000),
   });
+  if (response.status === 409) {
+    const fullMessage = await roomFullMessage(response);
+    if (fullMessage) throw new Error(fullMessage);
+  }
   if (!response.ok) throw publicRoomError(response.status);
 
   const room = await response.json();
