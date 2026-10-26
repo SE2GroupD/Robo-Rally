@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type * as RoomApi from '../../features/game/api/roomApi';
 import {
@@ -10,6 +10,7 @@ import {
   type JoinedRoom,
 } from '../../features/game/api/roomApi';
 import { RoomSession } from '../../features/game/components/room/RoomSession';
+import { RANDOM_ROBOT_NAMES } from '../../features/game/data/robotNames';
 import { MapSelection } from '../../features/game/components/room/map-selection/MapSelection';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 
@@ -193,18 +194,23 @@ it('shows the chosen robot on a nameplate with a live character count', async ()
   expect(screen.getByText('21/20')).toHaveClass('text-red-400');
 });
 
-it('picks a random name without saving it', async () => {
-  const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+it('picks a random name without saving it, and shows every name before repeating one', async () => {
   render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
   const input = screen.getByRole('textbox', { name: 'Robot name' });
+  const dice = screen.getByRole('button', { name: 'Pick a random name' });
 
-  await userEvent.click(screen.getByRole('button', { name: 'Pick a random name' }));
-  expect(input).toHaveValue('Bolt Bandit');
-  // The same name is never picked twice in a row.
-  await userEvent.click(screen.getByRole('button', { name: 'Pick a random name' }));
-  expect(input).toHaveValue('Captain Cog');
+  const picked: string[] = [];
+  for (let i = 0; i < RANDOM_ROBOT_NAMES.length; i++) {
+    fireEvent.click(dice);
+    picked.push((input as HTMLInputElement).value);
+  }
+  expect([...picked].sort()).toEqual([...RANDOM_ROBOT_NAMES].sort());
+
+  // A new round starts, but never with the name already in the box.
+  await userEvent.click(dice);
+  expect(input).not.toHaveValue(picked.at(-1));
+  expect(RANDOM_ROBOT_NAMES).toContain((input as HTMLInputElement).value);
   expect(setRobotName).not.toHaveBeenCalled();
-  random.mockRestore();
 });
 
 it('asks for a robot before its name can be changed', () => {
@@ -228,7 +234,6 @@ it('lights up the nameplate when a new name is saved', async () => {
 });
 
 it('never offers a name another robot already has', async () => {
-  const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   const named = {
     ...room,
     players: [
@@ -239,13 +244,21 @@ it('never offers a name another robot already has', async () => {
   render(<RoomSession initialRoom={named} onLeft={vi.fn()} />);
   const input = screen.getByRole('textbox', { name: 'Robot name' });
 
-  await userEvent.click(screen.getByRole('button', { name: 'Pick a random name' }));
-  expect(input).toHaveValue('Captain Cog');
+  const dice = screen.getByRole('button', { name: 'Pick a random name' });
+  for (let i = 0; i < RANDOM_ROBOT_NAMES.length; i++) {
+    fireEvent.click(dice);
+    expect(input).not.toHaveValue('Bolt Bandit');
+  }
 
   await userEvent.clear(input);
   await userEvent.type(input, ' bolt BANDIT ');
   expect(input).toHaveAttribute('aria-invalid', 'true');
   expect(input).toHaveAccessibleDescription(expect.stringContaining('Another robot in this room is already called bolt BANDIT.'));
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-  random.mockRestore();
+});
+
+it('offers around 100 distinct random names that all fit the limit', () => {
+  expect(RANDOM_ROBOT_NAMES).toHaveLength(100);
+  expect(new Set(RANDOM_ROBOT_NAMES.map((name) => name.toLowerCase())).size).toBe(100);
+  expect(RANDOM_ROBOT_NAMES.every((name) => name.length >= 1 && name.length <= 20)).toBe(true);
 });
