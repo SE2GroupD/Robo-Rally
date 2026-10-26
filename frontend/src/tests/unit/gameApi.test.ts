@@ -128,7 +128,7 @@ describe('joinRoom', () => {
   it.each([
     [400, 'Check your room code'],
     [404, 'Could not find that room'],
-    [409, 'not accepting players'],
+    [409, 'This game has already started.'],
     [500, 'Could not join the room'],
   ])('explains a %i response', async (status, message) => {
     const api = await loadApi();
@@ -142,7 +142,7 @@ describe('joinRoom', () => {
     await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('This room is full (4 / 4).');
 
     reply(409, { error: 'OTHER', message: 'Nope' });
-    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('not accepting players');
+    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('This game has already started.');
     fetchMock.mockResolvedValueOnce({
       ok: false,
       status: 409,
@@ -150,7 +150,7 @@ describe('joinRoom', () => {
         throw new SyntaxError('empty');
       },
     });
-    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('not accepting players');
+    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('This game has already started.');
   });
 
   it('explains network failures and malformed rooms', async () => {

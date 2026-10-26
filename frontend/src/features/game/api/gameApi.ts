@@ -127,7 +127,7 @@ export async function joinRoom(roomCode: string, playerName: string): Promise<Jo
 
   if (response.status === 400) throw new Error('Check your room code and try again.');
   if (response.status === 404) throw new Error('Could not find that room. Check the code with your host.');
-  if (response.status === 409) throw new Error((await roomFullMessage(response)) ?? 'This room is not accepting players.');
+  if (response.status === 409) throw new Error((await roomFullMessage(response)) ?? 'This game has already started.');
   if (!response.ok) throw new Error('Could not join the room. Please try again.');
 
   const room = await response.json();
