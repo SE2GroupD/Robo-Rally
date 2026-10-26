@@ -169,21 +169,26 @@ describe('useRoomManager', () => {
   it('does nothing for a player without a name', async () => {
     const { result, navigate } = manager('');
     await act(() => result.current.startSoloGame());
-    await act(() => result.current.hostBattle());
+    await act(() => result.current.createHostRoom(4));
     expect(navigate).not.toHaveBeenCalled();
+    expect(createRoom).not.toHaveBeenCalled();
   });
 
   it('hosts a battle room once and reports failures', async () => {
     vi.mocked(createRoom).mockRejectedValueOnce(new Error('boom')).mockResolvedValue(created);
     const { result, navigate } = manager();
 
-    await act(() => result.current.hostBattle());
+    act(() => result.current.hostBattle());
     expect(navigate).toHaveBeenCalledWith('/host-battle');
+    expect(createRoom).not.toHaveBeenCalled();
+
+    await act(() => result.current.createHostRoom(4));
+    expect(createRoom).toHaveBeenCalledWith('Ada', false, 4);
     expect(result.current.roomError).toBe('Could not create a room. Please try again.');
 
-    await act(() => Promise.all([result.current.hostBattle(), result.current.hostBattle()]));
+    await act(() => Promise.all([result.current.createHostRoom(4), result.current.createHostRoom(4)]));
     expect(result.current.hostRoom).toEqual(created);
-    await act(() => result.current.hostBattle());
+    await act(() => result.current.createHostRoom(4));
     expect(createRoom).toHaveBeenCalledTimes(2);
   });
 
@@ -191,7 +196,7 @@ describe('useRoomManager', () => {
     vi.mocked(createRoom).mockResolvedValue(created);
     vi.mocked(leaveRoom).mockRejectedValue(new Error('offline'));
     const { result, rerender } = manager('Ada', '/host-battle');
-    await act(() => result.current.hostBattle());
+    await act(() => result.current.createHostRoom(6));
 
     rerender({ pathname: '/main-menu' });
     await waitFor(() => expect(result.current.activeRoom).toBeNull());
@@ -202,7 +207,7 @@ describe('useRoomManager', () => {
     vi.mocked(createRoom).mockResolvedValue(created);
     vi.mocked(leaveRoom).mockRejectedValue(new Error('offline'));
     const { result, unmount } = manager('Ada', '/host-battle');
-    await act(() => result.current.hostBattle());
+    await act(() => result.current.createHostRoom(6));
 
     window.dispatchEvent(new Event('pagehide'));
     expect(leaveRoom).toHaveBeenCalledWith(created, { keepalive: true });
@@ -217,7 +222,7 @@ describe('useRoomManager', () => {
     await act(() => result.current.leaveActiveRoom());
     expect(leaveRoom).not.toHaveBeenCalled();
 
-    await act(() => result.current.hostBattle());
+    await act(() => result.current.createHostRoom(6));
     await act(() => result.current.leaveActiveRoom());
     expect(leaveRoom).toHaveBeenCalledWith(created);
     expect(result.current.activeRoom).toBeNull();

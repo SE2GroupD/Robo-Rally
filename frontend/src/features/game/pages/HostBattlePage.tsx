@@ -1,21 +1,27 @@
+import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
+import { PlayerLimit } from '../components/room/player-limit/PlayerLimit';
 import type { CreatedRoom, JoinedRoom } from '../api/gameApi';
+
+const DEFAULT_PLAYER_LIMIT = 6;
 
 interface HostBattlePageProps {
   username: string;
   room: CreatedRoom | null;
   isCreating: boolean;
   error: string;
-  onRetry: () => void;
+  onCreate: (maxPlayers: number) => void;
   onBack: () => void;
   onRoomChange?: (room: JoinedRoom) => void;
 }
 
-export function HostBattlePage({ username, room, isCreating, error, onRetry, onBack, onRoomChange }: HostBattlePageProps) {
+export function HostBattlePage({ username, room, isCreating, error, onCreate, onBack, onRoomChange }: HostBattlePageProps) {
+  const [maxPlayers, setMaxPlayers] = useState(DEFAULT_PLAYER_LIMIT);
+
   if (room?.status === 'STARTED') {
     return <Navigate to="/game" replace />;
   }
@@ -31,17 +37,16 @@ export function HostBattlePage({ username, room, isCreating, error, onRetry, onB
         <RoomSession initialRoom={room} onLeft={onBack} onRoomChange={onRoomChange} />
       ) : (
         <>
+          <PlayerLimit value={maxPlayers} disabled={isCreating} onChange={setMaxPlayers} />
           {isCreating && <output>Creating room…</output>}
           {error && (
-            <>
-              <p role="alert" className="m-0 text-hazard">
-                {error}
-              </p>
-              <Button onClick={onRetry} disabled={isCreating}>
-                Retry
-              </Button>
-            </>
+            <p role="alert" className="m-0 text-hazard">
+              {error}
+            </p>
           )}
+          <Button size="large" onClick={() => onCreate(maxPlayers)} disabled={isCreating}>
+            {error ? 'Retry' : 'Create Room'}
+          </Button>
           <Button onClick={onBack} disabled={isCreating} variant="secondary">
             Back to Menu
           </Button>

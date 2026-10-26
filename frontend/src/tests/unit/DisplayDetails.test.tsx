@@ -144,6 +144,21 @@ describe('server tiles', () => {
 });
 
 describe('host battle page', () => {
+  it('creates the room with the chosen player limit', () => {
+    const onCreate = vi.fn();
+    render(
+      <MemoryRouter>
+        <HostBattlePage username="Ada" room={null} isCreating={false} error="" onCreate={onCreate} onBack={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: '6 players' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '3 players' }));
+    expect(screen.getByRole('button', { name: '3 players' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Up to 3 pilots, including you.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create Room' }));
+    expect(onCreate).toHaveBeenCalledWith(3);
+  });
+
   it('offers a retry when the room could not be created', async () => {
     const onRetry = vi.fn();
     render(
@@ -153,14 +168,14 @@ describe('host battle page', () => {
           room={null}
           isCreating={false}
           error="Could not create a room."
-          onRetry={onRetry}
+          onCreate={onRetry}
           onBack={vi.fn()}
         />
       </MemoryRouter>,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Could not create a room.');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(onRetry).toHaveBeenCalled();
+    expect(onRetry).toHaveBeenCalledWith(6);
   });
 });
 

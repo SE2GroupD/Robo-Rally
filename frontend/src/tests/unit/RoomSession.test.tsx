@@ -295,7 +295,7 @@ it.each(['host', 'guest'])('navigates the %s lobby to the game when the room sta
         room={room}
         isCreating={false}
         error=""
-        onRetry={vi.fn()}
+        onCreate={vi.fn()}
         onBack={vi.fn()}
         onRoomChange={setRoom}
       />
