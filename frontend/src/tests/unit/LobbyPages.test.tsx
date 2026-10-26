@@ -2,7 +2,14 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type * as RoomApi from '../../features/game/api/gameApi';
-import { joinPublicRoom, joinRoom, listPublicRooms, type JoinedRoom, type PublicRoom } from '../../features/game/api/gameApi';
+import {
+  joinPublicRoom,
+  joinRoom,
+  listPublicRooms,
+  RoomFullError,
+  type JoinedRoom,
+  type PublicRoom,
+} from '../../features/game/api/gameApi';
 import { StartPlatformPage } from '../../features/game/pages/StartPlatformPage';
 import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
 
@@ -180,6 +187,31 @@ describe('JoinBattlePage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not join the room. Please try again.'));
+  });
+
+  it('calls out a full arena, and still lets the pilot try again', async () => {
+    vi.mocked(joinRoom).mockRejectedValueOnce(new RoomFullError(4, 4)).mockResolvedValueOnce(joined);
+    const onJoined = renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Arena's full!");
+    expect(alert).toHaveTextContent('All 4 seats are taken (4 / 4). Ask the host to make room, or find another battle.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(onJoined).toHaveBeenCalledWith(joined);
+  });
+
+  it('titles other join failures differently from a full arena', async () => {
+    vi.mocked(joinRoom).mockRejectedValueOnce(new Error('Could not find that room. Check the code with your host.'));
+    renderPage();
+    await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
+    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Can't join this room");
+    expect(alert).not.toHaveTextContent("Arena's full!");
   });
 
   it('ignores a second submit while joining', async () => {

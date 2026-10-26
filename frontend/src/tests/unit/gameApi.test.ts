@@ -139,8 +139,16 @@ describe('joinRoom', () => {
   it('says when the room is full, apart from other conflicts', async () => {
     const api = await loadApi();
     reply(409, { error: 'ROOM_FULL', message: 'This room is full (4 / 4).', playerCount: 4, maxPlayers: 4 });
-    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('This room is full (4 / 4).');
+    const full = api.joinRoom('ABCDEF', 'Bob');
+    await expect(full).rejects.toBeInstanceOf(api.RoomFullError);
+    await expect(full).rejects.toMatchObject({
+      playerCount: 4,
+      maxPlayers: 4,
+      message: 'All 4 seats are taken (4 / 4). Ask the host to make room, or find another battle.',
+    });
 
+    reply(409, { error: 'ROOM_FULL', message: 'This room is full.' });
+    await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('This game has already started.');
     reply(409, { error: 'OTHER', message: 'Nope' });
     await expect(api.joinRoom('ABCDEF', 'Bob')).rejects.toThrow('This game has already started.');
     fetchMock.mockResolvedValueOnce({
@@ -210,8 +218,8 @@ describe('public rooms', () => {
 
   it('says when a public room is full', async () => {
     const api = await loadApi();
-    reply(409, { error: 'ROOM_FULL', message: 'This room is full (2 / 2).' });
-    await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('This room is full (2 / 2).');
+    reply(409, { error: 'ROOM_FULL', message: 'This room is full (2 / 2).', playerCount: 2, maxPlayers: 2 });
+    await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('All 2 seats are taken (2 / 2).');
   });
 
   it('changes the player limit and validates the result', async () => {

@@ -82,11 +82,27 @@ export async function createRoom(playerName: string, training = false, maxPlayer
   return room;
 }
 
-/** The server marks a join rejected for a full room with error ROOM_FULL and a message like "This room is full (4 / 4)." */
-async function roomFullMessage(response: Response): Promise<string | null> {
+/** A join rejected because every seat in the room is taken. */
+export class RoomFullError extends Error {
+  readonly playerCount: number;
+  readonly maxPlayers: number;
+
+  constructor(playerCount: number, maxPlayers: number) {
+    super(
+      `All ${maxPlayers} seats are taken (${playerCount} / ${maxPlayers}). Ask the host to make room, or find another battle.`,
+    );
+    this.playerCount = playerCount;
+    this.maxPlayers = maxPlayers;
+  }
+}
+
+/** The server marks a join rejected for a full room with error ROOM_FULL plus the player count and limit. */
+async function roomFullError(response: Response): Promise<RoomFullError | null> {
   try {
     const body = await response.json();
-    return body?.error === 'ROOM_FULL' && typeof body.message === 'string' ? body.message : null;
+    return body?.error === 'ROOM_FULL' && Number.isInteger(body.playerCount) && Number.isInteger(body.maxPlayers)
+      ? new RoomFullError(body.playerCount, body.maxPlayers)
+      : null;
   } catch {
     return null;
   }
@@ -127,7 +143,7 @@ export async function joinRoom(roomCode: string, playerName: string): Promise<Jo
 
   if (response.status === 400) throw new Error('Check your room code and try again.');
   if (response.status === 404) throw new Error('Could not find that room. Check the code with your host.');
-  if (response.status === 409) throw new Error((await roomFullMessage(response)) ?? 'This game has already started.');
+  if (response.status === 409) throw (await roomFullError(response)) ?? new Error('This game has already started.');
   if (!response.ok) throw new Error('Could not join the room. Please try again.');
 
   const room = await response.json();
@@ -271,8 +287,8 @@ export async function joinPublicRoom(gameId: string, playerName: string): Promis
     signal: AbortSignal.timeout(15000),
   });
   if (response.status === 409) {
-    const fullMessage = await roomFullMessage(response);
-    if (fullMessage) throw new Error(fullMessage);
+    const fullError = await roomFullError(response);
+    if (fullError) throw fullError;
   }
   if (!response.ok) throw publicRoomError(response.status);
 
