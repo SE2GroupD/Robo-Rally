@@ -211,3 +211,11 @@ it('moves keyboard focus to the registers once the hand is empty', async () => {
   }
   await waitFor(() => expect(programSlot(1).getByRole('button')).toHaveFocus());
 });
+
+it('shows a pending action in place of the hand while keeping the registers in view', async () => {
+  render(<ProgrammingPhase roomId="room" round={1} pendingAction={<p>Choose your turn</p>} />);
+
+  expect(await screen.findByText('Choose your turn')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Your hand and piles' })).not.toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Program Register' })).toBeInTheDocument();
+});

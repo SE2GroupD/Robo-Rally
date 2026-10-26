@@ -1,6 +1,7 @@
 import { validateMapLayout } from '../data/boardGeometry';
 import type { MapLayoutData } from '../types/MapLayout';
 import { type BoardStateDto } from '../types/GameStateDto';
+import { type CardType } from '../types/CardType';
 import { type PlayerHandDto } from '../types/PlayerHandDto';
 import { type ProgramRegisterDto } from '../types/ProgramRegisterDto';
 import { API_BASE_URL, getValidToken } from './apiClient';
@@ -31,6 +32,21 @@ export async function submitProgramRegister(roomId: string, payload: ProgramRegi
   });
 
   if (!response.ok) throw new Error('Failed to submit registers');
+}
+
+export async function submitChoice(roomId: string, choice: CardType): Promise<void> {
+  const token = await getValidToken();
+
+  const response = await fetch(`${API_BASE_URL}/game/${roomId}/choice`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ choice }),
+  });
+
+  if (!response.ok) throw new Error('Failed to submit choice');
 }
 
 export async function fetchBoardState(gameId: string, signal?: AbortSignal): Promise<BoardStateDto> {

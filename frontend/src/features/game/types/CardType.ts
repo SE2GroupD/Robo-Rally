@@ -9,6 +9,7 @@ export type CardType =
   | 'U_TURN'
   | 'POWER_UP'
   | 'AGAIN'
+  | 'WEASEL_ROUTINE'
   | 'SPAM'
   | 'WORM'
   | 'VIRUS'

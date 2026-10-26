@@ -57,6 +57,17 @@ describe('game requests', () => {
     await expect(api.submitProgramRegister('g1', { registers: [] })).rejects.toThrow('Failed to submit registers');
   });
 
+  it('sends a Weasel Routine choice', async () => {
+    const api = await loadApi('https://api.test/api');
+    reply(204);
+    await api.submitChoice('g1', 'TURN_RIGHT');
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/choice');
+    expect(lastCall().init).toMatchObject({ method: 'POST', body: JSON.stringify({ choice: 'TURN_RIGHT' }) });
+
+    reply(409);
+    await expect(api.submitChoice('g1', 'MOVE_1')).rejects.toThrow('Failed to submit choice');
+  });
+
   it('fetches the board state', async () => {
     const api = await loadApi('https://api.test/api');
     reply(200, { round: 3 });

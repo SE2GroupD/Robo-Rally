@@ -15,8 +15,6 @@ import java.util.function.BooleanSupplier;
  */
 public class MovementResolver {
 
-    private static final int REGISTER_COUNT = 5;
-
     @FunctionalInterface
     public interface RegisterCallback {
         /**
@@ -27,6 +25,7 @@ public class MovementResolver {
         void onPhaseResolved(int registerNumber, ResolutionPhase phase, Map<Robot, CardType> cardsPlayed);
     }
 
+    /** Resolves a whole round in one go, for programs that need no choices. */
     public void resolveRound(GameBoard board, Map<Robot, List<CardType>> programmedRegisters,
                              RegisterCallback callback) {
         resolveRound(board, programmedRegisters, callback, () -> true);
@@ -34,12 +33,32 @@ public class MovementResolver {
 
     public void resolveRound(GameBoard board, Map<Robot, List<CardType>> programmedRegisters,
                              RegisterCallback callback, BooleanSupplier shouldContinue) {
-        List<Robot> robots = List.copyOf(programmedRegisters.keySet());
-        Map<Robot, CardType> lastEffective = new HashMap<>(); // for AGAIN
+        RoundResolution round = new RoundResolution(programmedRegisters);
+        advance(board, round, callback, shouldContinue);
+        if (!round.isFinished()) {
+            throw new IllegalStateException("This round waits for a choice; resolve it with advance().");
+        }
+    }
 
-        for (int registerNumber = 1; registerNumber <= REGISTER_COUNT; registerNumber++) {
+    /**
+     * Resolves registers until the round ends or it is the turn of a robot whose
+     * card needs a choice nobody has made yet (see RoundResolution#waitingFor).
+     * Call again once the choice is in. A register that stops halfway reports
+     * its CARD phase twice: the cards played before the stop, then the rest.
+     */
+    public void advance(GameBoard board, RoundResolution round,
+                        RegisterCallback callback, BooleanSupplier shouldContinue) {
+        while (!round.isFinished()) {
+            int registerNumber = round.getNextRegister();
+            List<Robot> robots = List.copyOf(round.getProgrammed().keySet());
+
             // Activation order of one register:
-            Map<Robot, CardType> played = doProgrammingCards(board, robots, programmedRegisters, registerNumber, lastEffective);
+            Map<Robot, CardType> played = doProgrammingCards(board, robots, round, registerNumber);
+            if (round.currentRobot() != null) {
+                // Stopped at a robot's turn to wait for its player's choice.
+                if (!played.isEmpty()) notify(callback, registerNumber, ResolutionPhase.CARD, played);
+                return;
+            }
             notify(callback, registerNumber, ResolutionPhase.CARD, played);
 
             doBlueConveyors(board, robots);
@@ -57,9 +76,7 @@ public class MovementResolver {
             // doBoardLasers(board, robots);    // TODO: board laser activation
             // doRobotLasers(board, robots);    // TODO: robot laser activation
             // doEnergySpaces(board, robots);   // TODO: energy space activation
-            if (!shouldContinue.getAsBoolean()) {
-                return;
-            }
+            round.registerDone(shouldContinue.getAsBoolean());
         }
     }
 
@@ -70,23 +87,20 @@ public class MovementResolver {
 
     // cards
 
+    /** Plays cards in priority order, stopping early at a robot that is waiting on a choice. */
     private Map<Robot, CardType> doProgrammingCards(GameBoard board, List<Robot> robots,
-                                                    Map<Robot, List<CardType>> programmed,
-                                                    int registerNumber, Map<Robot, CardType> lastEffective) {
+                                                    RoundResolution round, int registerNumber) {
         Map<Robot, CardType> played = new LinkedHashMap<>();
-        for (Map.Entry<Robot, List<CardType>> entry : programmed.entrySet()) {
-            List<CardType> registers = entry.getValue();
-            if (registerNumber > registers.size()) continue;
-
-            Robot robot = entry.getKey();
-            CardType card = registers.get(registerNumber - 1);
-            // AGAIN repeats the previous register; with nothing to repeat it does nothing.
-            CardType effective = card == CardType.AGAIN ? lastEffective.get(robot) : card;
-            if (effective != null) {
-                applyCard(board, robots, robot, effective);
-                lastEffective.put(robot, effective);
+        for (Robot robot = round.currentRobot(); robot != null && round.waitingFor().isEmpty(); robot = round.currentRobot()) {
+            CardType card = round.cardAt(robot, registerNumber);
+            if (card != null) {
+                CardType effective = round.effectiveCard(robot, card);
+                if (effective != null) {
+                    applyCard(board, robots, robot, effective);
+                }
+                played.put(robot, card);
             }
-            played.put(robot, card);
+            round.robotDone();
         }
         return played;
     }

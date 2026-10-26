@@ -73,7 +73,11 @@ class GameServiceImplTests {
     }
 
     private ProgramRegisterDto programFromHand(String playerId) {
-        return new ProgramRegisterDto(games.getPlayerHand(gameId, playerId).cards().subList(0, 5));
+        // Leave Weasel Routine out so the round resolves without stopping for a choice.
+        return new ProgramRegisterDto(games.getPlayerHand(gameId, playerId).cards().stream()
+                .filter(card -> card != CardType.WEASEL_ROUTINE)
+                .limit(5)
+                .toList());
     }
 
     @Test
@@ -122,7 +126,7 @@ class GameServiceImplTests {
         PlayerHandDto again = games.getPlayerHand(gameId, "a");
 
         assertEquals(9, first.cards().size());
-        assertEquals(11, first.drawPileCount());
+        assertEquals(12, first.drawPileCount());
         assertEquals(0, first.discardPileCount());
         assertFalse(first.isLockedIn());
         assertEquals(first, again);
@@ -169,7 +173,7 @@ class GameServiceImplTests {
         assertFalse(next.isLockedIn());
         assertEquals(9, next.cards().size());
         assertEquals(9, next.discardPileCount());
-        assertEquals(2, next.drawPileCount());
+        assertEquals(3, next.drawPileCount());
     }
 
     @Test

@@ -83,6 +83,7 @@ const boardState: BoardStateDto = {
   checkpointProgress: [{ playerId: 'host-1', nextCheckpoint: 1, completedCheckpoints: [] }],
   totalCheckpoints: 4,
   lastResolution: null,
+  pendingChoices: [],
 };
 
 beforeEach(() => {

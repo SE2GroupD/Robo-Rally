@@ -14,7 +14,7 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying }: Ro
         aria-live="polite"
         className="rounded-full border border-slate-700 bg-slate-950/90 px-4 py-1.5 text-sm text-slate-200 shadow-lg"
       >
-        <span className="font-black text-cyan-300">Round {state.round - 1}</span>
+        <span className="font-black text-cyan-300">Round {state.lastResolution?.round}</span>
         <span className="mx-2 text-slate-500">•</span>
         Resolving moves…
       </section>
@@ -28,6 +28,31 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying }: Ro
         className="rounded border border-metal-light bg-slate-950/90 px-4 py-1.5 text-sm text-metal-light"
       >
         Match complete
+      </section>
+    );
+  }
+
+  if (state.pendingChoices.length > 0) {
+    const choosing = players.filter((player) => state.pendingChoices.some((choice) => choice.playerId === player.playerId));
+    const isYourChoice = choosing.some((player) => player.playerId === currentPlayerId);
+    return (
+      <section
+        aria-live="polite"
+        className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/85 px-3 py-1.5 text-sm text-slate-200 shadow-lg backdrop-blur-sm"
+      >
+        <span className="font-black text-cyan-300">Round {state.round}</span>
+        <span className="text-slate-500">•</span>
+        {isYourChoice ? (
+          <span className="font-black text-cyan-300">Choose your Weasel Routine turn</span>
+        ) : (
+          <>
+            <span className="text-slate-300">Waiting for</span>
+            <span className="min-w-0 break-words font-medium text-white">
+              {choosing.map((player) => player.playerName).join(', ')}
+            </span>
+            <span className="text-slate-300">to pick a turn</span>
+          </>
+        )}
       </section>
     );
   }

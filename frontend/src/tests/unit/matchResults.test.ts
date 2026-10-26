@@ -15,6 +15,7 @@ function race(scores: number[], winner = 'p0') {
     tiles: [],
     lockedInPlayerIds: [],
     lastResolution: null,
+    pendingChoices: [],
     checkpointProgress: scores.map((count, i) => ({
       playerId: `p${i}`,
       nextCheckpoint: count + 1,
