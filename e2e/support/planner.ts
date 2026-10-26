@@ -155,7 +155,8 @@ export function planProgram(state: BoardState, playerId: string, hand: string[])
       return;
     }
     for (let index = 0; index < hand.length; index++) {
-      if (!picks.includes(index)) choose([...picks, index]);
+      // Weasel Routine stops the round for a choice, which the planned runs don't answer.
+      if (!picks.includes(index) && hand[index] !== 'WEASEL_ROUTINE') choose([...picks, index]);
     }
   };
   choose([]);
