@@ -9,33 +9,37 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
   const roomCode = await hostBattleRoom(host);
   await joinBattleRoom(guest, roomCode);
 
-  await test.step('robots start with rulebook names', async () => {
+  await test.step('robots start with rulebook names and are named after picking a robot', async () => {
     await expect(host.page.getByText('Name Guest – Hulk x90')).toBeVisible();
     await expect(guest.page.getByRole('textbox', { name: 'Robot name' })).toHaveValue('Hulk x90');
+    await expect(guest.page.getByRole('textbox', { name: 'Robot name' })).toBeDisabled();
+    await chooseRobotAndStartTile(host.page, 1);
+    await chooseRobotAndStartTile(guest.page, 2);
   });
 
   await test.step('the host renames their robot and the guest sees it', async () => {
     await host.page.getByRole('textbox', { name: 'Robot name' }).fill('Smash Bot');
     await host.page.getByRole('button', { name: 'Save' }).click();
+    await expect(host.page.getByTestId('robot-nameplate')).toContainText('Smash Bot');
     await expect(guest.page.getByText('Name Host – Smash Bot')).toBeVisible();
   });
 
-  await test.step('invalid and clashing names are rejected with a reason', async () => {
+  await test.step('taken and invalid names are refused with a reason', async () => {
     const input = guest.page.getByRole('textbox', { name: 'Robot name' });
+    await input.fill('smash bot');
+    await expect(guest.page.getByText('Another robot in this room is already called smash bot.')).toBeVisible();
+    await expect(guest.page.getByRole('button', { name: 'Save' })).toBeDisabled();
     await input.fill('   ');
     await guest.page.getByRole('button', { name: 'Save' }).click();
     await expect(guest.page.getByRole('alert')).toHaveText('Robot name must be 1 to 20 characters.');
-    await input.fill('smash bot');
-    await guest.page.getByRole('button', { name: 'Save' }).click();
-    await expect(guest.page.getByRole('alert')).toHaveText('Another robot in this room already has that name.');
+    await guest.page.getByRole('button', { name: 'Pick a random name' }).click();
+    await expect(input).not.toHaveValue('   ');
     await input.fill('Rusty');
     await guest.page.getByRole('button', { name: 'Save' }).click();
     await expect(host.page.getByText('Name Guest – Rusty')).toBeVisible();
   });
 
   await test.step('the race positions show each pilot with their robot', async () => {
-    await chooseRobotAndStartTile(host.page, 1);
-    await chooseRobotAndStartTile(guest.page, 2);
     await startBattle(host, guest);
     const positions = host.page.getByRole('region', { name: 'Race positions' });
     await expect(positions).toContainText('Name Host – Smash Bot');

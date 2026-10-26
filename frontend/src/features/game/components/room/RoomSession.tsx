@@ -65,8 +65,11 @@ export function RoomSession(props: RoomSessionProps) {
       />
 
       <RobotName
-        key={setup.robotName}
         robotName={setup.robotName}
+        avatarId={selectedAvatarId}
+        takenNames={room.players.flatMap((player) =>
+          player.playerId !== room.playerId && player.robotName ? [player.robotName] : [],
+        )}
         error={setup.robotNameError}
         disabled={busy}
         onSave={setup.renameRobot}
