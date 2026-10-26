@@ -70,12 +70,33 @@ describe('round status', () => {
     { playerId: 'b', playerName: 'Bob', avatarId: 2 },
     { playerId: 'c', playerName: 'Cy', avatarId: 3 },
   ];
-  const state = { round: 4, winner: null, lockedInPlayerIds: ['me'] } as unknown as BoardStateDto;
+  const state = { round: 4, winner: null, lockedInPlayerIds: ['me'], pendingChoices: [] } as unknown as BoardStateDto;
+  const weasel = (playerId: string) => ({ playerId, registerNumber: 2, card: 'WEASEL_ROUTINE', options: [] });
 
   it('lists everyone still choosing once the player has locked in', () => {
     render(<RoundStatus state={state} players={players} currentPlayerId="me" isReplaying={false} />);
     expect(screen.getByText('Waiting for')).toBeInTheDocument();
     expect(screen.getByText('Bob, Cy')).toBeInTheDocument();
+  });
+
+  it('names the round being replayed, even one stopped for a choice', () => {
+    const replaying = { ...state, lastResolution: { round: 4, startingRobots: [], steps: [] } } as BoardStateDto;
+    render(<RoundStatus state={replaying} players={players} currentPlayerId="me" isReplaying />);
+    expect(screen.getByText('Round 4')).toBeInTheDocument();
+    expect(screen.getByText(/Resolving moves/)).toBeInTheDocument();
+  });
+
+  it('asks the player for their Weasel Routine turn while the round waits on them', () => {
+    const waiting = { ...state, pendingChoices: [weasel('me')] } as BoardStateDto;
+    render(<RoundStatus state={waiting} players={players} currentPlayerId="me" isReplaying={false} />);
+    expect(screen.getByText('Choose your Weasel Routine turn')).toBeInTheDocument();
+  });
+
+  it('tells everyone else who the round is waiting on', () => {
+    const waiting = { ...state, pendingChoices: [weasel('b'), weasel('c')] } as BoardStateDto;
+    render(<RoundStatus state={waiting} players={players} currentPlayerId="me" isReplaying={false} />);
+    expect(screen.getByText('Bob, Cy')).toBeInTheDocument();
+    expect(screen.getByText('to pick a turn')).toBeInTheDocument();
   });
 });
 

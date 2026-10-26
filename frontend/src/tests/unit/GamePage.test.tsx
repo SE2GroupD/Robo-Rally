@@ -68,6 +68,7 @@ const boardState: BoardStateDto = {
   checkpointProgress: [{ playerId: 'host-1', nextCheckpoint: 1, completedCheckpoints: [] }],
   totalCheckpoints: 4,
   lastResolution: null,
+  pendingChoices: [],
 };
 
 beforeEach(() => {
@@ -96,6 +97,23 @@ describe('active game', () => {
     expect(await screen.findByText('Game board')).toBeInTheDocument();
     expect(screen.getByText('game-1/round-1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start Battle' })).not.toBeInTheDocument();
+  });
+
+  it('asks only the player the round is waiting on to choose their Weasel Routine turn', async () => {
+    const guest = { playerId: 'guest', playerName: 'Friend', avatarId: null };
+    const room = { ...host, status: 'STARTED' as const, players: [...host.players, guest] };
+    const weasel = { registerNumber: 2, card: 'WEASEL_ROUTINE' as const, options: ['TURN_LEFT' as const] };
+    vi.mocked(fetchRoom).mockResolvedValue(room);
+    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'host-1', ...weasel }] });
+
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByRole('dialog', { name: 'Choose your turn' })).toBeInTheDocument();
+    cleanup();
+
+    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'guest', ...weasel }] });
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByText('to pick a turn')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('shows the current player when it is their turn', async () => {

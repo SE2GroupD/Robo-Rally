@@ -9,6 +9,7 @@ import { Map } from '../components/map/Map';
 import { ProgrammingPhase } from '../components/programming/ProgrammingPhase';
 import { RaceProgress } from '../components/gameplay/race-progress/RaceProgress';
 import { RoundStatus } from '../components/gameplay/RoundStatus';
+import { WeaselChoice } from '../components/gameplay/WeaselChoice';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
@@ -62,6 +63,9 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
     room.playerId,
     state?.round,
   );
+
+  // Only once the replay has caught up, so the player sees the board as it is when deciding.
+  const myChoice = isReplaying ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
   const mapRobots = robots.map((robot) => {
     const index = Math.max(
@@ -152,14 +156,17 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             completed={Boolean(state.winner) && !isReplaying}
             onCardsLocked={() => sendReadyStatus(true)}
             board={
-              <Map
-                layout={state.layout}
-                width={state.width}
-                height={state.height}
-                tiles={state.tiles.map(toTileData)}
-                robots={mapRobots}
-                currentPlayerId={room.playerId}
-              />
+              <>
+                {myChoice && <WeaselChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
+                <Map
+                  layout={state.layout}
+                  width={state.width}
+                  height={state.height}
+                  tiles={state.tiles.map(toTileData)}
+                  robots={mapRobots}
+                  currentPlayerId={room.playerId}
+                />
+              </>
             }
           />
         ) : (
