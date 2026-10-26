@@ -86,12 +86,22 @@ class GameControllerEndpointTests {
     @Test
     void boardStateIsReturnedForTheAuthenticatedPlayer() throws Exception {
         when(service.getBoardState(roomId, "player-1")).thenReturn(new BoardStateDto(
-                roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, null, null));
+                roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, null, List.of(), null));
 
         mvc.perform(get("/api/game/" + roomId + "/state"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.width").value(12))
                 .andExpect(jsonPath("$.round").value(3));
+    }
+
+    @Test
+    void aChoiceIsPassedOnForTheAuthenticatedPlayer() throws Exception {
+        mvc.perform(post("/api/game/" + roomId + "/choice")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"choice\":\"U_TURN\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(service).chooseAction(roomId, "player-1", CardType.U_TURN);
     }
 
     @Test

@@ -82,15 +82,15 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
         assertThat(post("/api/game/" + gameId + "/registers", host, registers(hostHand.subList(0, 4))).status()).isEqualTo(400);
         assertThat(post("/api/game/" + gameId + "/registers", host, registers(cardsNotInHand(hostHand))).status()).isEqualTo(400);
 
-        assertThat(post("/api/game/" + gameId + "/registers", host, registers(hostHand.subList(0, 5))).status()).isEqualTo(200);
-        assertThat(post("/api/game/" + gameId + "/registers", host, registers(hostHand.subList(0, 5))).status()).isEqualTo(409);
+        assertThat(post("/api/game/" + gameId + "/registers", host, registers(program(hostHand))).status()).isEqualTo(200);
+        assertThat(post("/api/game/" + gameId + "/registers", host, registers(program(hostHand))).status()).isEqualTo(409);
 
         JsonNode waiting = get("/api/game/" + gameId + "/state", guest).json();
         assertThat(waiting.get("round").asInt()).isEqualTo(1);
         assertThat(waiting.get("lockedInPlayerIds").toString()).contains("host-player").doesNotContain("guest-player");
 
         // --- Resolution: the last lock-in resolves the round automatically ---
-        assertThat(post("/api/game/" + gameId + "/registers", guest, registers(guestHand.subList(0, 5))).status()).isEqualTo(200);
+        assertThat(post("/api/game/" + gameId + "/registers", guest, registers(program(guestHand))).status()).isEqualTo(200);
 
         JsonNode resolved = get("/api/game/" + gameId + "/state", host).json();
         JsonNode replay = resolved.get("lastResolution");
@@ -151,7 +151,7 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
         assertThat(started.json().get("players").get(0).get("avatarId").asInt()).isEqualTo(1);
 
         List<String> hand = hand(gameId, host);
-        assertThat(post("/api/game/" + gameId + "/registers", host, registers(hand.subList(0, 5))).status()).isEqualTo(200);
+        assertThat(post("/api/game/" + gameId + "/registers", host, registers(program(hand))).status()).isEqualTo(200);
         assertThat(get("/api/game/" + gameId + "/state", host).json().get("round").asInt()).isEqualTo(2);
     }
 
@@ -172,6 +172,11 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
         List<String> cards = new ArrayList<>();
         response.json().get("cards").forEach(card -> cards.add(card.asString()));
         return cards;
+    }
+
+    /** Five cards from the hand, leaving Weasel Routine out so the round never stops for a choice. */
+    private static List<String> program(List<String> hand) {
+        return hand.stream().filter(card -> !card.equals("WEASEL_ROUTINE")).limit(5).toList();
     }
 
     private static Map<String, Object> registers(List<String> cards) {

@@ -10,7 +10,9 @@ import java.util.UUID;
 /**
  * Polled by every client. `robots` are the current (post-resolution) positions,
  * `round` is the round currently being programmed, and `lastResolution` is the
- * replay of the round that just finished (null before the first one).
+ * replay of the round that just finished (null before the first one). While a
+ * round is stopped for a choice, `lastResolution` is that round so far (same
+ * `round` number) and `pendingChoices` names who the game is waiting on.
  */
 public record BoardStateDto(
         UUID gameId,
@@ -24,6 +26,7 @@ public record BoardStateDto(
         int totalCheckpoints,
         WinnerDto winner,
         TurnResolutionDto lastResolution,
+        List<PendingChoiceDto> pendingChoices,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         MapLayout layout) {
 }

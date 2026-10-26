@@ -73,7 +73,11 @@ class GameServiceImplTests {
     }
 
     private ProgramRegisterDto programFromHand(String playerId) {
-        return new ProgramRegisterDto(games.getPlayerHand(gameId, playerId).cards().subList(0, 5));
+        // Leave Weasel Routine out so the round resolves without stopping for a choice.
+        return new ProgramRegisterDto(games.getPlayerHand(gameId, playerId).cards().stream()
+                .filter(card -> card != CardType.WEASEL_ROUTINE)
+                .limit(5)
+                .toList());
     }
 
     @Test
