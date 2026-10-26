@@ -351,4 +351,77 @@ class RoomServiceTests {
                 () -> service.getRoom(publicRoom.gameId(), hostId)).getStatusCode().value());
     }
 
+
+    @Test
+    void newRoomsAllowSixPlayers() {
+        assertEquals(6, service.createRoom("Host", hostId).maxPlayers());
+    }
+
+    @Test
+    void hostCanChangeThePlayerLimitWhileWaiting() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+
+        GameRoom limited = service.setMaxPlayers(room.gameId(), hostId, 3);
+        assertEquals(3, limited.maxPlayers());
+        assertEquals(2, limited.players().size());
+        assertEquals(3, service.getRoom(room.gameId(), guestId).maxPlayers());
+        assertEquals(2, service.setMaxPlayers(room.gameId(), hostId, 2).maxPlayers());
+        assertEquals(6, service.setMaxPlayers(room.gameId(), hostId, 6).maxPlayers());
+    }
+
+    @Test
+    void joiningAFullRoomReportsTheLimit() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+        service.setMaxPlayers(room.gameId(), hostId, 2);
+
+        var error = assertThrows(com.example.demo.exception.RoomFullException.class,
+                () -> service.joinRoom(room.roomCode(), "Late", "late"));
+        assertEquals(409, error.getStatusCode().value());
+        assertEquals("This room is full (2 / 2).", error.getReason());
+        assertEquals(2, error.getPlayerCount());
+        assertEquals(2, error.getMaxPlayers());
+        assertEquals(guestId, service.joinRoom(room.roomCode(), "Guest", guestId).players().getLast().playerId());
+    }
+
+    @Test
+    void playerLimitChangesAreValidated() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+        service.joinRoom(room.roomCode(), "Third", "third");
+
+        assertLimitStatus(403, room, guestId, 4);
+        assertLimitStatus(400, room, hostId, 1);
+        assertLimitStatus(400, room, hostId, 7);
+        var tooFew = assertThrows(ResponseStatusException.class, () -> service.setMaxPlayers(room.gameId(), hostId, 2));
+        assertEquals(409, tooFew.getStatusCode().value());
+        assertEquals("3 players already joined.", tooFew.getReason());
+        assertEquals(6, service.getRoom(room.gameId(), hostId).maxPlayers());
+
+        GameRoom training = service.createRoom("Solo", "solo", true);
+        assertLimitStatus(409, training, "solo", 2);
+    }
+
+    @Test
+    void playerLimitIsLockedOnceTheGameStarts() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+        service.setMaxPlayers(room.gameId(), hostId, 2);
+        service.selectRobot(room.gameId(), hostId, 1);
+        service.selectRobot(room.gameId(), guestId, 2);
+        service.selectStart(room.gameId(), hostId, new com.example.demo.model.Position(1, 1), room.mapId());
+        service.selectStart(room.gameId(), guestId, new com.example.demo.model.Position(0, 3), room.mapId());
+
+        GameRoom started = service.startRoom(room.gameId(), hostId);
+        assertEquals(2, started.maxPlayers());
+        assertLimitStatus(409, room, hostId, 4);
+        service.leaveRoom(room.gameId(), guestId);
+        assertEquals(2, service.getRoom(room.gameId(), hostId).maxPlayers());
+    }
+
+    private void assertLimitStatus(int expected, GameRoom room, String playerId, int maxPlayers) {
+        assertEquals(expected, assertThrows(ResponseStatusException.class,
+                () -> service.setMaxPlayers(room.gameId(), playerId, maxPlayers)).getStatusCode().value());
+    }
 }

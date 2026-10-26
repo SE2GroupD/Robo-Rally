@@ -5,12 +5,13 @@ import com.example.demo.dto.RoomVisibilityRequest;
 import com.example.demo.dto.JoinPublicRoomRequest;
 import com.example.demo.dto.PublicRoomResponse;
 import com.example.demo.dto.JoinRoomRequest;
+import com.example.demo.dto.MaxPlayersRequest;
 import com.example.demo.dto.RoomResponse;
 import com.example.demo.dto.SelectRobotRequest;
 import com.example.demo.dto.SelectStartRequest;
 import com.example.demo.dto.SelectMapRequest;
-import com.example.demo.model.GameRoom;
 import com.example.demo.exception.RoomFullException;
+import com.example.demo.model.GameRoom;
 import com.example.demo.service.GameService;
 import com.example.demo.service.PublicRoomService;
 import com.example.demo.service.RoomService;
@@ -21,9 +22,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-
 import java.util.Map;
 import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/games")
 public class RoomController {
@@ -72,6 +73,17 @@ public class RoomController {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Room visibility is required.");
         }
         return responseFor(publicRoomService.setVisibility(gameId, jwt.getSubject(), request.publicRoom()), jwt.getSubject());
+    }
+
+    @PutMapping("/{gameId}/max-players")
+    public RoomResponse setMaxPlayers(
+            @PathVariable UUID gameId,
+            @RequestBody MaxPlayersRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (request.maxPlayers() == null) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Player limit is required.");
+        }
+        return responseFor(roomService.setMaxPlayers(gameId, jwt.getSubject(), request.maxPlayers()), jwt.getSubject());
     }
 
     @PostMapping("/join")
@@ -152,10 +164,6 @@ public class RoomController {
         return responseFor(
                 roomService.selectMap(gameId, jwt.getSubject(), request.mapId()), jwt.getSubject());
     }
-    private RoomResponse responseFor(GameRoom room, String playerId) {
-        return RoomResponse.forPlayer(room, playerId, roomService.startTiles(room), publicRoomService.isPublic(room.gameId()));
-    }
-}
     /** A full room gets its own error code so the client can tell it apart from other join conflicts. */
     @ExceptionHandler(RoomFullException.class)
     public ResponseEntity<Map<String, Object>> handleRoomFull(RoomFullException exception) {
@@ -166,3 +174,7 @@ public class RoomController {
                 "maxPlayers", exception.getMaxPlayers()));
     }
 
+    private RoomResponse responseFor(GameRoom room, String playerId) {
+        return RoomResponse.forPlayer(room, playerId, roomService.startTiles(room), publicRoomService.isPublic(room.gameId()));
+    }
+}
