@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AVATAR_MAP } from '../../../data/avatars';
+import { playerLabel } from '../../../data/playerLabel';
 import type { RaceStanding } from '../../../types/MatchResults';
 
 interface RacePlayerWidgetProps {
@@ -15,7 +16,8 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
   const trigger = useRef<HTMLButtonElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
-  const label = `${player.playerName}${isCurrentPlayer ? ' (You)' : ''}, place ${player.rank}, ${player.completedCheckpoints} of ${totalCheckpoints} checkpoints completed, ${ready ? 'Ready' : 'Not ready'}`;
+  const name = playerLabel(player);
+  const label = `${name}${isCurrentPlayer ? ' (You)' : ''}, place ${player.rank}, ${player.completedCheckpoints} of ${totalCheckpoints} checkpoints completed, ${ready ? 'Ready' : 'Not ready'}`;
   const image = player.avatarId === null ? undefined : AVATAR_MAP[player.avatarId];
 
   function show() {
@@ -92,7 +94,7 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
           )}
         </span>
         <span aria-hidden="true" className="min-w-0 flex-1">
-          <span className="block truncate font-bold">{player.playerName}</span>
+          <span className="block truncate font-bold">{name}</span>
           <span className={`mt-1 block truncate text-[9px] uppercase ${isCurrentPlayer ? 'text-hazard' : 'text-metal-light'}`}>
             {isCurrentPlayer ? 'You · ' : ''}
             {ready ? 'Ready' : 'Choosing cards'}
@@ -118,7 +120,7 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
             style={{ left: position.left, top: position.top }}
           >
             <p className="m-0 break-words font-bold">
-              {player.playerName}
+              {name}
               {isCurrentPlayer ? ' · You' : ''}
             </p>
             <p className="m-0 mt-1 text-xs text-text-muted">

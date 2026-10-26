@@ -430,6 +430,72 @@ class RoomServiceTests {
         assertEquals(2, service.getRoom(room.gameId(), hostId).maxPlayers());
     }
 
+    @Test
+    void playersGetFreeRulebookRobotNamesByDefault() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.setRobotName(room.gameId(), hostId, "hulk X90");
+        GameRoom joined = service.joinRoom(room.roomCode(), "Guest", guestId);
+
+        assertEquals(List.of("hulk X90", "Hammer Bot"), joined.players().stream().map(p -> p.robotName()).toList());
+        GameRoom full = service.joinRoom(room.roomCode(), "Third", "third");
+        assertEquals("Smash Bot", full.players().get(2).robotName());
+    }
+
+    @Test
+    void playersCanRenameTheirRobotWhileTheRoomIsWaiting() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+
+        GameRoom renamed = service.setRobotName(room.gameId(), guestId, "  Smash Bot  ");
+        assertEquals("Hammer Bot", renamed.players().get(0).robotName());
+        assertEquals("Smash Bot", renamed.players().get(1).robotName());
+        assertEquals("Guest", renamed.players().get(1).playerName());
+        assertEquals("SMASH BOT", service.setRobotName(room.gameId(), guestId, "SMASH BOT").players().get(1).robotName());
+        assertEquals(20, service.setRobotName(room.gameId(), guestId, "x".repeat(20)).players().get(1).robotName().length());
+    }
+
+    @Test
+    void invalidAndClashingRobotNamesAreRejected() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+
+        for (String invalid : new String[] {null, "", "   ", "x".repeat(21)}) {
+            var error = assertThrows(ResponseStatusException.class,
+                    () -> service.setRobotName(room.gameId(), guestId, invalid));
+            assertEquals(400, error.getStatusCode().value());
+            assertEquals("Robot name must be 1 to 20 characters.", error.getReason());
+        }
+        var clash = assertThrows(ResponseStatusException.class,
+                () -> service.setRobotName(room.gameId(), guestId, " hammer bot "));
+        assertEquals(409, clash.getStatusCode().value());
+        assertEquals("Another robot in this room is already called hammer bot.", clash.getReason());
+        assertEquals("Hulk x90", service.getRoom(room.gameId(), guestId).players().get(1).robotName());
+        assertEquals(403, assertThrows(ResponseStatusException.class,
+                () -> service.setRobotName(room.gameId(), "stranger", "Rusty")).getStatusCode().value());
+    }
+
+    @Test
+    void robotNamesSurviveSetupAndLockWhenTheGameStarts() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+        service.setRobotName(room.gameId(), guestId, "Rusty");
+        service.selectMap(room.gameId(), hostId, "burnout");
+        service.selectMap(room.gameId(), hostId, room.mapId());
+        service.selectRobot(room.gameId(), hostId, 1);
+        service.selectRobot(room.gameId(), guestId, 2);
+        service.selectStart(room.gameId(), hostId, new com.example.demo.model.Position(1, 1), room.mapId());
+        service.selectStart(room.gameId(), guestId, new com.example.demo.model.Position(0, 3), room.mapId());
+
+        GameRoom started = service.startRoom(room.gameId(), hostId);
+        assertEquals(List.of("Hammer Bot", "Rusty"), started.players().stream().map(p -> p.robotName()).toList());
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> service.setRobotName(room.gameId(), guestId, "Late")).getStatusCode().value());
+
+        GameRoom training = service.createRoom("Solo", "solo", true);
+        service.setRobotName(training.gameId(), "solo", "Trainee");
+        assertEquals("Trainee", service.startRoom(training.gameId(), "solo").players().getFirst().robotName());
+    }
+
     private void assertLimitStatus(int expected, GameRoom room, String playerId, int maxPlayers) {
         assertEquals(expected, assertThrows(ResponseStatusException.class,
                 () -> service.setMaxPlayers(room.gameId(), playerId, maxPlayers)).getStatusCode().value());

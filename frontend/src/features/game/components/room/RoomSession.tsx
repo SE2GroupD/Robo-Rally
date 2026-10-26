@@ -6,6 +6,7 @@ import { RoomUnavailable } from './RoomUnavailable';
 import { RoomCode } from './room-code/RoomCode';
 import { PlayerSection } from './player-section/PlayerSection';
 import { RobotSelection } from './robot-section/RobotSelection';
+import { RobotName } from './robot-section/RobotName';
 import { RoomVisibility } from './room-visability/RoomVisibility';
 import { PlayerLimit } from './player-limit/PlayerLimit';
 import { MapSelection } from './map-selection/MapSelection';
@@ -61,6 +62,14 @@ export function RoomSession(props: RoomSessionProps) {
         takenAvatarIds={takenAvatarIds}
         disabled={busy}
         onSelect={setup.chooseRobot}
+      />
+
+      <RobotName
+        key={setup.robotName}
+        robotName={setup.robotName}
+        error={setup.robotNameError}
+        disabled={busy}
+        onSave={setup.renameRobot}
       />
 
       {!isHost && <output className="m-0 text-center text-text-muted">Waiting for the host to start the battle.</output>}

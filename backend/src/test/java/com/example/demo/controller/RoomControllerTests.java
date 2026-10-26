@@ -340,6 +340,29 @@ class RoomControllerTests {
         }
 
         @Test
+        void robotNameEndpointRenamesOnlyTheAuthenticatedPlayersRobot() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                service.joinRoom(room.roomCode(), "Guest", guestId);
+                currentMockSubject = guestId;
+
+                mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"robotName\":\" Smash Bot \"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.players[0].robotName").value("Hammer Bot"))
+                        .andExpect(jsonPath("$.players[1].playerName").value("Guest"))
+                        .andExpect(jsonPath("$.players[1].robotName").value("Smash Bot"));
+                mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"robotName\":\"   \"}"))
+                        .andExpect(status().isBadRequest());
+                mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"robotName\":\"HAMMER BOT\"}"))
+                        .andExpect(status().isConflict());
+        }
+
+        @Test
         void hostCanSwitchTheMap() throws Exception {
                 var room = service.createRoom("Host", hostId);
                 currentMockSubject = hostId;

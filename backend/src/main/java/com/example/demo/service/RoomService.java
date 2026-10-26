@@ -34,6 +34,8 @@ public interface RoomService {
 
     GameRoom selectMap(UUID gameId, String playerId, String mapId);
 
+    GameRoom setRobotName(UUID gameId, String playerId, String robotName);
+
     GameRoom setMaxPlayers(UUID gameId, String playerId, int maxPlayers);
 
     GameRoom getRoomByGameId(UUID gameId);

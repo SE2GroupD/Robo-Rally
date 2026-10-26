@@ -1,5 +1,6 @@
 import type { JoinedRoom } from '../../../api/roomApi';
 import { AVATAR_MAP } from '../../../data/avatars';
+import { playerLabel } from '../../../data/playerLabel';
 
 export function PlayerSection({ room }: { room: JoinedRoom }) {
   const maxPlayers = room.maxPlayers ?? 6;
@@ -53,7 +54,7 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
                     ?
                   </div>
                 )}
-                <span className="font-medium text-white">{player.playerName}</span>
+                <span className="font-medium text-white">{playerLabel(player)}</span>
                 <span className="text-xs text-text-muted">
                   {player.playerId === room.hostPlayerId ? 'Host' : 'Guest'}
                   {player.playerId === room.playerId ? ' · You' : ''}

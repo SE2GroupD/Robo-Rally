@@ -11,7 +11,13 @@ export interface CreatedRoom {
   startBoardConfig?: TileData[];
   publicRoom?: boolean;
   maxPlayers?: number;
-  players: { playerId: string; playerName: string; avatarId: number | null; startPosition?: { x: number; y: number } | null }[];
+  players: {
+    playerId: string;
+    playerName: string;
+    avatarId: number | null;
+    startPosition?: { x: number; y: number } | null;
+    robotName?: string | null;
+  }[];
 }
 
 export async function createRoom(playerName: string, training = false, maxPlayers?: number): Promise<CreatedRoom> {
@@ -100,7 +106,13 @@ export interface JoinedRoom {
   startBoardConfig?: TileData[];
   publicRoom?: boolean;
   maxPlayers?: number;
-  players: { playerId: string; playerName: string; avatarId: number | null; startPosition?: { x: number; y: number } | null }[];
+  players: {
+    playerId: string;
+    playerName: string;
+    avatarId: number | null;
+    startPosition?: { x: number; y: number } | null;
+    robotName?: string | null;
+  }[];
 }
 
 export async function joinRoom(roomCode: string, playerName: string): Promise<JoinedRoom> {
@@ -383,6 +395,19 @@ export async function selectRobot(room: JoinedRoom, avatarId: number): Promise<J
     throw new RoomRequestError('Could not select robot.', response.status);
   }
 
+  return readRoom(response, room);
+}
+
+export async function setRobotName(room: JoinedRoom, robotName: string): Promise<JoinedRoom> {
+  if (!API_BASE_URL) throw new Error('Room service is unavailable.');
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/games/${encodeURIComponent(room.gameId)}/robot-name`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ robotName }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new RoomRequestError('Could not rename the robot.', response.status);
   return readRoom(response, room);
 }
 

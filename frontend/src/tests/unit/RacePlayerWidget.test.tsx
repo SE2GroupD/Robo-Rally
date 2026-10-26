@@ -72,3 +72,11 @@ it('shows a placeholder when the player has no robot yet', () => {
   expect(screen.getByText('?')).toBeInTheDocument();
   expect(screen.getByText('Choosing cards')).toBeInTheDocument();
 });
+
+it('shows the robot name next to the player name', () => {
+  const trigger = renderWidget({ player: { ...ada, robotName: 'Smash Bot' } });
+  expect(trigger).toHaveAccessibleName('Ada – Smash Bot, place 1, 1 of 3 checkpoints completed, Not ready');
+  expect(trigger).toHaveTextContent('Ada – Smash Bot');
+  fireEvent.mouseEnter(trigger);
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Ada – Smash Bot');
+});
