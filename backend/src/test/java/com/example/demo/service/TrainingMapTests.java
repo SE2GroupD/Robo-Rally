@@ -1,7 +1,6 @@
 package com.example.demo.service;
 
-import com.example.demo.game.GameBoard;
-import com.example.demo.game.Robot;
+import com.example.demo.model.Robot;
 import com.example.demo.model.Direction;
 import com.example.demo.model.Position;
 import org.junit.jupiter.api.Test;
@@ -48,7 +47,7 @@ class TrainingMapTests {
 
     @Test
     void robotCrossesBoardSeamAndStopsAtTheActualMapEdge() {
-        var board = GameBoard.training(new MapLayoutService().getDefaultLayout());
+        var board = BoardFactory.training(new MapLayoutService().getDefaultLayout());
         var robot = new Robot("pilot", board.getSpawnPositions().getFirst(), Direction.EAST);
 
         robot.moveForward(board, 2);

@@ -1,6 +1,6 @@
 package com.example.demo.service;
 
-import com.example.demo.game.GameBoard;
+import com.example.demo.model.GameBoard;
 import com.example.demo.model.GameRoom;
 import com.example.demo.model.Position;
 import com.example.demo.model.Tile;

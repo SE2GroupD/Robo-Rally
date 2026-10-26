@@ -1,9 +1,11 @@
-package com.example.demo.game;
+package com.example.demo.maps;
 
 import com.example.demo.model.Direction;
 import com.example.demo.model.Position;
 import com.example.demo.model.Tile;
+import com.example.demo.service.BoardFactory;
 import com.example.demo.service.MapLayoutService;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -17,7 +19,7 @@ class ChopShopChallengeTests {
     @Test
     void composesThreeBoardsAndTranslatesAllSixCheckpoints() {
         var layout = catalog.getLayout("chop-shop-challenge");
-        var board = GameBoard.training(layout);
+        var board = BoardFactory.training(layout);
 
         assertEquals("Chop Shop Challenge", layout.name());
         assertEquals(3, layout.boards().size());
@@ -41,7 +43,7 @@ class ChopShopChallengeTests {
 
     @Test
     void board3aPanelsFaceAwayFromTheirBackingWallsAndActivateOnEvenRegisters() {
-        var board = GameBoard.training(catalog.getLayout("chop-shop-challenge"));
+        var board = BoardFactory.training(catalog.getLayout("chop-shop-challenge"));
 
         for (var position : List.of(new Position(15, 4), new Position(19, 4))) {
             var direction = position.x() == 15 ? Direction.WEST : Direction.EAST;
@@ -63,7 +65,7 @@ class ChopShopChallengeTests {
         var layout = catalog.getLayout("chop-shop-challenge");
         var workshop = layout.boards().get(1).tiles();
         var crossing = layout.boards().get(2).tiles();
-        var board = GameBoard.training(layout);
+        var board = BoardFactory.training(layout);
 
         assertEquals(10, workshop.stream().filter(Tile::hasPit).count());
         assertEquals(23, workshop.stream().filter(tile -> tile.conveyor() != null).count());

@@ -1,7 +1,5 @@
-package com.example.demo.game;
+package com.example.demo.model;
 
-import com.example.demo.model.Direction;
-import com.example.demo.model.Position;
 
 /**
  * A player's robot: position and facing. Anything that moves a robot across the

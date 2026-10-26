@@ -1,9 +1,5 @@
-package com.example.demo.game;
+package com.example.demo.model;
 
-import com.example.demo.model.Direction;
-import com.example.demo.model.Position;
-import com.example.demo.model.Tile;
-import com.example.demo.model.Walls;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

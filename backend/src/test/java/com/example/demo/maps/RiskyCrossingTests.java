@@ -1,11 +1,15 @@
-package com.example.demo.game;
+package com.example.demo.maps;
 
 import com.example.demo.model.Direction;
 import com.example.demo.model.GearRotation;
 import com.example.demo.model.Position;
+import com.example.demo.service.ActiveGame;
+import com.example.demo.service.BoardFactory;
 import com.example.demo.service.GameServiceImpl;
 import com.example.demo.service.MapLayoutService;
 import com.example.demo.service.RoomServiceImpl;
+import com.example.demo.service.CheckpointService;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -15,11 +19,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RiskyCrossingTests {
 
+    private final CheckpointService checkpoints = new CheckpointService();
+
     @Test
     void referenceObjectsAndCheckpointsCompileToGlobalCoordinates() {
         var layout = new MapLayoutService().getLayout("risky-crossing");
         var tiles = layout.boards().get(1).tiles();
-        var board = GameBoard.training(layout);
+        var board = BoardFactory.training(layout);
 
         assertEquals(new MapLayoutService().getDefaultLayout().boards().getFirst().tiles(), layout.boards().getFirst().tiles());
         assertEquals(13, board.getWidth());
@@ -36,7 +42,7 @@ class RiskyCrossingTests {
 
     @Test
     void regularBeltFormsThePicturedClosedLoopAndExpressPathsExitAtCorners() {
-        var board = GameBoard.training(new MapLayoutService().getLayout("risky-crossing"));
+        var board = BoardFactory.training(new MapLayoutService().getLayout("risky-crossing"));
         var start = new Position(6, 1);
         var position = start;
         var visited = new HashSet<Position>();
@@ -80,16 +86,16 @@ class RiskyCrossingTests {
         assertEquals(1, state.robots().getFirst().y());
         assertEquals("extra-crispy", catalog.getDefaultLayout().id());
 
-        var board = GameBoard.training(state.layout());
-        var session = new GameSession(board);
-        session.addPlayer("pilot", board.getSpawnPositions().getFirst(), Direction.EAST);
-        var robot = session.getRobots().get("pilot");
+        var board = BoardFactory.training(state.layout());
+        var activeGame = new ActiveGame(board);
+        activeGame.addPlayer("pilot", board.getSpawnPositions().getFirst(), Direction.EAST);
+        var robot = activeGame.getRobots().get("pilot");
         robot.moveTo(new Position(11, 0));
-        assertFalse(session.claimCheckpointIfNext(robot));
+        assertFalse(checkpoints.claimIfNext(activeGame, robot));
         robot.moveTo(new Position(8, 7));
-        assertTrue(session.claimCheckpointIfNext(robot));
+        assertTrue(checkpoints.claimIfNext(activeGame, robot));
         robot.moveTo(new Position(11, 0));
-        assertTrue(session.claimCheckpointIfNext(robot));
-        assertEquals(List.of(1, 2), session.getCompletedCheckpointsFor("pilot"));
+        assertTrue(checkpoints.claimIfNext(activeGame, robot));
+        assertEquals(List.of(1, 2), activeGame.getCompletedCheckpointsFor("pilot"));
     }
 }

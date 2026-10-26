@@ -1,10 +1,12 @@
-package com.example.demo.game;
+package com.example.demo.maps;
 
 import com.example.demo.model.Direction;
 import com.example.demo.model.GearRotation;
 import com.example.demo.model.Position;
 import com.example.demo.model.Tile;
+import com.example.demo.service.BoardFactory;
 import com.example.demo.service.MapLayoutService;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -20,7 +22,7 @@ class BurnoutTests {
     void preservesReferenceTerrainAndCompilesCourseCheckpoints() {
         var layout = new MapLayoutService().getLayout("burnout");
         var tiles = layout.boards().getLast().tiles();
-        var board = GameBoard.training(layout);
+        var board = BoardFactory.training(layout);
         var pits = tiles.stream().filter(Tile::hasPit)
                 .map(tile -> new Position(tile.x(), tile.y())).collect(Collectors.toSet());
 
@@ -45,7 +47,7 @@ class BurnoutTests {
 
     @Test
     void expressBeltFormsAClockwiseLoopAndWallsBlockTheirPicturedEdges() {
-        var board = GameBoard.training(new MapLayoutService().getLayout("burnout"));
+        var board = BoardFactory.training(new MapLayoutService().getLayout("burnout"));
         var start = new Position(6, 3);
         var position = start;
         var visited = new HashSet<Position>();

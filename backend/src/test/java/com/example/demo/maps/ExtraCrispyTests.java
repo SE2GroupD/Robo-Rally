@@ -1,8 +1,12 @@
-package com.example.demo.game;
+package com.example.demo.maps;
 
 import com.example.demo.model.*;
-import com.example.demo.service.MapLayoutService;
 import com.example.demo.model.layout.*;
+import com.example.demo.service.ActiveGame;
+import com.example.demo.service.BoardFactory;
+import com.example.demo.service.MapLayoutService;
+import com.example.demo.service.CheckpointService;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -12,6 +16,8 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ExtraCrispyTests {
+
+    private final CheckpointService checkpoints = new CheckpointService();
 
     @Test
     void startTemplateHasExactlyTheRequestedObjectsInSpawnOrder() {
@@ -35,7 +41,7 @@ class ExtraCrispyTests {
     void checkpointsSurviveGlobalCompilation() {
         var layout = new MapLayoutService().getDefaultLayout();
         var local = layout.boards().get(1).tiles();
-        var board = GameBoard.training(layout);
+        var board = BoardFactory.training(layout);
         int[][] checkpoints = {{7, 2}, {2, 7}, {7, 7}, {2, 2}};
 
         for (int i = 0; i < checkpoints.length; i++) {
@@ -79,20 +85,20 @@ class ExtraCrispyTests {
 
     @Test
     void requiresAllFourCheckpointsInOrder() {
-        var board = GameBoard.training(new MapLayoutService().getDefaultLayout());
-        var session = new GameSession(board);
-        session.addPlayer("pilot", board.getSpawnPositions().getFirst(), Direction.EAST);
-        var robot = session.getRobots().get("pilot");
+        var board = BoardFactory.training(new MapLayoutService().getDefaultLayout());
+        var activeGame = new ActiveGame(board);
+        activeGame.addPlayer("pilot", board.getSpawnPositions().getFirst(), Direction.EAST);
+        var robot = activeGame.getRobots().get("pilot");
 
         robot.moveTo(new Position(5, 2));
-        assertFalse(session.claimCheckpointIfNext(robot));
+        assertFalse(checkpoints.claimIfNext(activeGame, robot));
 
         for (var position : List.of(new Position(10, 2), new Position(5, 7), new Position(10, 7), new Position(5, 2))) {
             robot.moveTo(position);
-            assertTrue(session.claimCheckpointIfNext(robot));
+            assertTrue(checkpoints.claimIfNext(activeGame, robot));
         }
 
-        assertEquals(List.of(1, 2, 3, 4), session.getCompletedCheckpointsFor("pilot"));
+        assertEquals(List.of(1, 2, 3, 4), activeGame.getCompletedCheckpointsFor("pilot"));
     }
 
     private Tile at(List<Tile> tiles, int x, int y) {

@@ -1,6 +1,5 @@
-package com.example.demo.game;
+package com.example.demo.model;
 
-import com.example.demo.model.CardType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

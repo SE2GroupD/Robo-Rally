@@ -4,7 +4,7 @@ import com.example.demo.model.GameRoom;
 import com.example.demo.model.Position;
 import com.example.demo.model.BoardDefinition;
 import com.example.demo.model.Tile;
-import com.example.demo.game.GameBoard;
+import com.example.demo.model.GameBoard;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.example.demo.model.RoomStatus;
 import com.example.demo.model.RoomPlayer;
@@ -56,7 +56,7 @@ public class RoomServiceImpl implements RoomService {
 
     public GameBoard boardFor(GameRoom room) {
         if (room.mapId() != null) {
-            return GameBoard.training(mapLayoutService.getLayout(room.mapId()));
+            return BoardFactory.training(mapLayoutService.getLayout(room.mapId()));
         }
         if (room.startBoardId() != null) {
             var boards = new ArrayList<BoardDefinition>();
@@ -65,9 +65,9 @@ public class RoomServiceImpl implements RoomService {
                 var board = boardRegistry.getBoardById(id);
                 if (board != null) boards.add(board);
             }
-            return GameBoard.assemble(boards);
+            return BoardFactory.assemble(boards);
         }
-        return room.training() ? GameBoard.training(mapLayoutService.getDefaultLayout()) : GameBoard.classicWithSeedTiles();
+        return room.training() ? BoardFactory.training(mapLayoutService.getDefaultLayout()) : BoardFactory.classic();
     }
 
     private List<Position> spawnPositions(GameRoom room) {
@@ -306,7 +306,7 @@ public class RoomServiceImpl implements RoomService {
             return room;
         }
 
-        if (GameBoard.training(layout).getSpawnPositions().size() < room.players().size()) {
+        if (BoardFactory.training(layout).getSpawnPositions().size() < room.players().size()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This map has too few start tiles.");
         }
 

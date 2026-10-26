@@ -1,13 +1,17 @@
-package com.example.demo.game;
+package com.example.demo.service;
 
 import com.example.demo.model.CardType;
 import com.example.demo.model.Conveyor;
 import com.example.demo.model.Direction;
+import com.example.demo.model.GameBoard;
 import com.example.demo.model.Position;
 import com.example.demo.model.PushPanel;
 import com.example.demo.model.ResolutionPhase;
+import com.example.demo.model.Robot;
 import com.example.demo.model.Tile;
 import com.example.demo.model.Walls;
+
+import com.example.demo.service.engine.MovementResolver;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

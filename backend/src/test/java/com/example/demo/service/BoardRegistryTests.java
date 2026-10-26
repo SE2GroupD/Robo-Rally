@@ -1,6 +1,6 @@
 package com.example.demo.service;
 
-import com.example.demo.game.GameBoard;
+import com.example.demo.model.GameBoard;
 import com.example.demo.model.BoardDefinition;
 import com.example.demo.model.Tile;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,7 +66,7 @@ class BoardRegistryTests {
         BoardDefinition game2 = registry.getBoardById("game2");
         BoardDefinition game3 = registry.getBoardById("game3");
 
-        GameBoard combined = GameBoard.assemble(List.of(start, game1, game2, game3));
+        GameBoard combined = BoardFactory.assemble(List.of(start, game1, game2, game3));
 
         assertEquals(33, combined.getWidth());
         assertEquals(10, combined.getHeight());

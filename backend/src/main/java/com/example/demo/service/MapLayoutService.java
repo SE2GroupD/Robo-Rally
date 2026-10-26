@@ -1,6 +1,5 @@
 package com.example.demo.service;
 
-import com.example.demo.game.GameBoard;
 import com.example.demo.maps.MapDefinitionValidator;
 import com.example.demo.maps.MapLayoutAssembler;
 import com.example.demo.maps.MapResourceLoader;
@@ -37,7 +36,7 @@ public class MapLayoutService {
             try {
                 var layout = assembler.assemble(course, templates);
                 // Includes general layout validation and the current gameplay geometry limits.
-                GameBoard.training(layout);
+                BoardFactory.training(layout);
                 assembled.put(layout.id(), layout);
             } catch (IllegalArgumentException exception) {
                 throw new IllegalArgumentException(source + " (" + course.id() + "): " + exception.getMessage(), exception);

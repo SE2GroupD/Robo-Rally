@@ -1,4 +1,4 @@
-package com.example.demo.game;
+package com.example.demo.maps;
 
 import com.example.demo.model.Direction;
 import com.example.demo.model.Position;
@@ -12,7 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Validates definitions independently of HTTP and live game sessions. */
+/** Validates definitions independently of HTTP and active games. */
 public final class MapLayoutValidator {
 
     private MapLayoutValidator() {

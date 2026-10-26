@@ -1,10 +1,11 @@
-package com.example.demo.game;
+package com.example.demo.maps;
 
 import com.example.demo.model.Tile;
 import com.example.demo.model.layout.BoardKind;
 import com.example.demo.model.layout.MapLayout;
 import com.example.demo.model.layout.PlacedBoard;
 import com.example.demo.service.MapLayoutService;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;

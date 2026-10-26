@@ -1,8 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.ProgramRegisterDto;
-import com.example.demo.game.GameBoard;
-import com.example.demo.game.GameSession;
+import com.example.demo.model.GameBoard;
 import com.example.demo.model.CardType;
 import com.example.demo.model.Conveyor;
 import com.example.demo.model.Direction;
@@ -39,11 +38,11 @@ class GameServiceWinnerTest {
         GameRoom room = new GameRoom(gameId, "ABC234", playerId,
                 List.of(new RoomPlayer(playerId, "Pilot", 3)), RoomStatus.STARTED);
         when(rooms.getRoom(gameId, playerId)).thenReturn(room);
-        GameSession session = new GameSession(board);
-        session.addPlayer(playerId, new Position(0, 0), Direction.EAST);
-        session.getDeck(playerId).getCurrentHand().addAll(program.registers());
+        ActiveGame game = new ActiveGame(board);
+        game.addPlayer(playerId, new Position(0, 0), Direction.EAST);
+        game.getDeck(playerId).getCurrentHand().addAll(program.registers());
         GameServiceImpl games = new GameServiceImpl(rooms);
-        ReflectionTestUtils.setField(games, "sessions", new ConcurrentHashMap<>(Map.of(gameId, session)));
+        ReflectionTestUtils.setField(games, "activeGames", new ConcurrentHashMap<>(Map.of(gameId, game)));
         return games;
     }
 
