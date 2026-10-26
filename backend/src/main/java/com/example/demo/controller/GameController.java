@@ -44,7 +44,7 @@ public class GameController {
         return ResponseEntity.ok("Registers locked in successfully.");
     }
 
-    /** Answers an interactive card (Weasel Routine); the round carries on once nobody is left choosing. */
+    /** Answers an interactive card (Weasel or Sandbox Routine); the round carries on once nobody is left choosing. */
     @PostMapping("/{roomId}/choice")
     public ResponseEntity<Void> choose(
             @PathVariable UUID roomId,

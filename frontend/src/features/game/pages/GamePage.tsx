@@ -9,7 +9,7 @@ import { Map } from '../components/map/Map';
 import { ProgrammingPhase } from '../components/programming/ProgrammingPhase';
 import { RaceProgress } from '../components/gameplay/race-progress/RaceProgress';
 import { RoundStatus } from '../components/gameplay/RoundStatus';
-import { WeaselChoice } from '../components/gameplay/WeaselChoice';
+import { RoutineChoice } from '../components/gameplay/RoutineChoice';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
@@ -156,7 +156,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             round={state.winner ? null : programmingRound}
             completed={Boolean(state.winner) && !isReplaying}
             onCardsLocked={() => sendReadyStatus(true)}
-            pendingAction={myChoice && <WeaselChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
+            pendingAction={myChoice && <RoutineChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
             board={
               <Map
                 layout={state.layout}

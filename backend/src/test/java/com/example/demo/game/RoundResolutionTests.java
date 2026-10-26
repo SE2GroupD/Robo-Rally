@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Weasel Routine: the round stops at its register until its player picks a turn. */
+/** Weasel and Sandbox Routine: the round stops at the robot's turn until its player picks an action. */
 class RoundResolutionTests {
 
     private final MovementResolver resolver = new MovementResolver();
@@ -145,9 +145,44 @@ class RoundResolutionTests {
         var notWaiting = assertThrows(IllegalStateException.class, () -> round.choose(other, CardType.TURN_LEFT));
         assertEquals("There is no choice to make right now.", notWaiting.getMessage());
         var notATurn = assertThrows(IllegalArgumentException.class, () -> round.choose(weasel, CardType.MOVE_3));
-        assertEquals("Weasel Routine can only turn left, turn right or U-turn.", notATurn.getMessage());
+        assertEquals("WEASEL_ROUTINE can only become one of [TURN_LEFT, TURN_RIGHT, U_TURN].", notATurn.getMessage());
         assertThrows(IllegalArgumentException.class, () -> round.choose(weasel, null));
         assertEquals(List.of(weasel), round.waitingFor());
+    }
+
+    @Test
+    void aSandboxRoutineWaitsForItsPlayerAndPerformsAnyOfItsSevenActions() {
+        RoundResolution round = round(
+                program(CardType.POWER_UP, CardType.SANDBOX_ROUTINE, CardType.AGAIN),
+                program(CardType.POWER_UP, CardType.MOVE_1, CardType.POWER_UP));
+
+        advance(round);
+        assertEquals(List.of(weasel), round.waitingFor());
+        assertEquals(CardType.SANDBOX_ROUTINE, round.cardToChoose(weasel));
+        assertEquals(new Position(1, 1), weasel.getPosition());
+
+        var notAnAction = assertThrows(IllegalArgumentException.class, () -> round.choose(weasel, CardType.POWER_UP));
+        assertEquals("SANDBOX_ROUTINE can only become one of "
+                + "[MOVE_1, MOVE_2, MOVE_3, BACK_UP, TURN_LEFT, TURN_RIGHT, U_TURN].", notAnAction.getMessage());
+        round.choose(weasel, CardType.MOVE_2);
+        advance(round);
+
+        // MOVE_2, then AGAIN repeats the chosen move.
+        assertTrue(round.isFinished());
+        assertEquals(new Position(5, 1), weasel.getPosition());
+        assertEquals(new Position(2, 4), other.getPosition());
+    }
+
+    @Test
+    void aSandboxRoutineCanBackUp() {
+        RoundResolution round = round(program(CardType.SANDBOX_ROUTINE), program(CardType.POWER_UP));
+
+        advance(round);
+        round.choose(weasel, CardType.BACK_UP);
+        advance(round);
+
+        assertEquals(new Position(0, 1), weasel.getPosition());
+        assertEquals(Direction.EAST, weasel.getDirection());
     }
 
     @Test
