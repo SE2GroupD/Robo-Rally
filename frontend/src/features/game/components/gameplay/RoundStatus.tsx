@@ -1,5 +1,12 @@
 import type { JoinedRoom } from '../../api/roomApi';
 import type { BoardStateDto } from '../../types/GameStateDto';
+
+// What the round asks of a player holding each interactive card.
+const CHOICE_PROMPTS: Record<string, { yours: string; theirs: string }> = {
+  WEASEL_ROUTINE: { yours: 'Choose your Weasel Routine turn', theirs: 'to pick a turn' },
+  SANDBOX_ROUTINE: { yours: 'Choose your Sandbox Routine action', theirs: 'to pick an action' },
+};
+
 interface RoundStatusProps {
   state: BoardStateDto;
   players: JoinedRoom['players'];
@@ -35,6 +42,8 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying }: Ro
   if (state.pendingChoices.length > 0) {
     const choosing = players.filter((player) => state.pendingChoices.some((choice) => choice.playerId === player.playerId));
     const isYourChoice = choosing.some((player) => player.playerId === currentPlayerId);
+    // Robots take their turns one at a time, so the round only ever waits on one card.
+    const prompt = CHOICE_PROMPTS[state.pendingChoices[0].card];
     return (
       <section
         aria-live="polite"
@@ -43,14 +52,14 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying }: Ro
         <span className="font-black text-cyan-300">Round {state.round}</span>
         <span className="text-slate-500">•</span>
         {isYourChoice ? (
-          <span className="font-black text-cyan-300">Choose your Weasel Routine turn</span>
+          <span className="font-black text-cyan-300">{prompt.yours}</span>
         ) : (
           <>
             <span className="text-slate-300">Waiting for</span>
             <span className="min-w-0 break-words font-medium text-white">
               {choosing.map((player) => player.playerName).join(', ')}
             </span>
-            <span className="text-slate-300">to pick a turn</span>
+            <span className="text-slate-300">{prompt.theirs}</span>
           </>
         )}
       </section>

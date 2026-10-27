@@ -16,14 +16,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgrammingDeckTests {
 
-    private static final int DECK_SIZE = 21;
+    private static final int DECK_SIZE = 22;
 
     private static Map<CardType, Long> counts(List<CardType> cards) {
         return cards.stream().collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
     }
 
     @Test
-    void newDeckHoldsTheStandardTwentyCards() {
+    void newDeckHoldsTheTwentyStandardCardsAndTheTwoRoutines() {
         ProgrammingDeck deck = new ProgrammingDeck();
 
         assertEquals(DECK_SIZE, deck.getDrawPileSize());
@@ -32,11 +32,11 @@ class ProgrammingDeckTests {
         assertFalse(deck.isLockedIn());
 
         List<CardType> everything = deck.drawCards(DECK_SIZE);
-        assertEquals(Map.of(
-                CardType.MOVE_1, 4L, CardType.MOVE_2, 3L, CardType.MOVE_3, 2L, CardType.BACK_UP, 2L,
-                CardType.TURN_LEFT, 3L, CardType.TURN_RIGHT, 3L, CardType.U_TURN, 1L,
-                CardType.POWER_UP, 1L, CardType.AGAIN, 1L,
-                CardType.WEASEL_ROUTINE, 1L), counts(everything));
+        assertEquals(Map.ofEntries(
+                Map.entry(CardType.MOVE_1, 4L), Map.entry(CardType.MOVE_2, 3L), Map.entry(CardType.MOVE_3, 2L),
+                Map.entry(CardType.BACK_UP, 2L), Map.entry(CardType.TURN_LEFT, 3L), Map.entry(CardType.TURN_RIGHT, 3L),
+                Map.entry(CardType.U_TURN, 1L), Map.entry(CardType.POWER_UP, 1L), Map.entry(CardType.AGAIN, 1L),
+                Map.entry(CardType.WEASEL_ROUTINE, 1L), Map.entry(CardType.SANDBOX_ROUTINE, 1L)), counts(everything));
     }
 
     @Test

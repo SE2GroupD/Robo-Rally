@@ -30,6 +30,9 @@ browser context, so two players can play against each other in one test.
 - `weasel-routine.spec.ts` plays rounds until the host is dealt the Weasel Routine, programs it, and checks
   that the round waits for the host's turn choice while the guest is told who it is waiting on. The other
   scenarios leave Weasel Routine out of their programs so their rounds never stop for a choice.
+- `sandbox-routine.spec.ts` does the same for the Sandbox Routine: the host is offered all seven actions
+  (Move 1/2/3, Back Up, Turn Left, Turn Right, U-Turn) and the guest is told the round waits for an action.
+  The other scenarios leave it out of their programs too.
 - `reconnect.spec.ts` covers refreshing mid-game. It is marked `test.fail()` because that does not work yet
   (the active room lives only in memory). It is planned for Release 2 as US54 "Reconnect to a game";
   remove the marker once that story is done.
