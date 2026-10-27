@@ -62,17 +62,19 @@ export function RoomSession(props: RoomSessionProps) {
         takenAvatarIds={takenAvatarIds}
         disabled={busy}
         onSelect={setup.chooseRobot}
-      />
-
-      <RobotName
-        robotName={setup.robotName}
-        avatarId={selectedAvatarId}
-        takenNames={setup.takenRobotNames}
-        error={setup.robotNameError}
-        disabled={busy}
-        onSave={setup.renameRobot}
-        onSuggest={setup.suggestRobotName}
-      />
+      >
+        {selectedAvatarId !== null && (
+          <RobotName
+            robotName={setup.robotName}
+            avatarId={selectedAvatarId}
+            takenNames={setup.takenRobotNames}
+            error={setup.robotNameError}
+            disabled={busy}
+            onSave={setup.renameRobot}
+            onSuggest={setup.suggestRobotName}
+          />
+        )}
+      </RobotSelection>
 
       {!isHost && <output className="m-0 text-center text-text-muted">Waiting for the host to start the battle.</output>}
 
