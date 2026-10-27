@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type * as RoomApi from '../../features/game/api/roomApi';
 import {
@@ -6,11 +6,13 @@ import {
   RoomRequestError,
   setMaxPlayers,
   setRobotName,
+  suggestRobotName,
   updateRoomSetup,
   type JoinedRoom,
 } from '../../features/game/api/roomApi';
 import { RoomSession } from '../../features/game/components/room/RoomSession';
-import { RANDOM_ROBOT_NAMES } from '../../features/game/data/robotNames';
+import { WebSocketContext } from '../../features/game/hooks/useGlobalSocket';
+import type { Client } from '@stomp/stompjs';
 import { MapSelection } from '../../features/game/components/room/map-selection/MapSelection';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 
@@ -24,6 +26,7 @@ vi.mock('../../features/game/api/roomApi', async (original) => ({
   fetchRoom: vi.fn(),
   setMaxPlayers: vi.fn(),
   setRobotName: vi.fn(),
+  suggestRobotName: vi.fn(),
   updateRoomSetup: vi.fn(),
 }));
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
@@ -40,6 +43,21 @@ const room: JoinedRoom = {
     { playerId: 'guest', playerName: 'Guest', avatarId: null, startPosition: { x: 1, y: 1 } },
   ],
 };
+
+/** A connected STOMP client whose room broadcasts the test delivers by hand. */
+function fakeStomp() {
+  const handlers: ((message: { body: string }) => void)[] = [];
+  const unsubscribe = vi.fn();
+  const client = {
+    connected: true,
+    subscribe: vi.fn((_destination: string, handler: (message: { body: string }) => void) => {
+      handlers.push(handler);
+      return { unsubscribe };
+    }),
+  };
+  const deliver = (event: unknown) => act(() => handlers.forEach((handler) => handler({ body: JSON.stringify(event) })));
+  return { client, unsubscribe, deliver };
+}
 
 /** The lobby row of the player whose name is shown in it. */
 const playerRow = (playerName: string) => screen.getAllByRole('listitem').find((row) => row.textContent?.includes(playerName))!;
@@ -201,31 +219,28 @@ it('shows the chosen robot on a nameplate with a live character count', async ()
   expect(screen.getByText('21/20')).toHaveClass('text-red-400');
 });
 
-it('picks a random name without saving it, and shows every name before repeating one', async () => {
+it('asks the server for a random name without saving it', async () => {
+  vi.mocked(suggestRobotName).mockResolvedValueOnce('Turbo Toaster').mockRejectedValueOnce(new Error('offline'));
   render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
   const input = screen.getByRole('textbox', { name: 'Robot name' });
-  const dice = screen.getByRole('button', { name: 'Pick a random name' });
 
-  const picked: string[] = [];
-  for (let i = 0; i < RANDOM_ROBOT_NAMES.length; i++) {
-    fireEvent.click(dice);
-    picked.push((input as HTMLInputElement).value);
-  }
-  expect([...picked].sort()).toEqual([...RANDOM_ROBOT_NAMES].sort());
-
-  // A new round starts, but never with the name already in the box.
-  await userEvent.click(dice);
-  expect(input).not.toHaveValue(picked.at(-1));
-  expect(RANDOM_ROBOT_NAMES).toContain((input as HTMLInputElement).value);
+  await userEvent.click(screen.getByRole('button', { name: 'Pick a random name' }));
+  expect(input).toHaveValue('Turbo Toaster');
+  expect(suggestRobotName).toHaveBeenCalledWith(room);
   expect(setRobotName).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Pick a random name' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not suggest a name. Please try again.');
+  expect(input).toHaveValue('Turbo Toaster');
 });
 
-it('asks for a robot before its name can be changed', () => {
-  render(<RoomSession initialRoom={{ ...room, playerId: 'guest' }} onLeft={vi.fn()} />);
-  expect(screen.getByText('Pick a robot above first, then give it a name.')).toBeInTheDocument();
+it('hides the name box and says why until a robot is picked', () => {
+  const guestView = { ...room, playerId: 'guest', players: [room.players[0], { ...room.players[1], robotName: 'Hulk x90' }] };
+  render(<RoomSession initialRoom={guestView} onLeft={vi.fn()} />);
+  expect(screen.getByText('Pick a robot above to rename it. Until then it is called Hulk x90.')).toBeInTheDocument();
   expect(screen.getByTestId('robot-nameplate').querySelector('img')).toBeNull();
-  expect(screen.getByRole('textbox', { name: 'Robot name' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Pick a random name' })).toBeDisabled();
+  expect(screen.queryByRole('textbox', { name: 'Robot name' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Pick a random name' })).not.toBeInTheDocument();
 });
 
 it('lights up the nameplate when a new name is saved', async () => {
@@ -240,32 +255,49 @@ it('lights up the nameplate when a new name is saved', async () => {
   await waitFor(() => expect(screen.getByTestId('robot-nameplate')).toHaveClass('robot-nameplate-saved'));
 });
 
-it('never offers a name another robot already has', async () => {
-  const named = {
+it('treats names other robots have saved or been offered as taken, including live updates', async () => {
+  const { client, deliver } = fakeStomp();
+  const named: JoinedRoom = {
     ...room,
     players: [
       { ...room.players[0], robotName: 'Hammer Bot' },
-      { ...room.players[1], robotName: 'Bolt Bandit' },
+      { ...room.players[1], robotName: 'Hulk x90' },
+    ],
+    reservedRobotNames: [
+      { playerId: 'host', robotName: 'Captain Cog' },
+      { playerId: 'guest', robotName: 'Bumper Bot' },
+      { playerId: 'guest', robotName: null },
     ],
   };
-  render(<RoomSession initialRoom={named} onLeft={vi.fn()} />);
+  render(
+    <WebSocketContext.Provider value={client as unknown as Client}>
+      <RoomSession initialRoom={named} onLeft={vi.fn()} />
+    </WebSocketContext.Provider>,
+  );
+  expect(client.subscribe).toHaveBeenCalledWith('/topic/room/g/robot-names', expect.any(Function));
   const input = screen.getByRole('textbox', { name: 'Robot name' });
+  const save = screen.getByRole('button', { name: 'Save' });
 
-  const dice = screen.getByRole('button', { name: 'Pick a random name' });
-  for (let i = 0; i < RANDOM_ROBOT_NAMES.length; i++) {
-    fireEvent.click(dice);
-    expect(input).not.toHaveValue('Bolt Bandit');
+  // Your own suggestion is yours to save.
+  await userEvent.clear(input);
+  await userEvent.type(input, 'captain cog');
+  expect(input).toHaveAttribute('aria-invalid', 'false');
+  expect(save).toBeEnabled();
+
+  for (const name of [' bumper BOT ', 'hulk X90']) {
+    await userEvent.clear(input);
+    await userEvent.type(input, name);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(
+      expect.stringContaining(`Another robot in this room is already called ${name.trim()}.`),
+    );
+    expect(save).toBeDisabled();
   }
 
+  // Another player is offered a name while you type it.
   await userEvent.clear(input);
-  await userEvent.type(input, ' bolt BANDIT ');
-  expect(input).toHaveAttribute('aria-invalid', 'true');
-  expect(input).toHaveAccessibleDescription(expect.stringContaining('Another robot in this room is already called bolt BANDIT.'));
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-});
-
-it('offers around 100 distinct random names that all fit the limit', () => {
-  expect(RANDOM_ROBOT_NAMES).toHaveLength(100);
-  expect(new Set(RANDOM_ROBOT_NAMES.map((name) => name.toLowerCase())).size).toBe(100);
-  expect(RANDOM_ROBOT_NAMES.every((name) => name.length >= 1 && name.length <= 20)).toBe(true);
+  await userEvent.type(input, 'Sir Sparks');
+  expect(save).toBeEnabled();
+  deliver([{ playerId: 'guest', robotName: 'Sir Sparks' }]);
+  expect(save).toBeDisabled();
 });

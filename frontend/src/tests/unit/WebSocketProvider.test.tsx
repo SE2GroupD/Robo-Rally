@@ -5,6 +5,7 @@ import SockJS from 'sockjs-client';
 import { WebSocketProvider } from '../../app/WebSocketProvider';
 import { useGlobalSocket, WebSocketContext } from '../../features/game/hooks/useGlobalSocket';
 import { useInGameSocket } from '../../features/game/hooks/useInGameSocket';
+import { useRobotNamePool } from '../../features/game/hooks/useRobotNamePool';
 import { neon } from '../../features/auth/lib/neon';
 
 vi.mock('../../features/auth/lib/neon', () => ({ neon: { useSession: vi.fn() } }));
@@ -159,5 +160,36 @@ describe('useInGameSocket', () => {
     expect(client.publish).not.toHaveBeenCalled();
     expect(noGame.result.current.readinessState).toEqual({});
     expect(offline.result.current.readinessState).toEqual({});
+  });
+});
+
+describe('useRobotNamePool', () => {
+  it('follows the robot names broadcast for the room and stops listening on unmount', () => {
+    const handlers: ((message: { body: string }) => void)[] = [];
+    const unsubscribe = vi.fn();
+    const client = {
+      connected: true,
+      subscribe: vi.fn((_destination: string, handler: (message: { body: string }) => void) => {
+        handlers.push(handler);
+        return { unsubscribe };
+      }),
+    };
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <WebSocketContext.Provider value={client as unknown as Client}>{children}</WebSocketContext.Provider>
+    );
+    const { result, unmount } = renderHook(() => useRobotNamePool('game-1'), { wrapper });
+    expect(result.current).toEqual([]);
+    expect(client.subscribe).toHaveBeenCalledWith('/topic/room/game-1/robot-names', expect.any(Function));
+
+    const reserved = [{ playerId: 'rival', robotName: 'Sir Sparks' }];
+    act(() => handlers.forEach((handler) => handler({ body: JSON.stringify(reserved) })));
+    expect(result.current).toEqual(reserved);
+
+    unmount();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('stays empty without a connected socket', () => {
+    expect(renderHook(() => useRobotNamePool('game-1')).result.current).toEqual([]);
   });
 });

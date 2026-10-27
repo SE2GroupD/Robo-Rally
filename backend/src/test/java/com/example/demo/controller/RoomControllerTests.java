@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -17,7 +18,11 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,6 +35,7 @@ class RoomControllerTests {
         private RoomService service;
         private GameService gameService;
         private PublicRoomService publicRoomService;
+        private SimpMessagingTemplate messagingTemplate;
         private final String hostId = "host-123";
         private final String guestId = "guest-456";
 
@@ -40,6 +46,7 @@ class RoomControllerTests {
                 service = new RoomServiceImpl();
                 publicRoomService = new PublicRoomServiceImpl(service);
                 gameService = mock(GameService.class);
+                messagingTemplate = mock(SimpMessagingTemplate.class);
 
                 HandlerMethodArgumentResolver principalResolver = new HandlerMethodArgumentResolver() {
                         @Override
@@ -54,7 +61,7 @@ class RoomControllerTests {
                         }
                 };
 
-                mvc = MockMvcBuilders.standaloneSetup(new RoomController(service, publicRoomService, gameService))
+                mvc = MockMvcBuilders.standaloneSetup(new RoomController(service, publicRoomService, gameService, messagingTemplate))
                         .setCustomArgumentResolvers(principalResolver)
                         .build();
         }
@@ -352,6 +359,7 @@ class RoomControllerTests {
                         .andExpect(jsonPath("$.players[0].robotName").value("Hammer Bot"))
                         .andExpect(jsonPath("$.players[1].playerName").value("Guest"))
                         .andExpect(jsonPath("$.players[1].robotName").value("Smash Bot"));
+                verify(messagingTemplate).convertAndSend(eq("/topic/room/" + room.gameId() + "/robot-names"), anyList());
                 mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"robotName\":\"   \"}"))
@@ -360,6 +368,39 @@ class RoomControllerTests {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"robotName\":\"HAMMER BOT\"}"))
                         .andExpect(status().isConflict());
+        }
+
+        @Test
+        void suggestedNamesComeFromTheSharedPoolAndAreBroadcastToTheLobby() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                String topic = "/topic/room/" + room.gameId() + "/robot-names";
+                currentMockSubject = guestId;
+                mvc.perform(post("/api/games/join")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Guest\"}"))
+                        .andExpect(status().isOk());
+
+                var result = mvc.perform(post("/api/games/" + room.gameId() + "/robot-name/suggestion"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.robotName").isString())
+                        .andReturn();
+                String suggestion = com.jayway.jsonpath.JsonPath.read(result.getResponse().getContentAsString(), "$.robotName");
+                assertTrue(com.example.demo.model.RobotNamePool.NAMES.contains(suggestion));
+
+                currentMockSubject = hostId;
+                mvc.perform(get("/api/games/" + room.gameId()))
+                        .andExpect(jsonPath("$.reservedRobotNames[0].robotName").value("Hammer Bot"))
+                        .andExpect(jsonPath("$.reservedRobotNames[2].playerId").value(guestId))
+                        .andExpect(jsonPath("$.reservedRobotNames[2].robotName").value(suggestion));
+                mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"robotName\":\"" + suggestion + "\"}"))
+                        .andExpect(status().isConflict());
+
+                currentMockSubject = guestId;
+                mvc.perform(post("/api/games/" + room.gameId() + "/leave")).andExpect(status().isNoContent());
+                // Join, suggestion and leave each tell the lobby.
+                verify(messagingTemplate, times(3)).convertAndSend(eq(topic), anyList());
         }
 
         @Test

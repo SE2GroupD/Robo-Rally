@@ -7,6 +7,7 @@ import com.example.demo.dto.PublicRoomResponse;
 import com.example.demo.dto.JoinRoomRequest;
 import com.example.demo.dto.MaxPlayersRequest;
 import com.example.demo.dto.RobotNameRequest;
+import com.example.demo.dto.RobotNameSuggestion;
 import com.example.demo.dto.RoomResponse;
 import com.example.demo.dto.SelectRobotRequest;
 import com.example.demo.dto.SelectStartRequest;
@@ -18,6 +19,7 @@ import com.example.demo.service.PublicRoomService;
 import com.example.demo.service.RoomService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -32,12 +34,14 @@ public class RoomController {
     private final RoomService roomService;
     private final PublicRoomService publicRoomService;
     private final GameService gameService;
+    private final SimpMessagingTemplate messagingTemplate;
 
-    public RoomController(RoomService roomService, PublicRoomService publicRoomService, GameService gameService) {
+    public RoomController(RoomService roomService, PublicRoomService publicRoomService, GameService gameService,
+                          SimpMessagingTemplate messagingTemplate) {
         this.roomService = roomService;
         this.publicRoomService = publicRoomService;
-
         this.gameService = gameService;
+        this.messagingTemplate = messagingTemplate;
     }
 
     @PostMapping
@@ -63,6 +67,7 @@ public class RoomController {
             @AuthenticationPrincipal Jwt jwt) {
         String playerId = jwt.getSubject();
         GameRoom room = publicRoomService.joinPublicRoom(gameId, request.playerName(), playerId);
+        publishRobotNames(room);
         return ResponseEntity.ok(responseFor(room, playerId));
     }
 
@@ -95,6 +100,7 @@ public class RoomController {
 
         String playerId = jwt.getSubject();
         GameRoom room = roomService.joinRoom(request.roomCode(), request.playerName(), playerId);
+        publishRobotNames(room);
         return ResponseEntity.ok(responseFor(room, playerId));
     }
 
@@ -131,6 +137,7 @@ public class RoomController {
             gameService.endGame(gameId);
         } else {
             gameService.removePlayer(gameId, securePlayerId);
+            publishRobotNames(roomService.getRoomByGameId(gameId));
         }
         return ResponseEntity.noContent().build();
     }
@@ -153,7 +160,25 @@ public class RoomController {
             @RequestBody RobotNameRequest request,
             @AuthenticationPrincipal Jwt jwt) {
 
-        return responseFor(roomService.setRobotName(gameId, jwt.getSubject(), request.robotName()), jwt.getSubject());
+        GameRoom room = roomService.setRobotName(gameId, jwt.getSubject(), request.robotName());
+        publishRobotNames(room);
+        return responseFor(room, jwt.getSubject());
+    }
+
+    /** Offers the player a name from the room's shared pool that no other robot has or has been offered. */
+    @PostMapping("/{gameId}/robot-name/suggestion")
+    public RobotNameSuggestion suggestRobotName(
+            @PathVariable UUID gameId,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        String suggestion = roomService.suggestRobotName(gameId, jwt.getSubject());
+        publishRobotNames(roomService.getRoomByGameId(gameId));
+        return new RobotNameSuggestion(suggestion);
+    }
+
+    /** Tells everyone in the lobby which robot names are saved or offered, so no two players end up with the same one. */
+    private void publishRobotNames(GameRoom room) {
+        messagingTemplate.convertAndSend("/topic/room/" + room.gameId() + "/robot-names", roomService.reservedRobotNames(room));
     }
 
     @PostMapping("/{gameId}/start-tile")
@@ -186,6 +211,7 @@ public class RoomController {
     }
 
     private RoomResponse responseFor(GameRoom room, String playerId) {
-        return RoomResponse.forPlayer(room, playerId, roomService.startTiles(room), publicRoomService.isPublic(room.gameId()));
+        return RoomResponse.forPlayer(room, playerId, roomService.startTiles(room), publicRoomService.isPublic(room.gameId()),
+                roomService.reservedRobotNames(room));
     }
 }

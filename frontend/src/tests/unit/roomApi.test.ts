@@ -69,6 +69,7 @@ describe('authentication', () => {
     'joinPublicRoom',
     'selectRobot',
     'setRobotName',
+    'suggestRobotName',
     'leaveRoom',
   ] as const)('%s reports the service as unavailable when no API address is configured', async (name) => {
     const api = await loadApi('');
@@ -317,6 +318,19 @@ describe('room lifecycle', () => {
 
     reply(409);
     await expect(api.setRobotName(room, 'Hammer Bot')).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('asks for a robot name suggestion and checks the answer', async () => {
+    const api = await loadApi();
+    reply(200, { robotName: 'Turbo Toaster' });
+    await expect(api.suggestRobotName(room)).resolves.toBe('Turbo Toaster');
+    expect(lastCall().url).toBe('https://api.test/api/games/g1/robot-name/suggestion');
+    expect(lastCall().init.method).toBe('POST');
+
+    reply(200, {});
+    await expect(api.suggestRobotName(room)).rejects.toThrow('unexpected response');
+    reply(409);
+    await expect(api.suggestRobotName(room)).rejects.toMatchObject({ status: 409 });
   });
 
   it('updates the map or start tile', async () => {
