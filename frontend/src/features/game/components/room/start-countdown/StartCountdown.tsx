@@ -1,70 +1,114 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../../../../utils/cn';
+import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
 
-const STEPS = ['3', '2', '1', 'Go!'];
+const NUMBERS = ['3', '2', '1'];
 export const COUNTDOWN_STEP_MS = 700;
+/** How long "GO!" stays up before it bursts away and the game is shown. */
+const GO_HOLD_MS = 900;
+
+const KICKER = 'm-0 text-sm font-black uppercase tracking-[0.4em] text-metal-light';
+const NUMBER = 'font-mono text-[9rem] leading-none font-black text-hazard drop-shadow-[0_0_30px_rgba(246,201,69,0.7)]';
+const READY =
+  'block font-mono text-6xl leading-none font-black uppercase tracking-wide text-white drop-shadow-[0_0_24px_rgba(255,255,255,0.35)]';
 
 /**
- * A full-screen 3, 2, 1 shown to every pilot as the battle starts. It is rendered into the page body,
- * because the blurred menu panel would otherwise pin it to the panel instead of the window.
+ * A full-screen 3, 2, 1 shown to every pilot as the battle starts, ending on "Are you ready?" as the screen
+ * dips to black. The game screen carries that question on (see BattleIntro) until its board is drawn.
+ * It is rendered into the page body, because the blurred menu panel would otherwise pin it to the panel.
  */
 export function StartCountdown({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
-    const timer = setTimeout(() => (step < STEPS.length - 1 ? setStep(step + 1) : onDone()), COUNTDOWN_STEP_MS);
+    const timer = setTimeout(() => (step < NUMBERS.length ? setStep(step + 1) : onDone()), COUNTDOWN_STEP_MS);
     return () => clearTimeout(timer);
   }, [step, onDone]);
 
-  // On "Go!" the screen dips to black with the word held up; the game screen keeps it there until the
-  // board is drawn, and only then does it burst away (see HeldGo).
-  const going = step === STEPS.length - 1;
+  const asking = step === NUMBERS.length;
 
   return createPortal(
     <output
       aria-live="assertive"
       className={cn(
         'fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/75 backdrop-blur-sm',
-        going && 'countdown-exit',
+        asking && 'countdown-exit',
       )}
     >
-      <p className="m-0 text-sm font-black uppercase tracking-[0.4em] text-metal-light">Battle starting</p>
-      <span
-        key={step}
-        className={cn(
-          going ? 'countdown-hold' : 'countdown-pop',
-          'font-mono text-[9rem] leading-none font-black text-hazard drop-shadow-[0_0_30px_rgba(246,201,69,0.7)]',
-        )}
-      >
-        {STEPS[step]}
-      </span>
+      <p className={KICKER}>Battle starting</p>
+      {asking ? (
+        <span className={cn('countdown-ask', READY)}>Are you ready?</span>
+      ) : (
+        <span key={step} className={cn('countdown-pop', NUMBER)}>
+          {NUMBERS[step]}
+        </span>
+      )}
     </output>,
     document.body,
   );
 }
 
+/** The countdown's last frame, kept on screen while the lobby hands over to the game screen. */
+export function ReadyHold() {
+  return createPortal(
+    <div aria-hidden="true" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black">
+      <p className={KICKER}>Battle starting</p>
+      <span className={READY}>Are you ready?</span>
+    </div>,
+    document.body,
+  );
+}
+
+type IntroPhase = 'asking' | 'go' | 'release';
+
+interface BattleIntroProps {
+  /** The board is drawn (or will not be), so the question can be answered. */
+  ready: boolean;
+  /** "GO!" has had its moment: show the game now. */
+  onGo: () => void;
+}
+
 /**
- * The countdown's last beat, carried over into the game: "Go!" stays up in the dark while the board gets
- * ready, then bursts outward as the game appears. Rendered exactly where the countdown left it.
+ * Picks up exactly where the countdown stopped: "Are you ready?" in the dark for as long as the board needs.
+ * Once it is drawn, the question collapses, "GO!" slams in with a shockwave, and then bursts away as the
+ * game rises behind it.
  */
-export function HeldGo({ releasing }: { releasing: boolean }) {
+export function BattleIntro({ ready, onGo }: BattleIntroProps) {
+  const still = usePrefersReducedMotion();
+  const [released, setReleased] = useState(false);
+  const phase: IntroPhase = !ready ? 'asking' : released ? 'release' : 'go';
+
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(
+      () => {
+        setReleased(true);
+        onGo();
+      },
+      still ? GO_HOLD_MS / 3 : GO_HOLD_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [ready, still, onGo]);
+
   return createPortal(
     <div
       aria-hidden="true"
       className={cn(
         'pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black',
-        releasing && 'go-release',
+        phase === 'release' && 'go-release',
       )}
     >
-      <p className="m-0 text-sm font-black uppercase tracking-[0.4em] text-metal-light">Battle starting</p>
-      <span
-        className={cn(
-          releasing && 'countdown-go',
-          'font-mono text-[9rem] leading-none font-black text-hazard drop-shadow-[0_0_30px_rgba(246,201,69,0.7)]',
+      {phase !== 'asking' && <span className="intro-flash absolute inset-0" />}
+      <p className={KICKER}>Battle starting</p>
+      <span className="relative grid place-items-center">
+        <span className={cn(READY, '[grid-area:1/1]', phase !== 'asking' && 'intro-ask-out')}>Are you ready?</span>
+        {phase !== 'asking' && (
+          <>
+            <span className="intro-shockwave [grid-area:1/1] h-40 w-40 rounded-full border-4 border-hazard" />
+            <span className={cn(NUMBER, '[grid-area:1/1]', phase === 'go' ? 'intro-go-in' : 'intro-go-out')}>GO!</span>
+          </>
         )}
-      >
-        Go!
       </span>
     </div>,
     document.body,

@@ -19,8 +19,7 @@ import { useCheckpointBursts } from '../hooks/useCheckpointBursts';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
-import { HeldGo } from '../components/room/start-countdown/StartCountdown';
-import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { BattleIntro } from '../components/room/start-countdown/StartCountdown';
 import { Navigate } from 'react-router-dom';
 import { Button } from '../../../foundation/components/button/Button';
 
@@ -36,8 +35,8 @@ interface GamePageProps {
 
 /** How long the screen waits in the dark for the board before showing the game regardless. */
 const REVEAL_TIMEOUT_MS = 10_000;
-/** How long "Go!" takes to burst away once the board is shown. */
-const GO_RELEASE_MS = 700;
+/** How long "GO!" takes to fly away once the game is shown. */
+const INTRO_RELEASE_MS = 650;
 
 // Solo and multiplayer games share the same active-game view.
 export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageProps) {
@@ -80,10 +79,8 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
     state?.round,
   );
 
-  // Only once the replay has caught up, so the player sees the board as it is when deciding.
-  // It replaces the (empty, locked) hand so the whole board stays in view.
-  // The countdown's "Go!" stays up in the dark until the board is fully drawn; then it bursts away and the game rises.
-  // Errors, a closed room or a board that never arrives still reveal the screen.
+  // The countdown's "Are you ready?" stays up in the dark until the board is fully drawn; then "GO!" answers it
+  // and the game rises behind it. Errors, a closed room or a board that never arrives still end the wait.
   const [boardShown, setBoardShown] = useState(false);
   const [waitedTooLong, setWaitedTooLong] = useState(false);
   const onBoardShown = useCallback(() => setBoardShown(true), []);
@@ -91,15 +88,17 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
     const timer = setTimeout(() => setWaitedTooLong(true), REVEAL_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, []);
-  const revealed = boardShown || waitedTooLong || Boolean(error || gameError);
-  const still = usePrefersReducedMotion();
-  const [goGone, setGoGone] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const reveal = useCallback(() => setRevealed(true), []);
+  const [introGone, setIntroGone] = useState(false);
   useEffect(() => {
     if (!revealed) return;
-    const timer = setTimeout(() => setGoGone(true), still ? 0 : GO_RELEASE_MS);
+    const timer = setTimeout(() => setIntroGone(true), INTRO_RELEASE_MS);
     return () => clearTimeout(timer);
-  }, [revealed, still]);
+  }, [revealed]);
 
+  // Only once the replay has caught up, so the player sees the board as it is when deciding.
+  // It replaces the (empty, locked) hand so the whole board stays in view.
   const myChoice = isReplaying ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
   const mapRobots = robots.map((robot) => {
@@ -120,7 +119,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   if (closed) return <RoomUnavailable onLeft={onLeft} />;
   return (
     <>
-      {!goGone && <HeldGo releasing={revealed} />}
+      {!introGone && <BattleIntro ready={boardShown || waitedTooLong || Boolean(error || gameError)} onGo={reveal} />}
       <div className={cn('relative isolate flex flex-1 flex-col min-h-0 overflow-clip', revealed ? 'game-enter' : 'opacity-0')}>
         <div
           aria-hidden="true"

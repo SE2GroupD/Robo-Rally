@@ -391,32 +391,40 @@ it('shows fallback board robots in both the podium and standings when no robot w
 });
 
 describe('entering the game', () => {
-  it('holds the countdown\'s "Go!" until the board is drawn, then bursts it as the game rises', async () => {
+  it('asks "Are you ready?" until the board is drawn, answers "GO!", then shows the game', async () => {
     const room = { ...host, status: 'STARTED' as const };
     vi.mocked(fetchRoom).mockResolvedValue(room);
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
 
     const screenBody = (await screen.findByText('Game board')).closest('.isolate');
-    const go = screen.getByText('Go!');
-    expect(go).not.toHaveClass('countdown-go');
+    expect(screen.getByText('Are you ready?')).toBeInTheDocument();
+    expect(screen.queryByText('GO!')).not.toBeInTheDocument();
     expect(screenBody).toHaveClass('opacity-0');
 
     await userEvent.click(screen.getByRole('button', { name: 'Board drawn' }));
-    expect(go).toHaveClass('countdown-go');
-    expect(screenBody).toHaveClass('game-enter');
-    await waitFor(() => expect(screen.queryByText('Go!')).not.toBeInTheDocument());
+    // "GO!" appears only now, exactly once, while the question collapses.
+    expect(screen.getAllByText('GO!')).toHaveLength(1);
+    expect(screen.getByText('GO!')).toHaveClass('intro-go-in');
+    expect(screen.getByText('Are you ready?')).toHaveClass('intro-ask-out');
+    expect(screenBody).toHaveClass('opacity-0');
+
+    await waitFor(() => expect(screenBody).toHaveClass('game-enter'), { timeout: 2000 });
+    expect(screen.getByText('GO!')).toHaveClass('intro-go-out');
+    await waitFor(() => expect(screen.queryByText('GO!')).not.toBeInTheDocument());
   });
 
-  it('shows the game anyway if the board never arrives, without the burst when motion is reduced', () => {
+  it('shows the game anyway if the board never arrives, quickly when motion is reduced', () => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.mocked(fetchBoardState).mockReturnValue(new Promise(() => {}));
     render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
 
-    expect(screen.getByText('Go!')).toBeInTheDocument();
+    expect(screen.getByText('Are you ready?')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(10_000));
-    act(() => vi.advanceTimersByTime(0));
-    expect(screen.queryByText('Go!')).not.toBeInTheDocument();
+    expect(screen.getByText('GO!')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(300));
+    act(() => vi.advanceTimersByTime(650));
+    expect(screen.queryByText('GO!')).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 });
