@@ -307,8 +307,10 @@ it.each(['host', 'guest'])('navigates the %s lobby to the game when the room sta
       </Routes>
     </MemoryRouter>,
   );
-  // Everyone sees the 3, 2, 1 countdown before the game opens.
-  expect((await screen.findByText('Battle starting')).parentElement).toHaveTextContent('Battle starting3');
+  // Everyone sees the 3, 2, 1 countdown before the game opens, on top of the window wherever they have scrolled.
+  const countdown = (await screen.findByText('Battle starting')).parentElement;
+  expect(countdown).toHaveTextContent('Battle starting3');
+  expect(countdown?.parentElement).toBe(document.body);
   expect(await screen.findByText('Active game route', {}, { timeout: 4000 })).toBeInTheDocument();
 });
 
