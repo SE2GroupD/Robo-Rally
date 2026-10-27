@@ -94,3 +94,228 @@ body {
     animation: none;
   }
 }
+
+@keyframes robot-nameplate-saved {
+  50% {
+    border-color: var(--color-hazard);
+    box-shadow: 0 0 24px rgba(246, 201, 69, 0.45);
+  }
+}
+
+.robot-nameplate-saved {
+  animation: robot-nameplate-saved 900ms ease-in-out;
+}
+
+/* The picked robot powers up in its spotlight. */
+@keyframes robot-power-up {
+  0% {
+    transform: scale(0.6) translateY(8px);
+    opacity: 0;
+    filter: brightness(2.2);
+  }
+  60% {
+    transform: scale(1.08) translateY(-2px);
+    opacity: 1;
+    filter: brightness(1.4);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    filter: brightness(1);
+  }
+}
+
+@keyframes robot-spotlight-pulse {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.robot-power-up {
+  animation: robot-power-up 650ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.robot-spotlight-pulse {
+  animation: robot-spotlight-pulse 900ms ease-out both;
+}
+
+/* A player who joins slides into the list. */
+@keyframes lobby-row-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.lobby-row-enter {
+  animation: lobby-row-enter 400ms ease-out both;
+}
+
+/* A player who becomes ready flashes green once. */
+@keyframes lobby-ready-flash {
+  0% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.lobby-ready-flash {
+  animation: lobby-ready-flash 1200ms ease-out both;
+}
+
+/* Panels and new content fade up into place. */
+@keyframes lobby-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lobby-fade-in {
+  animation: lobby-fade-in 450ms ease-out both;
+}
+
+/* When the room opens, its panels arrive one after another. */
+.lobby-stagger > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.lobby-stagger > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.lobby-stagger > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.lobby-stagger > :nth-child(5) {
+  animation-delay: 240ms;
+}
+.lobby-stagger > :nth-child(n + 6) {
+  animation-delay: 300ms;
+}
+
+/* The start tile being pointed at in the list glows on the map. */
+@keyframes start-tile-lit {
+  0%,
+  100% {
+    box-shadow: 0 0 6px 2px rgba(246, 201, 69, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 16px 6px rgba(246, 201, 69, 0.9);
+  }
+}
+
+.start-tile-lit {
+  animation: start-tile-lit 900ms ease-in-out infinite;
+}
+
+/* Each countdown number punches in. */
+@keyframes countdown-pop {
+  0% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  50% {
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0.85;
+    transform: scale(0.9);
+  }
+}
+
+.countdown-pop {
+  animation: countdown-pop 700ms ease-out both;
+}
+
+/* "Go!" bursts toward the player and fades while the screen dips to black. */
+@keyframes countdown-go {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
+@keyframes countdown-exit {
+  0%,
+  45% {
+    background-color: rgb(0 0 0 / 0.75);
+  }
+  100% {
+    background-color: rgb(0 0 0);
+  }
+}
+
+.countdown-go {
+  animation: countdown-go 700ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+.countdown-exit {
+  animation: countdown-exit 700ms ease-in both;
+}
+
+/* The board rises out of the dark when the game opens. */
+@keyframes game-enter {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+    filter: blur(6px) brightness(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.game-enter {
+  animation: game-enter 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-fade-in,
+  .start-tile-lit,
+  .countdown-pop,
+  .countdown-go,
+  .countdown-exit,
+  .game-enter,
+  .robot-nameplate-saved,
+  .robot-power-up,
+  .robot-spotlight-pulse,
+  .lobby-row-enter,
+  .lobby-ready-flash {
+    animation: none;
+  }
+}

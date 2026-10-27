@@ -165,7 +165,6 @@ function App() {
             <HostBattlePage
               username={playerInfo.username}
               room={roomManager.hostRoom}
-              isCreating={roomManager.isCreatingRoom}
               error={roomManager.roomError}
               onCreate={roomManager.createHostRoom}
               onBack={roomManager.returnToMenu}

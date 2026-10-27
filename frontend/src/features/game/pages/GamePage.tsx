@@ -32,7 +32,7 @@ export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageP
   if (!room && !isStarting && !error) return <Navigate to="/main-menu" replace />;
 
   return (
-    <div className="flex h-dvh flex-col bg-factory-bg text-white">
+    <div className="game-enter flex h-dvh flex-col bg-factory-bg text-white">
       {isStarting && <output className="m-0">Starting game…</output>}
       {error && (
         <>

@@ -294,15 +294,7 @@ it.each(['host', 'guest'])('navigates the %s lobby to the game when the room sta
   function Lobby() {
     const [room, setRoom] = useState(initial);
     return role === 'host' ? (
-      <HostBattlePage
-        username="Host"
-        room={room}
-        isCreating={false}
-        error=""
-        onCreate={vi.fn()}
-        onBack={vi.fn()}
-        onRoomChange={setRoom}
-      />
+      <HostBattlePage username="Host" room={room} error="" onCreate={vi.fn()} onBack={vi.fn()} onRoomChange={setRoom} />
     ) : (
       <JoinBattlePage username="Guest" room={room} onJoined={setRoom} onBack={vi.fn()} onRoomChange={setRoom} />
     );
@@ -315,7 +307,33 @@ it.each(['host', 'guest'])('navigates the %s lobby to the game when the room sta
       </Routes>
     </MemoryRouter>,
   );
-  expect(await screen.findByText('Active game route')).toBeInTheDocument();
+  // Everyone sees the 3, 2, 1 countdown before the game opens, on top of the window wherever they have scrolled.
+  const countdown = (await screen.findByText('Battle starting')).parentElement;
+  expect(countdown).toHaveTextContent('Battle starting3');
+  expect(countdown?.parentElement).toBe(document.body);
+  expect(await screen.findByText('Active game route', {}, { timeout: 4000 })).toBeInTheDocument();
+});
+
+it.each(['host', 'guest'])('takes the %s straight into a room that had already started', (role) => {
+  const started = { ...host, status: 'STARTED' as const };
+  render(
+    <MemoryRouter initialEntries={['/lobby']}>
+      <Routes>
+        <Route
+          path="/lobby"
+          element={
+            role === 'host' ? (
+              <HostBattlePage username="Host" room={started} error="" onCreate={vi.fn()} onBack={vi.fn()} />
+            ) : (
+              <JoinBattlePage username="Guest" room={started} onJoined={vi.fn()} onBack={vi.fn()} />
+            )
+          }
+        />
+        <Route path="/game" element={<div>Active game route</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('Active game route')).toBeInTheDocument();
 });
 
 it('updates readiness from polling and disables starting again after a player loses their selection', async () => {
@@ -334,4 +352,20 @@ it('updates readiness from polling and disables starting again after a player lo
   expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
   expect(screen.getAllByText('No tile')).toHaveLength(2);
   expect(startRoom).not.toHaveBeenCalled();
+});
+
+it.each([
+  [{ avatarId: null, startPosition: null }, 'Please choose a robot and a start tile.'],
+  [{ avatarId: 2, startPosition: null }, 'Please choose a start tile.'],
+  [{ avatarId: null, startPosition: { x: 0, y: 3 } }, 'Please choose a robot.'],
+  [{ avatarId: 2, startPosition: { x: 0, y: 3 } }, 'Waiting for the host to start the battle.'],
+])('tells a guest what they still have to choose before waiting for the host', (setup, message) => {
+  const guestRoom: JoinedRoom = {
+    ...host,
+    playerId: 'guest-1',
+    players: [...host.players, { playerId: 'guest-1', playerName: 'Guest', ...setup }],
+  };
+  vi.mocked(fetchRoom).mockResolvedValue(guestRoom);
+  render(<RoomSession initialRoom={guestRoom} onLeft={vi.fn()} />);
+  expect(screen.getByText(message)).toBeInTheDocument();
 });

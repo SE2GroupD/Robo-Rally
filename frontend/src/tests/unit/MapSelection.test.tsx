@@ -50,12 +50,12 @@ it('shows reservations and submits only available or own start tiles', async () 
     ],
   };
   const onStart = vi.fn();
-  render(<MapSelection room={room} disabled={false} error="" onMap={vi.fn()} onStart={onStart} />);
+  render(<MapSelection room={room} error="" onMap={vi.fn()} onStart={onStart} />);
   expect(screen.getAllByRole('button', { name: 'Start 1 · Guest' }).every((button) => button.hasAttribute('disabled'))).toBe(
     true,
   );
   await userEvent.click(screen.getAllByRole('button', { name: 'Start 2 · Available' })[1]);
   expect(onStart).toHaveBeenLastCalledWith({ x: 0, y: 3 });
-  await userEvent.click(screen.getByRole('button', { name: /Assign me/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Pick a free tile' }));
   expect(onStart).toHaveBeenLastCalledWith({ x: 0, y: 3 });
 });
