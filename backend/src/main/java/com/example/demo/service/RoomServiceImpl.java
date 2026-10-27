@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.example.demo.model.RoomStatus;
 import com.example.demo.model.RoomPlayer;
 import org.springframework.http.HttpStatus;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -39,14 +40,21 @@ public class RoomServiceImpl implements RoomService {
     static final int MAX_ROBOT_NAME_LENGTH = 20;
 
     private final MapLayoutService mapLayoutService;
+    private final SimpMessagingTemplate messagingTemplate;
 
     public RoomServiceImpl() {
         this(new MapLayoutService());
     }
 
-    @Autowired
+    /** Without a broker (plain unit tests), robot name updates go nowhere. */
     public RoomServiceImpl(MapLayoutService mapLayoutService) {
+        this(mapLayoutService, new SimpMessagingTemplate((message, timeout) -> true));
+    }
+
+    @Autowired
+    public RoomServiceImpl(MapLayoutService mapLayoutService, SimpMessagingTemplate messagingTemplate) {
         this.mapLayoutService = mapLayoutService;
+        this.messagingTemplate = messagingTemplate;
     }
 
     public GameBoard boardFor(GameRoom room) {
@@ -134,6 +142,7 @@ public class RoomServiceImpl implements RoomService {
         players.add(new RoomPlayer(playerId, playerName.strip(), null, null, defaultRobotName(room.players())));
         GameRoom updated = new GameRoom(room.gameId(), code, room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(code, updated);
+        publishRobotNames(updated);
         return updated;
     }
 
@@ -199,8 +208,9 @@ public class RoomServiceImpl implements RoomService {
             suggestionsFor(gameId).remove(playerId);
             offeredByGame.computeIfAbsent(gameId, id -> new HashMap<>()).remove(playerId);
             var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
-            roomsByCode.put(room.roomCode(),
-                    new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers()));
+            GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers());
+            roomsByCode.put(room.roomCode(), updated);
+            publishRobotNames(updated);
         }
     }
 
@@ -305,6 +315,7 @@ public class RoomServiceImpl implements RoomService {
                 room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         suggestionsFor(gameId).remove(playerId);
+        publishRobotNames(updated);
         return updated;
     }
 
@@ -331,7 +342,13 @@ public class RoomServiceImpl implements RoomService {
         String suggestion = fresh.get(random.nextInt(fresh.size()));
         offered.add(suggestion);
         suggestions.put(playerId, suggestion);
+        publishRobotNames(room);
         return suggestion;
+    }
+
+    /** Tells everyone in the lobby which robot names are saved or offered, so no two players end up with the same one. */
+    private void publishRobotNames(GameRoom room) {
+        messagingTemplate.convertAndSend("/topic/room/" + room.gameId() + "/robot-names", reservedRobotNames(room));
     }
 
     public synchronized List<ReservedRobotName> reservedRobotNames(GameRoom room) {

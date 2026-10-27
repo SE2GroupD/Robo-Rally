@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.example.demo.model.GameRoom;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashSet;
@@ -12,6 +13,11 @@ import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 class RoomServiceTests {
     private final String hostId = "host-123";
@@ -559,5 +565,21 @@ class RoomServiceTests {
     private void assertLimitStatus(int expected, GameRoom room, String playerId, int maxPlayers) {
         assertEquals(expected, assertThrows(ResponseStatusException.class,
                 () -> service.setMaxPlayers(room.gameId(), playerId, maxPlayers)).getStatusCode().value());
+    }
+
+    @Test
+    void theServiceTellsTheLobbyWhenRobotNamesChange() {
+        SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
+        var rooms = new RoomServiceImpl(new MapLayoutService(), messaging);
+        GameRoom room = rooms.createRoom("Host", hostId);
+        String topic = "/topic/room/" + room.gameId() + "/robot-names";
+
+        rooms.joinRoom(room.roomCode(), "Guest", guestId);
+        rooms.suggestRobotName(room.gameId(), guestId);
+        rooms.setRobotName(room.gameId(), guestId, "Rusty");
+        rooms.leaveRoom(room.gameId(), guestId);
+        // Join, suggestion, rename and leave each send the room's names; the host leaving closes the room instead.
+        rooms.leaveRoom(room.gameId(), hostId);
+        verify(messaging, times(4)).convertAndSend(eq(topic), anyList());
     }
 }
