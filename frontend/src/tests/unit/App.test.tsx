@@ -187,19 +187,19 @@ describe('application navigation', () => {
     const user = userEvent.setup();
     renderApp();
     await expectPath('/main-menu');
-    expect(screen.getByText('Pilot pilot')).toBeInTheDocument();
+    expect(await screen.findByText('Pilot pilot')).toBeInTheDocument();
 
     vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: false, error: null } as any);
     await user.click(screen.getByRole('button', { name: 'Log Out' }));
     await expectPath('/login');
-    expect(screen.getByRole('button', { name: 'Log In' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Log In' })).toBeInTheDocument();
   });
 
   it('starts a solo run on the server, lets the server move the robot, and leaves', async () => {
     const user = userEvent.setup();
     renderApp();
     await expectPath('/main-menu');
-    await user.click(screen.getByRole('button', { name: 'Start Training Run' }));
+    await user.click(await screen.findByRole('button', { name: 'Start Training Run' }));
     await expectPath('/game');
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining('/games'),
@@ -235,14 +235,14 @@ describe('URL and session recovery', () => {
     window.history.replaceState(null, '', '/game');
     renderApp();
     await expectPath('/login');
-    expect(screen.getByRole('button', { name: 'Log In' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Log In' })).toBeInTheDocument();
   });
 
   it('redirects signed-in visitors from auth pages to menu', async () => {
     window.history.replaceState(null, '', '/login');
     renderApp();
     await expectPath('/main-menu');
-    expect(screen.getByText('Pilot pilot')).toBeInTheDocument();
+    expect(await screen.findByText('Pilot pilot')).toBeInTheDocument();
   });
 
   it('redirects unknown paths to login if not authenticated', async () => {
@@ -366,7 +366,7 @@ describe('room routes after the navigation merge', () => {
 
     await user.click(screen.getByRole('button', { name: 'Join Battle' }));
     await expectPath('/join-battle');
-    await user.type(screen.getByLabelText('Room code'), 'ABC234');
+    await user.type(await screen.findByLabelText('Room code'), 'ABC234');
     await user.click(screen.getByRole('button', { name: 'Join Room' }));
 
     expect(await screen.findByText('Guest · You')).toBeInTheDocument();
@@ -374,8 +374,8 @@ describe('room routes after the navigation merge', () => {
 
     await user.click(screen.getByRole('button', { name: 'Leave Room' }));
     await expectPath('/main-menu');
-    await user.click(screen.getByRole('button', { name: 'Join Battle' }));
-    expect(screen.getByLabelText('Room code')).toHaveValue('');
+    await user.click(await screen.findByRole('button', { name: 'Join Battle' }));
+    expect(await screen.findByLabelText('Room code')).toHaveValue('');
   });
 });
 
