@@ -13,6 +13,8 @@ import { RoundStatus } from '../components/gameplay/RoundStatus';
 import { RoutineChoice } from '../components/gameplay/RoutineChoice';
 import { GameHeading } from '../components/gameplay/GameHeading';
 import { PhaseTrack } from '../components/gameplay/PhaseTrack';
+import { SoundToggle } from '../components/gameplay/SoundToggle';
+import { useCheckpointBursts } from '../hooks/useCheckpointBursts';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
@@ -35,7 +37,9 @@ export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageP
   if (!room && !isStarting && !error) return <Navigate to="/main-menu" replace />;
 
   return (
-    <div className="game-enter flex h-dvh flex-col overflow-hidden bg-factory-bg text-white">
+    // Clipped rather than hidden: hidden overflow can still be scrolled (by focus moving into view, for one),
+    // which would nudge the whole screen.
+    <div className="game-enter flex h-dvh flex-col overflow-clip bg-factory-bg text-white">
       {isStarting && <output className="m-0">Starting game…</output>}
       {error && (
         <>
@@ -57,7 +61,8 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   const { room, busy, error, closed, leave } = useRoomSession({ initialRoom, onLeft });
   const started = room.status === 'STARTED';
   const { state, error: gameError } = useGameState(room.gameId, started && !closed);
-  const { robots, progressState, isReplaying, programmingRound } = useGameReplay(state);
+  const { robots, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
+  const celebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const showResultsRef = useRef<HTMLButtonElement>(null);
   const results = useMatchResults(state, room.players, isReplaying);
 
@@ -81,12 +86,14 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
       ...robot,
       avatarId: playerAvatar(robot.playerId, room.players) ?? 1,
       hue: index * 60,
+      playedCard: playback?.cards[robot.playerId],
+      celebrating: celebrating.has(robot.playerId),
     };
   });
 
   if (closed) return <RoomUnavailable onLeft={onLeft} />;
   return (
-    <div className="relative isolate flex flex-1 flex-col min-h-0 overflow-hidden">
+    <div className="relative isolate flex flex-1 flex-col min-h-0 overflow-clip">
       <div
         aria-hidden="true"
         className="game-backdrop pointer-events-none absolute inset-0 -z-10"
@@ -146,7 +153,13 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
         {state && !state.winner && <PhaseTrack phase={isReplaying || state.pendingChoices.length > 0 ? 'activate' : 'program'} />}
         {state && (
           <div className="min-w-0 max-w-md">
-            <RoundStatus state={state} players={room.players} currentPlayerId={room.playerId} isReplaying={isReplaying} />
+            <RoundStatus
+              state={state}
+              players={room.players}
+              currentPlayerId={room.playerId}
+              isReplaying={isReplaying}
+              playback={playback}
+            />
           </div>
         )}
         {results.available && (
@@ -154,6 +167,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             Show results
           </Button>
         )}
+        <SoundToggle />
         <Button size="small" className="shrink-0" disabled={busy} onClick={leave} variant="secondary">
           Leave Room
         </Button>
@@ -161,7 +175,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
       <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
         <aside
           aria-label="Race standings"
-          className="flex min-h-0 flex-col overflow-hidden border-r border-white/5 bg-linear-to-b from-slate-900/70 to-slate-950/80 p-4 shadow-[inset_-12px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md"
+          className="flex min-h-0 flex-col overflow-clip border-r border-white/5 bg-linear-to-b from-slate-900/70 to-slate-950/80 p-4 shadow-[inset_-12px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md"
         >
           <GameHeading className="mb-3">
             Players <span className="font-bold tabular-nums text-metal">· {room.players.length}</span>
@@ -184,6 +198,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             round={state.winner ? null : programmingRound}
             completed={Boolean(state.winner) && !isReplaying}
             onCardsLocked={() => sendReadyStatus(true)}
+            activeRegister={playback?.registerNumber}
             pendingAction={myChoice && <RoutineChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
             board={
               <Map
@@ -193,6 +208,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                 tiles={state.tiles.map(toTileData)}
                 robots={mapRobots}
                 currentPlayerId={room.playerId}
+                phase={playback?.phase}
               />
             }
           />

@@ -8,6 +8,8 @@ import type { MapLayoutData } from '../../types/MapLayout';
 import { TileGrid } from './boards/TileGrid';
 import { TILE_PITCH } from '../../data/boardGeometry';
 import type { AvatarId, Direction, TileData } from '../../types/Board';
+import type { CardType } from '../../types/CardType';
+import type { ResolutionPhase } from '../../types/GameStateDto';
 
 export interface MapRobot {
   playerId: string;
@@ -17,6 +19,10 @@ export interface MapRobot {
   avatarId: AvatarId;
   hue: number;
   isCurrentPlayer?: boolean;
+  /** The card this robot is playing in the register being replayed. */
+  playedCard?: CardType;
+  /** Set briefly when the robot reaches a checkpoint. */
+  celebrating?: boolean;
 }
 
 interface MapProps {
@@ -26,6 +32,8 @@ interface MapProps {
   tiles: TileData[];
   robots: MapRobot[];
   currentPlayerId?: string;
+  /** The replay phase being shown, so moving conveyors can light up. */
+  phase?: ResolutionPhase;
 }
 
 const CELL_PX = TILE_PITCH;
@@ -48,7 +56,7 @@ function withRobots(tiles: TileData[], robots: MapRobot[], currentPlayerId?: str
   return layout;
 }
 
-export function Map({ width, height, tiles, robots, layout, currentPlayerId }: MapProps) {
+export function Map({ width, height, tiles, robots, layout, currentPlayerId, phase }: MapProps) {
   const {
     viewportRef,
     scale,
@@ -77,6 +85,7 @@ export function Map({ width, height, tiles, robots, layout, currentPlayerId }: M
       <section
         ref={viewportRef}
         aria-label="Game map"
+        data-phase={phase}
         tabIndex={0}
         className={cn(
           'game-no-scrollbar @container-size absolute inset-x-0 bottom-0 top-0 touch-none select-none overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hazard',

@@ -338,25 +338,6 @@ body {
   animation: game-card-deal 380ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--deal-delay, 0ms) both;
 }
 
-/* A card dropped into a register snaps in. */
-@keyframes game-card-place {
-  0% {
-    opacity: 0;
-    transform: translateY(-14px) scale(1.12);
-  }
-  70% {
-    opacity: 1;
-    transform: translateY(1px) scale(0.98);
-  }
-  100% {
-    transform: none;
-  }
-}
-
-.game-card-place {
-  animation: game-card-place 260ms ease-out both;
-}
-
 /* The next empty register waits for a card. */
 @keyframes game-slot-waiting {
   0%,
@@ -479,7 +460,89 @@ body {
   }
 }
 
+/* Conveyors light up while the belts move robots: all of them in the belt phase, express ones in theirs. */
+@keyframes game-conveyor-pulse {
+  50% {
+    filter: brightness(1.45) drop-shadow(0 0 6px rgb(103 232 249 / 0.8));
+  }
+}
+
+[data-phase='BELT'] .game-conveyor,
+[data-phase='EXPRESS_BELT'] .game-conveyor[data-express='true'] {
+  animation: game-conveyor-pulse 350ms ease-in-out infinite;
+}
+
+/* A ring bursts out of a robot that reaches a checkpoint. */
+@keyframes game-checkpoint-burst {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+    box-shadow: 0 0 24px rgb(246 201 69 / 0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+    box-shadow: 0 0 48px rgb(246 201 69 / 0);
+  }
+}
+
+.game-checkpoint-burst {
+  animation: game-checkpoint-burst 900ms ease-out 2 both;
+}
+
+/* The card a robot plays pops up above it. */
+@keyframes game-played-card {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.game-played-card {
+  animation: game-played-card 220ms ease-out both;
+}
+
+/* The register being run flips its card over. */
+@keyframes game-card-flip {
+  0% {
+    transform: perspective(500px) rotateY(0);
+  }
+  50% {
+    transform: perspective(500px) rotateY(90deg);
+    filter: brightness(1.8);
+  }
+  100% {
+    transform: perspective(500px) rotateY(0);
+  }
+}
+
+.game-card-flip {
+  animation: game-card-flip 450ms ease-in-out both;
+}
+
+/* Light rays turn slowly behind the winner. */
+@keyframes game-victory-rays {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.game-victory-rays {
+  background: repeating-conic-gradient(rgb(246 201 69 / 0.28) 0deg 10deg, transparent 10deg 30deg);
+  mask-image: radial-gradient(circle, black 20%, transparent 70%);
+  animation: game-victory-rays 24s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  [data-phase] .game-conveyor,
+  .game-checkpoint-burst,
+  .game-played-card,
+  .game-card-flip,
+  .game-victory-rays,
   .game-title-shine,
   .game-tape-march,
   .game-portrait-glow {
@@ -491,7 +554,6 @@ body {
   }
 
   .game-card-deal,
-  .game-card-place,
   .game-slot-waiting,
   .game-ready-pulse,
   .lobby-fade-in,

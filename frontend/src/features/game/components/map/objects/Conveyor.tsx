@@ -13,7 +13,8 @@ export function Conveyor({ direction, isExpress }: ConveyorProps) {
       src={isExpress ? expressConveyorImage : conveyorImage}
       alt={`${isExpress ? 'Express' : 'Regular'} conveyor ${direction.toLowerCase()}`}
       draggable={false}
-      className="absolute inset-0 h-full w-full object-cover"
+      data-express={Boolean(isExpress)}
+      className="game-conveyor absolute inset-0 h-full w-full object-cover"
       style={{ transform: `rotate(${ROTATION[direction]}deg)` }}
     />
   );
