@@ -1,4 +1,6 @@
 import { cn } from '../../../../../utils/cn';
+import { LobbyPanel } from '../lobby/LobbyPanel';
+import { tileClasses } from '../lobby/tileClasses';
 
 const PLAYER_LIMITS = [2, 3, 4, 5, 6];
 
@@ -11,12 +13,8 @@ interface PlayerLimitProps {
 
 export function PlayerLimit({ value, minimum = 0, onChange }: PlayerLimitProps) {
   return (
-    <section className="rounded border border-metal-light p-4" aria-labelledby="player-limit-heading">
-      <h2 id="player-limit-heading" className="m-0 text-lg font-bold">
-        Player limit
-      </h2>
-      <p className="mb-0 mt-1 text-sm text-text-muted">How many robots can join. You can change it until the battle starts.</p>
-      <fieldset className="m-0 mt-3 grid grid-cols-5 gap-2 border-0 p-0" aria-label="Player limit">
+    <LobbyPanel title="Player limit" hint="How many robots can join. You can change it until the battle starts.">
+      <fieldset className="m-0 grid grid-cols-5 gap-2 border-0 p-0" aria-label="Player limit">
         {PLAYER_LIMITS.map((limit) => {
           const selected = value === limit;
           return (
@@ -27,22 +25,14 @@ export function PlayerLimit({ value, minimum = 0, onChange }: PlayerLimitProps) 
               aria-pressed={selected}
               disabled={limit < minimum}
               onClick={() => onChange(limit)}
-              className={cn(
-                'group flex cursor-pointer flex-col items-center gap-2 rounded border-2 px-2 py-3',
-                'transition-[background-color,border-color,box-shadow,color] duration-200',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
-                'disabled:cursor-not-allowed disabled:opacity-40',
-                selected
-                  ? 'border-hazard bg-hazard/10 text-hazard shadow-[0_0_18px_rgba(246,201,69,0.25)]'
-                  : 'border-metal-dark bg-black/25 text-metal-light enabled:hover:border-metal-light enabled:hover:bg-metal-ghost',
-              )}
+              className={cn('group flex flex-col items-center gap-2 px-2 py-3', tileClasses(selected))}
             >
               <span className="text-2xl font-black leading-none tabular-nums">{limit}</span>
               <span className="flex gap-1" aria-hidden="true">
                 {Array.from({ length: limit }, (_, seat) => (
                   <span
                     key={seat}
-                    className={cn('h-1.5 w-1.5 rounded-full', selected ? 'bg-hazard' : 'bg-metal-dark group-hover:bg-metal')}
+                    className={cn('h-1.5 w-1.5 rounded-full', selected ? 'bg-hazard' : 'bg-white/20 group-hover:bg-white/40')}
                   />
                 ))}
               </span>
@@ -50,6 +40,6 @@ export function PlayerLimit({ value, minimum = 0, onChange }: PlayerLimitProps) 
           );
         })}
       </fieldset>
-    </section>
+    </LobbyPanel>
   );
 }

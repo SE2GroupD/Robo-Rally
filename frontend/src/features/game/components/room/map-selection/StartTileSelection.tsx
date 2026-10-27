@@ -2,6 +2,9 @@ import { Button } from '../../../../../foundation/components/button/Button';
 import type { JoinedRoom } from '../../../api/roomApi';
 import { mapBounds, rotateTiles, TILE_GAP, TILE_PITCH, TILE_SIZE } from '../../../data/boardGeometry';
 import type { MapLayoutData } from '../../../types/MapLayout';
+import { cn } from '../../../../../utils/cn';
+import { LobbyHeading } from '../lobby/LobbyPanel';
+import { tileClasses } from '../lobby/tileClasses';
 
 interface StartTileSelectionProps {
   layout: MapLayoutData;
@@ -69,21 +72,20 @@ export function StartTileSelection({ layout, room, disabled, onSelect }: StartTi
 
   return (
     <>
-      <h3 className="mb-3 mt-0 text-lg font-bold">Choose your start tile</h3>
-      <div className="space-y-3">
+      <LobbyHeading as="h3">Choose your start tile</LobbyHeading>
+      <div className="mt-4 space-y-3">
         <div className="grid auto-cols-[minmax(9rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-1">
           {startTiles.map(({ position, mine, occupied, label }) => (
-            <Button
+            <button
               key={`${position.x}-${position.y}`}
-              variant="secondary"
-              size="small"
+              type="button"
               aria-pressed={mine}
               disabled={locked || (occupied && !mine)}
               onClick={() => onSelect(position)}
-              className="min-h-14 text-center break-words"
+              className={cn('min-h-14 px-3 py-2 text-center text-sm font-bold break-words', tileClasses(mine))}
             >
               {label}
-            </Button>
+            </button>
           ))}
         </div>
         <Button

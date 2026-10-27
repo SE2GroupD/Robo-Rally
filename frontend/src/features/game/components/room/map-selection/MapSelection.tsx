@@ -3,6 +3,7 @@ import { useMapCatalog } from '../../../hooks/useMapCatalog';
 import { StartTileMarkers, StartTileSelection } from './StartTileSelection';
 import { MapCarusel } from './MapCarusel';
 import { Button } from '../../../../../foundation/components/button/Button';
+import { LobbyPanel } from '../lobby/LobbyPanel';
 
 interface MapSelectionProps {
   room: JoinedRoom;
@@ -20,26 +21,26 @@ export function MapSelection({ room, error, onMap, onStart }: MapSelectionProps)
 
   if (catalog.error || !layout) {
     return (
-      <section className="rounded border border-metal-light p-4">
+      <LobbyPanel>
         <p role="alert">{catalog.error || 'The selected map is unavailable.'}</p>
         <Button onClick={catalog.retry} variant="secondary">
           Retry maps
         </Button>
-      </section>
+      </LobbyPanel>
     );
   }
 
   return (
-    <section aria-label="Map and start selection" className="space-y-4 rounded border border-metal-light p-4">
-      <div>
-        <h2 className="m-0 text-lg font-bold">Race map</h2>
-        <p className="mb-0 mt-1 text-sm text-text-muted">
-          {room.playerId === room.hostPlayerId
-            ? 'Choose the course. Changing maps clears everyone’s start selection.'
-            : 'The host chooses the course.'}
-        </p>
-      </div>
-
+    <LobbyPanel
+      aria-label="Map and start selection"
+      className="space-y-5"
+      title="Race map"
+      hint={
+        room.playerId === room.hostPlayerId
+          ? 'Choose the course. Changing maps clears everyone’s start selection.'
+          : 'The host chooses the course.'
+      }
+    >
       <MapCarusel
         maps={catalog.maps}
         selectedId={room.mapId!}
@@ -56,6 +57,6 @@ export function MapSelection({ room, error, onMap, onStart }: MapSelectionProps)
           {error}
         </p>
       )}
-    </section>
+    </LobbyPanel>
   );
 }
