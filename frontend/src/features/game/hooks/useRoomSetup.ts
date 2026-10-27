@@ -9,6 +9,7 @@ import {
   suggestRobotName as requestRobotName,
   updateRoomSetup,
   RoomRequestError,
+  type JoinedRoom,
 } from '../api/roomApi';
 import type { useRoomSession } from './useRoomSession';
 import { useRobotNamePool } from './useRobotNamePool';
@@ -34,6 +35,11 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     .filter((player) => player.playerId !== room.playerId && player.avatarId !== null)
     .map((player) => player.avatarId as number);
   const startBlockReason = roomStartBlockReason(room.players);
+  // Updates the current player in a preview of the room.
+  const withMe = (current: JoinedRoom, change: Partial<JoinedRoom['players'][number]>) => ({
+    ...current,
+    players: current.players.map((player) => (player.playerId === current.playerId ? { ...player, ...change } : player)),
+  });
   const start = () => {
     if (!isHost || startBlockReason) return;
     return runAction(
@@ -46,6 +52,7 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     return runAction(
       () => setRoomVisibility(room, publicRoom),
       () => setError('Could not change room visibility. Please try again.'),
+      (current) => ({ ...current, publicRoom }),
     );
   };
   const changeMaxPlayers = (maxPlayers: number) => {
@@ -59,6 +66,7 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
             : 'Could not change the player limit. Please try again.',
         );
       },
+      (current) => ({ ...current, maxPlayers }),
     );
   };
   const chooseRobot = (avatarId: number) =>
@@ -71,6 +79,7 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
             : 'Could not select robot. Please try again.',
         );
       },
+      (current) => withMe(current, { avatarId }),
     );
   const renameRobot = (name: string) => {
     setRobotNameError('');
@@ -110,6 +119,11 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
             : 'Could not update your selection. Please try again.',
         );
       },
+      (current) =>
+        'position' in value
+          ? withMe(current, { startPosition: value.position })
+          : // A new map clears everyone's start tile.
+            { ...current, mapId: value.mapId, players: current.players.map((player) => ({ ...player, startPosition: null })) },
     );
   };
   return {

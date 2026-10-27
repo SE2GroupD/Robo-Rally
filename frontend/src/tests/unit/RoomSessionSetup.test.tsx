@@ -4,7 +4,9 @@ import type * as RoomApi from '../../features/game/api/roomApi';
 import {
   fetchRoom,
   RoomRequestError,
+  selectRobot,
   setMaxPlayers,
+  setRoomVisibility,
   setRobotName,
   suggestRobotName,
   updateRoomSetup,
@@ -24,7 +26,9 @@ vi.mock('../../features/game/hooks/useMapCatalog', () => ({
 vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
+  selectRobot: vi.fn(),
   setMaxPlayers: vi.fn(),
+  setRoomVisibility: vi.fn(),
   setRobotName: vi.fn(),
   suggestRobotName: vi.fn(),
   updateRoomSetup: vi.fn(),
@@ -67,6 +71,71 @@ beforeEach(() => {
   vi.mocked(fetchRoom).mockReturnValue(new Promise(() => {}));
 });
 
+/** A server reply the test settles by hand. */
+function pendingReply() {
+  let resolve!: (room: JoinedRoom) => void;
+  let reject!: (cause: unknown) => void;
+  const promise = new Promise<JoinedRoom>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return {
+    promise,
+    resolve: (value: JoinedRoom) => act(async () => resolve(value)),
+    reject: (cause: unknown) => act(async () => reject(cause)),
+  };
+}
+
+it('shows a choice right away, with no busy notice, and undoes it if the server refuses', async () => {
+  const reply = pendingReply();
+  vi.mocked(setMaxPlayers).mockReturnValue(reply.promise);
+  render(<RoomSession initialRoom={{ ...room, maxPlayers: 6 }} onLeft={vi.fn()} />);
+
+  await userEvent.click(screen.getByRole('button', { name: '4 players' }));
+  expect(screen.getByRole('button', { name: '4 players' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByLabelText('2 of 4 players')).toBeInTheDocument();
+  expect(screen.queryByText('Updating room…')).not.toBeInTheDocument();
+
+  await reply.reject(new Error('offline'));
+  expect(screen.getByRole('button', { name: '6 players' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not change the player limit. Please try again.');
+});
+
+it('previews visibility, robot, start tile and map picks before the server answers', async () => {
+  render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
+  let reply = pendingReply();
+  const next = () => {
+    reply = pendingReply();
+    return reply.promise;
+  };
+  vi.mocked(setRoomVisibility).mockImplementation(next);
+  vi.mocked(selectRobot).mockImplementation(next);
+  vi.mocked(updateRoomSetup).mockImplementation(next);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Public' }));
+  expect(screen.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
+  await reply.resolve({ ...room, publicRoom: true });
+
+  await userEvent.click(screen.getByRole('button', { name: /Robot 2/ }));
+  expect(screen.getByRole('button', { name: /Robot 2/ })).toHaveAttribute('aria-pressed', 'true');
+  await reply.resolve(room);
+
+  await userEvent.click(screen.getAllByRole('button', { name: 'Start 3 · Available' })[0]);
+  expect(screen.getAllByRole('button', { name: 'Start 3 · You' })).not.toHaveLength(0);
+  await reply.resolve(room);
+
+  // The automatic pick shows the free tile it chose straight away too.
+  await userEvent.click(screen.getByRole('button', { name: 'Assign me a free tile automatically' }));
+  expect(screen.getAllByRole('button', { name: /· You$/ })).not.toHaveLength(0);
+  await reply.resolve(room);
+
+  // A new map clears everyone's start tile.
+  await userEvent.click(screen.getByRole('button', { name: 'Next map' }));
+  expect(screen.queryAllByRole('button', { name: /· You$/ })).toHaveLength(0);
+  expect(screen.queryAllByRole('button', { name: /· Guest$/ })).toHaveLength(0);
+  await reply.resolve(room);
+});
+
 it('sends the host’s map change and start-tile pick to the server', async () => {
   vi.mocked(updateRoomSetup).mockResolvedValue(room);
   render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
@@ -86,13 +155,7 @@ it('sends the host’s map change and start-tile pick to the server', async () =
 
 it('shows guests that the host chooses the course, plus any setup error', () => {
   render(
-    <MapSelection
-      room={{ ...room, playerId: 'guest' }}
-      disabled={false}
-      error="That tile was just taken."
-      onMap={vi.fn()}
-      onStart={vi.fn()}
-    />,
+    <MapSelection room={{ ...room, playerId: 'guest' }} error="That tile was just taken." onMap={vi.fn()} onStart={vi.fn()} />,
   );
   expect(screen.getByText('The host chooses the course.')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('That tile was just taken.');
