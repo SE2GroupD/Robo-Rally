@@ -17,7 +17,8 @@ export function StartCountdown({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(timer);
   }, [step, onDone]);
 
-  // On "Go!" the word bursts outward while the screen dips to black, and the board fades in from there.
+  // On "Go!" the screen dips to black with the word held up; the game screen keeps it there until the
+  // board is drawn, and only then does it burst away (see HeldGo).
   const going = step === STEPS.length - 1;
 
   return createPortal(
@@ -32,13 +33,40 @@ export function StartCountdown({ onDone }: { onDone: () => void }) {
       <span
         key={step}
         className={cn(
-          going ? 'countdown-go' : 'countdown-pop',
+          going ? 'countdown-hold' : 'countdown-pop',
           'font-mono text-[9rem] leading-none font-black text-hazard drop-shadow-[0_0_30px_rgba(246,201,69,0.7)]',
         )}
       >
         {STEPS[step]}
       </span>
     </output>,
+    document.body,
+  );
+}
+
+/**
+ * The countdown's last beat, carried over into the game: "Go!" stays up in the dark while the board gets
+ * ready, then bursts outward as the game appears. Rendered exactly where the countdown left it.
+ */
+export function HeldGo({ releasing }: { releasing: boolean }) {
+  return createPortal(
+    <div
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black',
+        releasing && 'go-release',
+      )}
+    >
+      <p className="m-0 text-sm font-black uppercase tracking-[0.4em] text-metal-light">Battle starting</p>
+      <span
+        className={cn(
+          releasing && 'countdown-go',
+          'font-mono text-[9rem] leading-none font-black text-hazard drop-shadow-[0_0_30px_rgba(246,201,69,0.7)]',
+        )}
+      >
+        Go!
+      </span>
+    </div>,
     document.body,
   );
 }

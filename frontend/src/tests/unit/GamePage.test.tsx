@@ -391,28 +391,33 @@ it('shows fallback board robots in both the podium and standings when no robot w
 });
 
 describe('entering the game', () => {
-  it('stays in the dark until the board is drawn, then rises out of it', async () => {
+  it('holds the countdown\'s "Go!" until the board is drawn, then bursts it as the game rises', async () => {
     const room = { ...host, status: 'STARTED' as const };
     vi.mocked(fetchRoom).mockResolvedValue(room);
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
 
     const screenBody = (await screen.findByText('Game board')).closest('.isolate');
-    expect(screen.getByText('Deploying robots')).toBeInTheDocument();
+    const go = screen.getByText('Go!');
+    expect(go).not.toHaveClass('countdown-go');
     expect(screenBody).toHaveClass('opacity-0');
 
     await userEvent.click(screen.getByRole('button', { name: 'Board drawn' }));
-    expect(screen.queryByText('Deploying robots')).not.toBeInTheDocument();
+    expect(go).toHaveClass('countdown-go');
     expect(screenBody).toHaveClass('game-enter');
+    await waitFor(() => expect(screen.queryByText('Go!')).not.toBeInTheDocument());
   });
 
-  it('shows the game anyway if the board never arrives', () => {
+  it('shows the game anyway if the board never arrives, without the burst when motion is reduced', () => {
     vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.mocked(fetchBoardState).mockReturnValue(new Promise(() => {}));
     render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
 
-    expect(screen.getByText('Deploying robots')).toBeInTheDocument();
+    expect(screen.getByText('Go!')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(10_000));
-    expect(screen.queryByText('Deploying robots')).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(0));
+    expect(screen.queryByText('Go!')).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });
 
