@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { programAndLockIn, roundStatus } from '../support/game';
+import { PLAIN_CARD, programAndLockIn, roundStatus } from '../support/game';
 import { chooseRobotAndStartTile, hostBattleRoom, joinBattleRoom, startBattle } from '../support/lobby';
 import type { BoardState } from '../support/planner';
 import { signedInPilot } from '../support/pilots';
@@ -31,7 +31,7 @@ test('the round stops at a Weasel Routine until its pilot picks a turn', async (
   const controls = host.page.getByRole('contentinfo', { name: 'Programming controls' });
   const weasel = hand.getByRole('button', { name: 'Weasel Routine' });
 
-  // The deck holds one Weasel Routine among 21 cards, so it is dealt within three rounds.
+  // The deck holds one Weasel Routine among 22 cards, so it is dealt within three rounds.
   let round = 1;
   for (; round <= 3; round++) {
     await expect(roundStatus(host.page).getByText(`Round ${round}`)).toBeVisible({ timeout: 60_000 });
@@ -46,7 +46,7 @@ test('the round stops at a Weasel Routine until its pilot picks a turn', async (
   await test.step('the host puts the Weasel Routine in the first register', async () => {
     await weasel.click();
     for (let picked = 2; picked <= 5; picked++) {
-      await hand.locator('button:not([aria-label="Weasel Routine"])').first().click();
+      await hand.locator(PLAIN_CARD).first().click();
       await expect(controls.getByText(`${picked} / 5`)).toBeVisible();
     }
     await controls.getByRole('button', { name: 'Ready', exact: true }).click();

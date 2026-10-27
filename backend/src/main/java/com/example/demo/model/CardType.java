@@ -14,6 +14,7 @@ public enum CardType {
 
     // Special Programming Cards
     WEASEL_ROUTINE,
+    SANDBOX_ROUTINE,
 
     // Damage Cards
     SPAM,

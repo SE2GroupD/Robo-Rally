@@ -11,7 +11,7 @@ interface ProgrammingPhaseProps {
   round: number | null;
   completed?: boolean;
   onCardsLocked?: () => void; // Made optional
-  /** Takes the hand's place while the round needs something from the player (e.g. a Weasel Routine turn). */
+  /** Takes the hand's place while the round needs something from the player (e.g. a Weasel or Sandbox Routine action). */
   pendingAction?: ReactNode;
 }
 

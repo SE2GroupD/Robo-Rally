@@ -38,3 +38,9 @@ it('shows the Weasel Routine with its card from the rulebook', () => {
   expect(screen.getByRole('button', { name: 'Weasel Routine' })).toBeInTheDocument();
   expect(screen.getByAltText('Weasel Routine')).toHaveAttribute('src', expect.stringContaining('weaselRoutine'));
 });
+
+it('shows the Sandbox Routine with its card from the rulebook', () => {
+  render(<ProgrammingCard type="SANDBOX_ROUTINE" />);
+  expect(screen.getByRole('button', { name: 'Sandbox Routine' })).toBeInTheDocument();
+  expect(screen.getByAltText('Sandbox Routine')).toHaveAttribute('src', expect.stringContaining('sandboxRoutine'));
+});

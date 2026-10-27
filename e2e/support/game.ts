@@ -1,8 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 
+/** A hand card that never stops the round for a choice. */
+export const PLAIN_CARD = 'button:not([aria-label="Weasel Routine"]):not([aria-label="Sandbox Routine"])';
+
 /**
  * Picks the first five cards of the hand into the registers and presses Ready.
- * Weasel Routine is left out, so the round never stops to ask for a turn.
+ * Weasel and Sandbox Routine are left out, so the round never stops to ask for an action.
  */
 export async function programAndLockIn(page: Page) {
   const controls = page.getByRole('contentinfo', { name: 'Programming controls' });
@@ -10,7 +13,7 @@ export async function programAndLockIn(page: Page) {
   await expect(hand.getByRole('button')).toHaveCount(9);
 
   for (let picked = 1; picked <= 5; picked++) {
-    await hand.locator('button:not([aria-label="Weasel Routine"])').first().click();
+    await hand.locator(PLAIN_CARD).first().click();
     await expect(controls.getByText(`${picked} / 5`)).toBeVisible();
   }
   await expect(hand.getByRole('button')).toHaveCount(4);

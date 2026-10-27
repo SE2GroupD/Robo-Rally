@@ -195,11 +195,14 @@ public class GameServiceImpl implements GameService {
         RoundResolution round = session.getActiveRound();
         if (round == null) return List.of();
         return round.waitingFor().stream()
-                .map(robot -> new PendingChoiceDto(
-                        robot.getPlayerId(),
-                        round.getNextRegister(),
-                        CardType.WEASEL_ROUTINE,
-                        RoundResolution.WEASEL_OPTIONS))
+                .map(robot -> {
+                    CardType card = round.cardToChoose(robot);
+                    return new PendingChoiceDto(
+                            robot.getPlayerId(),
+                            round.getNextRegister(),
+                            card,
+                            RoundResolution.CHOICES.get(card));
+                })
                 .toList();
     }
 
