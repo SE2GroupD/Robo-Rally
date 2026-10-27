@@ -6,8 +6,8 @@ interface RoomVisibilityProps {
 }
 
 const OPTIONS = [
-  { publicRoom: false, label: 'Private', icon: '🔒' },
-  { publicRoom: true, label: 'Public', icon: '🌐' },
+  { publicRoom: false, label: 'Private' },
+  { publicRoom: true, label: 'Public' },
 ];
 
 export function RoomVisibility({ publicRoom, onChange }: RoomVisibilityProps) {
@@ -24,7 +24,7 @@ export function RoomVisibility({ publicRoom, onChange }: RoomVisibilityProps) {
               aria-pressed={selected}
               onClick={() => onChange(option.publicRoom)}
               className={cn(
-                'flex cursor-pointer items-center justify-center gap-2 rounded border-2 px-3 py-3 font-bold',
+                'flex cursor-pointer items-center justify-center rounded border-2 px-3 py-3 font-bold',
                 'transition-[background-color,border-color,box-shadow,color] duration-200',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
                 selected
@@ -32,7 +32,6 @@ export function RoomVisibility({ publicRoom, onChange }: RoomVisibilityProps) {
                   : 'border-metal-dark bg-black/25 text-metal-light hover:border-metal-light hover:bg-metal-ghost',
               )}
             >
-              <span aria-hidden="true">{option.icon}</span>
               {option.label}
             </button>
           );
