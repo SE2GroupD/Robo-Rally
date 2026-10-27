@@ -29,7 +29,7 @@ export async function joinBattleRoom(guest: Pilot, roomCode: string) {
 export async function chooseRobotAndStartTile(page: Page, robot: number) {
   await page.getByRole('button', { name: `Robot ${robot}` }).click();
   await expect(page.getByRole('button', { name: `Robot ${robot}` })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Assign me a free tile automatically' }).click();
+  await page.getByRole('button', { name: 'Pick a free tile' }).click();
   await expect(page.getByRole('button', { name: /Start \d+ · You/ }).first()).toBeVisible();
 }
 

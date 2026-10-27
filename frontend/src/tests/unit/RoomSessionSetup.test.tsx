@@ -126,7 +126,7 @@ it('previews visibility, robot, start tile and map picks before the server answe
   await reply.resolve(room);
 
   // The automatic pick shows the free tile it chose straight away too.
-  await userEvent.click(screen.getByRole('button', { name: 'Assign me a free tile automatically' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Pick a free tile' }));
   expect(screen.getAllByRole('button', { name: /· You$/ })).not.toHaveLength(0);
   await reply.resolve(room);
 
