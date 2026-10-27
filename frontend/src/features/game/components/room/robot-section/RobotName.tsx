@@ -88,12 +88,11 @@ export function RobotName({ robotName, avatarId, takenNames, error, disabled = f
             type="button"
             size="small"
             variant="secondary"
-            aria-label="Pick a random name"
-            title="Pick a random name"
+            title="Pick a random name no one in the room is using"
             disabled={disabled}
             onClick={pickRandomName}
           >
-            🎲
+            Random name
           </Button>
           <Button type="submit" size="small" variant="secondary" disabled={disabled || taken || draft === robotName}>
             Save

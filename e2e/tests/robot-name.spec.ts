@@ -40,11 +40,11 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
   await test.step('the shared name pool never offers both pilots the same name', async () => {
     const hostInput = host.page.getByRole('textbox', { name: 'Robot name' });
     const guestInput = guest.page.getByRole('textbox', { name: 'Robot name' });
-    await guest.page.getByRole('button', { name: 'Pick a random name' }).click();
+    await guest.page.getByRole('button', { name: 'Random name' }).click();
     await expect(guestInput).not.toHaveValue('Rusty');
     const offeredToGuest = await guestInput.inputValue();
     for (let i = 0; i < 5; i++) {
-      await host.page.getByRole('button', { name: 'Pick a random name' }).click();
+      await host.page.getByRole('button', { name: 'Random name' }).click();
       await expect(hostInput).not.toHaveValue('Smash Bot');
       expect((await hostInput.inputValue()).toLowerCase()).not.toBe(offeredToGuest.toLowerCase());
     }
