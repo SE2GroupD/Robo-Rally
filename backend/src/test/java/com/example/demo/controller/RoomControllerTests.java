@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.service.GameService;
+import com.example.demo.service.MapLayoutService;
 import com.example.demo.service.PublicRoomService;
 import com.example.demo.service.PublicRoomServiceImpl;
 import com.example.demo.service.RoomService;
@@ -21,6 +22,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
@@ -43,10 +45,10 @@ class RoomControllerTests {
 
         @BeforeEach
         void setUp() {
-                service = new RoomServiceImpl();
+                messagingTemplate = mock(SimpMessagingTemplate.class);
+                service = new RoomServiceImpl(new MapLayoutService(), messagingTemplate);
                 publicRoomService = new PublicRoomServiceImpl(service);
                 gameService = mock(GameService.class);
-                messagingTemplate = mock(SimpMessagingTemplate.class);
 
                 HandlerMethodArgumentResolver principalResolver = new HandlerMethodArgumentResolver() {
                         @Override
@@ -61,7 +63,7 @@ class RoomControllerTests {
                         }
                 };
 
-                mvc = MockMvcBuilders.standaloneSetup(new RoomController(service, publicRoomService, gameService, messagingTemplate))
+                mvc = MockMvcBuilders.standaloneSetup(new RoomController(service, publicRoomService, gameService))
                         .setCustomArgumentResolvers(principalResolver)
                         .build();
         }
@@ -351,6 +353,8 @@ class RoomControllerTests {
                 var room = service.createRoom("Host", hostId);
                 service.joinRoom(room.roomCode(), "Guest", guestId);
                 currentMockSubject = guestId;
+                // Joining already told the lobby; only count the rename below.
+                clearInvocations(messagingTemplate);
 
                 mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
                                 .contentType(MediaType.APPLICATION_JSON)
