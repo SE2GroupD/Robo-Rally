@@ -397,3 +397,31 @@ describe('session states', () => {
     expect(await screen.findByText(subtitle)).toBeInTheDocument();
   });
 });
+
+describe('change password navigation', () => {
+  it('opens the protected page from the menu and returns', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole('button', { name: 'Change Password' }));
+    await expectPath('/change-password');
+    expect(screen.getByLabelText('Current Password')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Back to Main Menu' }));
+    await expectPath('/main-menu');
+  });
+
+  it('redirects unauthenticated visitors to login', async () => {
+    vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: false, error: null } as never);
+    window.history.replaceState(null, '', '/change-password');
+    renderApp();
+    await expectPath('/login');
+    expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument();
+  });
+
+  it('waits for session resolution before displaying the page', () => {
+    vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: true, error: null } as never);
+    window.history.replaceState(null, '', '/change-password');
+    renderApp();
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument();
+  });
+});
