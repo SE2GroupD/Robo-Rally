@@ -294,15 +294,7 @@ it.each(['host', 'guest'])('navigates the %s lobby to the game when the room sta
   function Lobby() {
     const [room, setRoom] = useState(initial);
     return role === 'host' ? (
-      <HostBattlePage
-        username="Host"
-        room={room}
-        isCreating={false}
-        error=""
-        onCreate={vi.fn()}
-        onBack={vi.fn()}
-        onRoomChange={setRoom}
-      />
+      <HostBattlePage username="Host" room={room} error="" onCreate={vi.fn()} onBack={vi.fn()} onRoomChange={setRoom} />
     ) : (
       <JoinBattlePage username="Guest" room={room} onJoined={setRoom} onBack={vi.fn()} onRoomChange={setRoom} />
     );
