@@ -106,7 +106,24 @@ it('shows everyone the player count against the limit', () => {
   expect(screen.getByLabelText('2 of 4 players')).toHaveTextContent('2 / 4');
   expect(screen.getAllByText('Open seat')).toHaveLength(2);
   // Only the host can change the limit.
-  expect(screen.queryByRole('heading', { name: 'Squad size' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Player limit' })).not.toBeInTheDocument();
+});
+
+it('orders the lobby: player limit, visibility with the code, robot, players, map, then tile', () => {
+  render(<RoomSession initialRoom={{ ...room, maxPlayers: 4 }} onLeft={vi.fn()} />);
+  const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
+  expect(headings).toEqual([
+    'Player limit',
+    'Room visibility',
+    'Room code',
+    'Your robot',
+    'Players',
+    'Race map',
+    'Choose your start tile',
+  ]);
+  // Visibility sits in the same box as the room code.
+  const codeBox = screen.getByRole('heading', { name: 'Room code' }).closest('section')!;
+  expect(codeBox).toContainElement(screen.getByRole('heading', { name: 'Room visibility' }));
 });
 
 it('counts against six players when the server sends no limit', () => {

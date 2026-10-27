@@ -176,18 +176,17 @@ describe('server tiles', () => {
 });
 
 describe('host battle page', () => {
-  it('creates the room with the chosen player limit', () => {
+  it('opens the room with every seat and leaves the player limit to the lobby', () => {
     const onCreate = vi.fn();
     render(
       <MemoryRouter>
         <HostBattlePage username="Ada" room={null} isCreating={false} error="" onCreate={onCreate} onBack={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('button', { name: '6 players' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: '3 players' }));
-    expect(screen.getByRole('button', { name: '3 players' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('heading', { name: 'Player limit' })).not.toBeInTheDocument();
+    expect(screen.getByText(/You can set the player limit inside the room/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open the Arena' }));
-    expect(onCreate).toHaveBeenCalledWith(3);
+    expect(onCreate).toHaveBeenCalledWith(6);
   });
 
   it('offers a retry when the room could not be created', async () => {

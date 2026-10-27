@@ -8,7 +8,7 @@ interface RoomVisibilityProps {
 
 export function RoomVisibility({ publicRoom, disabled, onChange }: RoomVisibilityProps) {
   return (
-    <section className="rounded border border-metal-light p-4" aria-labelledby="room-visibility-heading">
+    <div className="mb-4 border-b border-metal-dark pb-4">
       <h2 id="room-visibility-heading" className="m-0 text-lg font-bold">
         Room visibility
       </h2>
@@ -25,6 +25,6 @@ export function RoomVisibility({ publicRoom, disabled, onChange }: RoomVisibilit
           ? 'Your room appears in Public Rooms while waiting for players.'
           : 'Only players with your room code can join.'}
       </p>
-    </section>
+    </div>
   );
 }
