@@ -11,7 +11,7 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
 
   await test.step('robots start with rulebook names and are named after picking a robot', async () => {
     await expect(host.page.getByRole('listitem').filter({ hasText: 'Name Guest' })).toContainText('Hulk x90');
-    await expect(guest.page.getByText('Pick a robot above to rename it. Until then it is called Hulk x90.')).toBeVisible();
+    await expect(guest.page.getByText('Pick a robot, then give it a name.')).toBeVisible();
     await expect(guest.page.getByRole('textbox', { name: 'Robot name' })).toBeHidden();
     await chooseRobotAndStartTile(host.page, 1);
     await chooseRobotAndStartTile(guest.page, 2);

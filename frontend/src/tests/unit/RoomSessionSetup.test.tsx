@@ -211,6 +211,7 @@ it('shows the chosen robot on a nameplate with a live character count', async ()
   render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
   const nameplate = screen.getByTestId('robot-nameplate');
   expect(nameplate.querySelector('img')).toBeInTheDocument();
+  expect(screen.getByText('Give it a name, or keep the one it came with.')).toBeInTheDocument();
 
   const input = screen.getByRole('textbox', { name: 'Robot name' });
   await userEvent.type(input, '  Rusty  ');
@@ -234,11 +235,11 @@ it('asks the server for a random name without saving it', async () => {
   expect(input).toHaveValue('Turbo Toaster');
 });
 
-it('hides the name box and says why until a robot is picked', () => {
+it('shows naming in the robot card only once a robot is picked', () => {
   const guestView = { ...room, playerId: 'guest', players: [room.players[0], { ...room.players[1], robotName: 'Hulk x90' }] };
   render(<RoomSession initialRoom={guestView} onLeft={vi.fn()} />);
-  expect(screen.getByText('Pick a robot above to rename it. Until then it is called Hulk x90.')).toBeInTheDocument();
-  expect(screen.getByTestId('robot-nameplate').querySelector('img')).toBeNull();
+  expect(screen.getByText('Pick a robot, then give it a name.')).toBeInTheDocument();
+  expect(screen.queryByTestId('robot-nameplate')).not.toBeInTheDocument();
   expect(screen.queryByRole('textbox', { name: 'Robot name' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Pick a random name' })).not.toBeInTheDocument();
 });
