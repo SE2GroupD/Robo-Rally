@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const STEPS = ['3', '2', '1', 'Go!'];
 export const COUNTDOWN_STEP_MS = 700;
 
-/** A full-screen 3, 2, 1 shown to every pilot as the battle starts. */
+/**
+ * A full-screen 3, 2, 1 shown to every pilot as the battle starts. It is rendered into the page body,
+ * because the blurred menu panel would otherwise pin it to the panel instead of the window.
+ */
 export function StartCountdown({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
 
@@ -12,7 +16,7 @@ export function StartCountdown({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(timer);
   }, [step, onDone]);
 
-  return (
+  return createPortal(
     <output
       aria-live="assertive"
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/75 backdrop-blur-sm"
@@ -24,6 +28,7 @@ export function StartCountdown({ onDone }: { onDone: () => void }) {
       >
         {STEPS[step]}
       </span>
-    </output>
+    </output>,
+    document.body,
   );
 }
