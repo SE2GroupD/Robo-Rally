@@ -5,6 +5,7 @@ import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 interface MainMenuPageProps {
   username: string;
   onLogout: () => void;
+  onChangePassword: () => void;
   onStartGame: () => void;
   onStartPlatform: () => void;
   onHostBattle: () => void;
@@ -13,6 +14,7 @@ interface MainMenuPageProps {
 
 export function MainMenuPage({
   onLogout,
+  onChangePassword,
   onStartGame,
   onStartPlatform,
   onHostBattle,
@@ -39,6 +41,9 @@ export function MainMenuPage({
         </Button>
       </div>
 
+      <Button className="w-full" onClick={onChangePassword} variant="secondary">
+        Change Password
+      </Button>
       <Button className="w-full" onClick={onLogout} variant="secondary">
         Log Out
       </Button>

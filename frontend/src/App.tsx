@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAppNavigation } from './app/useAppNavigation';
+import { ChangePasswordPage } from './features/auth/pages/ChangePasswordPage';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { MainMenuPage } from './features/menu/pages/MainMenuPage';
 import { GamePage } from './features/game/pages/GamePage';
@@ -109,6 +110,19 @@ function App() {
       />
 
       <Route
+        path="/change-password"
+        element={
+          playerInfo ? (
+            <MenuScreen img={roboRallyImage} subtitle="Account Security" title="Change Password" panelClassName="max-w-md w-full">
+              <ChangePasswordPage />
+            </MenuScreen>
+          ) : (
+            loginRedirect
+          )
+        }
+      />
+
+      <Route
         path="/main-menu"
         element={
           playerInfo ? (
@@ -117,6 +131,7 @@ function App() {
               onStartPlatform={() => navigate('/start-platform')}
               onHostBattle={roomManager.hostBattle}
               onJoinBattle={() => navigate('/join-battle')}
+              onChangePassword={() => navigate('/change-password')}
               onLogout={handleLogout}
               username={playerInfo.username}
             />
@@ -165,9 +180,8 @@ function App() {
             <HostBattlePage
               username={playerInfo.username}
               room={roomManager.hostRoom}
-              isCreating={roomManager.isCreatingRoom}
               error={roomManager.roomError}
-              onRetry={roomManager.hostBattle}
+              onCreate={roomManager.createHostRoom}
               onBack={roomManager.returnToMenu}
               onRoomChange={roomManager.setHostRoom}
             />

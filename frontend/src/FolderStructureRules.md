@@ -4,20 +4,20 @@ Classify code by responsibility and domain, never by component size. These rules
 
 ## Folder responsibilities
 
-| Location                         | Responsibility                                                         | Examples                             |
-| -------------------------------- | ---------------------------------------------------------------------- | ------------------------------------ |
-| `app/`, `App.tsx`, `main.ts`     | Application composition, navigation, and coordination between features | `useAppNavigation`                   |
-| `features/<feature>/pages/`      | Complete screens that connect state and actions to components          | `GamePage`, `LoginPage`              |
-| `features/<feature>/components/` | UI owned by a feature, used once or repeatedly within it               | `Map`, `Tile`, `LoginForm`           |
-| `features/<feature>/hooks/`      | Feature state and behavior                                             | `useRobotMovement`, `useProgramming` |
-| `features/<feature>/api/`        | Feature network calls                                                  | `gameApi`                            |
-| `features/<feature>/types/`      | Domain types and API DTOs shared within a feature                      | `TileData`, `RobotState`, `CardType` |
-| `features/<feature>/data/`       | Feature data and layouts                                               | `static feature data`                |
-| `foundation/components/`         | Generic UI primitives with no Robo Rally concepts                      | `Button`, `TextInput`                |
-| `shared/components/`             | Composed, feature-independent UI used by at least two features         | `MenuScreen`, `Background`           |
-| `utils/`                         | Generic, domain-independent functions                                  | `cn`                                 |
-| `assets/`                        | Existing static image and other asset files                            | Hero image, card images              |
-| `tests/`                         | Central test files and test setup                                      | Component and navigation tests       |
+| Location                         | Responsibility                                                         | Examples                                |
+| -------------------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
+| `app/`, `App.tsx`, `main.ts`     | Application composition, navigation, and coordination between features | `useAppNavigation`                      |
+| `features/<feature>/pages/`      | Complete screens that connect state and actions to components          | `GamePage`, `LoginPage`                 |
+| `features/<feature>/components/` | UI owned by a feature, used once or repeatedly within it               | `Map`, `Tile`, `RegisterForm`           |
+| `features/<feature>/hooks/`      | Feature state and behavior                                             | `useRobotMovement`, `useProgramming`    |
+| `features/<feature>/api/`        | Feature network calls                                                  | `gameApi`                               |
+| `features/<feature>/types/`      | Domain types and API DTOs shared within a feature                      | `TileData`, `MapLayoutData`, `CardType` |
+| `features/<feature>/data/`       | Feature data and layouts                                               | `static feature data`                   |
+| `foundation/components/`         | Generic UI primitives with no Robo Rally concepts                      | `Button`, `TextInput`                   |
+| `shared/components/`             | Composed, feature-independent UI used by at least two features         | `MenuScreen`, `Background`              |
+| `utils/`                         | Generic, domain-independent functions                                  | `cn`                                    |
+| `assets/`                        | Existing static image and other asset files                            | Hero image, card images                 |
+| `tests/`                         | Central test files and test setup                                      | Component and navigation tests          |
 
 Use lowercase folder names (hyphens for multiple words) and PascalCase component filenames. Create folders only when they contain code; a feature does not need an empty `components/` folder. Component-local props stay with the component. Domain types used by hooks or data belong in the feature's `types/` folder.
 

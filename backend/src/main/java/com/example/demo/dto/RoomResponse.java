@@ -1,6 +1,7 @@
 package com.example.demo.dto;
 
 import com.example.demo.model.GameRoom;
+import com.example.demo.model.ReservedRobotName;
 import com.example.demo.model.RoomPlayer;
 import com.example.demo.model.Tile;
 
@@ -16,7 +17,9 @@ public record RoomResponse(
         List<RoomPlayer> players,
         String mapId,
         List<Tile> startBoardConfig,
-        boolean publicRoom) {
+        boolean publicRoom,
+        int maxPlayers,
+        List<ReservedRobotName> reservedRobotNames) {
 
     public static RoomResponse forPlayer(GameRoom room, String securePlayerId) {
         return forPlayer(room, securePlayerId, List.of());
@@ -27,6 +30,11 @@ public record RoomResponse(
     }
 
     public static RoomResponse forPlayer(GameRoom room, String securePlayerId, List<Tile> startBoardConfig, boolean publicRoom) {
+        return forPlayer(room, securePlayerId, startBoardConfig, publicRoom, List.of());
+    }
+
+    public static RoomResponse forPlayer(GameRoom room, String securePlayerId, List<Tile> startBoardConfig, boolean publicRoom,
+                                         List<ReservedRobotName> reservedRobotNames) {
         return new RoomResponse(
                 room.gameId(),
                 room.roomCode(),
@@ -36,6 +44,8 @@ public record RoomResponse(
                 room.players(),
                 room.mapId(),
                 startBoardConfig,
-                publicRoom);
+                publicRoom,
+                room.maxPlayers(),
+                reservedRobotNames);
     }
 }

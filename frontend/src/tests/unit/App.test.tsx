@@ -102,6 +102,7 @@ beforeEach(() => {
         checkpointProgress: [{ playerId: 'host-id', nextCheckpoint: 1, completedCheckpoints: [] }],
         totalCheckpoints: 4,
         lastResolution: null,
+        pendingChoices: [],
       });
     }
     if (endpoint.endsWith('/registers')) {
@@ -186,19 +187,19 @@ describe('application navigation', () => {
     const user = userEvent.setup();
     renderApp();
     await expectPath('/main-menu');
-    expect(screen.getByText('Pilot pilot')).toBeInTheDocument();
+    expect(await screen.findByText('Pilot pilot')).toBeInTheDocument();
 
     vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: false, error: null } as any);
     await user.click(screen.getByRole('button', { name: 'Log Out' }));
     await expectPath('/login');
-    expect(screen.getByRole('button', { name: 'Log In' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Log In' })).toBeInTheDocument();
   });
 
   it('starts a solo run on the server, lets the server move the robot, and leaves', async () => {
     const user = userEvent.setup();
     renderApp();
     await expectPath('/main-menu');
-    await user.click(screen.getByRole('button', { name: 'Start Training Run' }));
+    await user.click(await screen.findByRole('button', { name: 'Start Training Run' }));
     await expectPath('/game');
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining('/games'),
@@ -234,14 +235,14 @@ describe('URL and session recovery', () => {
     window.history.replaceState(null, '', '/game');
     renderApp();
     await expectPath('/login');
-    expect(screen.getByRole('button', { name: 'Log In' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Log In' })).toBeInTheDocument();
   });
 
   it('redirects signed-in visitors from auth pages to menu', async () => {
     window.history.replaceState(null, '', '/login');
     renderApp();
     await expectPath('/main-menu');
-    expect(screen.getByText('Pilot pilot')).toBeInTheDocument();
+    expect(await screen.findByText('Pilot pilot')).toBeInTheDocument();
   });
 
   it('redirects unknown paths to login if not authenticated', async () => {
@@ -267,7 +268,7 @@ describe('room routes after the navigation merge', () => {
     await user.click(screen.getByRole('button', { name: 'Public Rooms' }));
     await expectPath('/start-platform');
     expect(await screen.findByText('Friday factory race')).toBeInTheDocument();
-    expect(screen.getByText('Host: Mia · 2/6 pilots')).toBeInTheDocument();
+    expect(screen.getByText('Host: Mia · 2 / 6 pilots')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() =>
@@ -327,6 +328,7 @@ describe('room routes after the navigation merge', () => {
     );
   });
 
+  // A longer timeout, because the game opens after the start countdown.
   it('creates a hosted run, shows the servers robot, and leaves using the server IDs', async () => {
     window.history.replaceState(null, '', '/main-menu');
     const user = userEvent.setup();
@@ -336,7 +338,8 @@ describe('room routes after the navigation merge', () => {
     expect(await screen.findByText('ABC234')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Start Battle' }));
-    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'));
+    // The game opens after the start countdown.
+    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'), { timeout: 4000 });
     await screen.findByRole('img', { name: 'Move 1' });
     const hand = within(screen.getByRole('heading', { name: 'Your Hand' }).parentElement!);
     for (let index = 0; index < 5; index++) await user.click(hand.getAllByRole('button')[0]);
@@ -350,7 +353,7 @@ describe('room routes after the navigation merge', () => {
       expect.stringContaining('/games/real-room/leave'),
       expect.objectContaining({ method: 'POST' }),
     );
-  });
+  }, 15000);
 
   it('joins through the new route and returns to the menu after leaving', async () => {
     vi.mocked(neon.useSession).mockReturnValue({
@@ -365,7 +368,7 @@ describe('room routes after the navigation merge', () => {
 
     await user.click(screen.getByRole('button', { name: 'Join Battle' }));
     await expectPath('/join-battle');
-    await user.type(screen.getByLabelText('Room code'), 'ABC234');
+    await user.type(await screen.findByLabelText('Room code'), 'ABC234');
     await user.click(screen.getByRole('button', { name: 'Join Room' }));
 
     expect(await screen.findByText('Guest · You')).toBeInTheDocument();
@@ -373,7 +376,52 @@ describe('room routes after the navigation merge', () => {
 
     await user.click(screen.getByRole('button', { name: 'Leave Room' }));
     await expectPath('/main-menu');
-    await user.click(screen.getByRole('button', { name: 'Join Battle' }));
-    expect(screen.getByLabelText('Room code')).toHaveValue('');
+    await user.click(await screen.findByRole('button', { name: 'Join Battle' }));
+    expect(await screen.findByLabelText('Room code')).toHaveValue('');
+  });
+});
+
+describe('session states', () => {
+  it('shows a loading screen while the session is being checked', () => {
+    vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: true, error: null } as any);
+    renderApp();
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ name: '', email: 'ada.l@example.com' }, 'Pilot ada.l'],
+    [{ name: '', email: undefined }, 'Pilot Unknown Pilot'],
+  ])('names a pilot without a display name from %j', async (user, subtitle) => {
+    vi.mocked(neon.useSession).mockReturnValue({ data: { session: { token: 't' }, user }, isPending: false, error: null } as any);
+    renderApp();
+    expect(await screen.findByText(subtitle)).toBeInTheDocument();
+  });
+});
+
+describe('change password navigation', () => {
+  it('opens the protected page from the menu and returns', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole('button', { name: 'Change Password' }));
+    await expectPath('/change-password');
+    expect(screen.getByLabelText('Current Password')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Back to Main Menu' }));
+    await expectPath('/main-menu');
+  });
+
+  it('redirects unauthenticated visitors to login', async () => {
+    vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: false, error: null } as never);
+    window.history.replaceState(null, '', '/change-password');
+    renderApp();
+    await expectPath('/login');
+    expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument();
+  });
+
+  it('waits for session resolution before displaying the page', () => {
+    vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: true, error: null } as never);
+    window.history.replaceState(null, '', '/change-password');
+    renderApp();
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument();
   });
 });

@@ -8,7 +8,8 @@ interface BackgroundProps {
 }
 
 export function Background({ children, className = '', img }: BackgroundProps) {
-  const classNames = cn('relative bg-factory-bg bg-cover bg-center bg-no-repeat', className);
+  // Fixed attachment sizes the image to the viewport, so it does not rescale when the page grows or shrinks.
+  const classNames = cn('relative bg-factory-bg bg-cover bg-fixed bg-center bg-no-repeat', className);
 
   return (
     <div className={classNames} style={{ backgroundImage: `url(${img})` }}>

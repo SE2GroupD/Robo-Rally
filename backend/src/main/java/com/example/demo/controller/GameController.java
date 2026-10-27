@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.BoardStateDto;
+import com.example.demo.dto.ChoiceRequest;
 import com.example.demo.dto.PlayerHandDto;
 import com.example.demo.dto.ProgramRegisterDto;
 import com.example.demo.service.GameService;
@@ -41,6 +42,16 @@ public class GameController {
         }
         gameService.submitPlayerRegisters(roomId, jwt.getSubject(), request);
         return ResponseEntity.ok("Registers locked in successfully.");
+    }
+
+    /** Answers an interactive card (Weasel or Sandbox Routine); the round carries on once nobody is left choosing. */
+    @PostMapping("/{roomId}/choice")
+    public ResponseEntity<Void> choose(
+            @PathVariable UUID roomId,
+            @RequestBody ChoiceRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        gameService.chooseAction(roomId, jwt.getSubject(), request.choice());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{roomId}/state")

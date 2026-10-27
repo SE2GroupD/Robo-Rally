@@ -1,14 +1,17 @@
 package com.example.demo.service;
 
+import com.example.demo.exception.RoomFullException;
 import com.example.demo.model.GameRoom;
 import com.example.demo.model.Position;
-import com.example.demo.model.BoardDefinition;
+import com.example.demo.model.ReservedRobotName;
+import com.example.demo.model.RobotNamePool;
 import com.example.demo.model.Tile;
 import com.example.demo.game.GameBoard;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.example.demo.model.RoomStatus;
 import com.example.demo.model.RoomPlayer;
 import org.springframework.http.HttpStatus;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -16,58 +19,46 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class RoomServiceImpl implements RoomService {
     // Active rooms are temporary: restarting the backend clears this map.
     private final Map<String, GameRoom> roomsByCode = new HashMap<>();
+    // Suggested names are held for the player they were offered to, so no one else is offered or can save them.
+    private final Map<UUID, Map<String, String>> suggestionsByGame = new HashMap<>();
+    // Names already offered to each player, so suggestions do not repeat until the whole pool has been offered.
+    private final Map<UUID, Map<String, Set<String>>> offeredByGame = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
     private static final String CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    // The six robots from the rulebook, one per seat, so a free default always exists.
+    static final List<String> DEFAULT_ROBOT_NAMES = List.of("Hammer Bot", "Hulk x90", "Smash Bot", "Spin Bot", "Twonky", "Zoom Bot");
+    static final int MAX_ROBOT_NAME_LENGTH = 20;
 
     private final MapLayoutService mapLayoutService;
-    private final BoardRegistry boardRegistry;
+    private final SimpMessagingTemplate messagingTemplate;
 
     public RoomServiceImpl() {
         this(new MapLayoutService());
     }
 
+    /** Without a broker (plain unit tests), robot name updates go nowhere. */
     public RoomServiceImpl(MapLayoutService mapLayoutService) {
-        this(mapLayoutService, loadedBoardRegistry());
-    }
-
-    public RoomServiceImpl(BoardRegistry boardRegistry) {
-        this(new MapLayoutService(), boardRegistry);
+        this(mapLayoutService, new SimpMessagingTemplate((message, timeout) -> true));
     }
 
     @Autowired
-    public RoomServiceImpl(MapLayoutService mapLayoutService, BoardRegistry boardRegistry) {
+    public RoomServiceImpl(MapLayoutService mapLayoutService, SimpMessagingTemplate messagingTemplate) {
         this.mapLayoutService = mapLayoutService;
-        this.boardRegistry = boardRegistry;
-    }
-
-    private static BoardRegistry loadedBoardRegistry() {
-        var registry = new BoardRegistry();
-        registry.loadBoards();
-        return registry;
+        this.messagingTemplate = messagingTemplate;
     }
 
     public GameBoard boardFor(GameRoom room) {
-        if (room.mapId() != null) {
-            return GameBoard.training(mapLayoutService.getLayout(room.mapId()));
-        }
-        if (room.startBoardId() != null) {
-            var boards = new ArrayList<BoardDefinition>();
-            boards.add(boardRegistry.getBoard(room.startBoardId()));
-            for (String id : List.of("game1", "game2", "game3")) {
-                var board = boardRegistry.getBoardById(id);
-                if (board != null) boards.add(board);
-            }
-            return GameBoard.assemble(boards);
-        }
-        return room.training() ? GameBoard.training(mapLayoutService.getDefaultLayout()) : GameBoard.classicWithSeedTiles();
+        return GameBoard.training(mapLayoutService.getLayout(room.mapId()));
     }
 
     private List<Position> spawnPositions(GameRoom room) {
@@ -90,26 +81,14 @@ public class RoomServiceImpl implements RoomService {
     }
 
     public synchronized GameRoom createRoom(String playerName, String playerId, boolean training) {
-        return createRoom(playerName, playerId, training, null);
+        return createRoom(playerName, playerId, training, GameRoom.MAX_PLAYERS);
     }
 
-    public synchronized GameRoom createRoom(String playerName, String playerId, String startBoardId) {
-        return createRoom(playerName, playerId, false, startBoardId);
-    }
-
-    public synchronized GameRoom createRoom(String playerName, String playerId, boolean training, String startBoardId) {
+    public synchronized GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers) {
         if (playerName == null || playerName.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Player name is required.");
         }
-
-        if (startBoardId != null && !startBoardId.isBlank()) {
-            var board = boardRegistry.getBoardById(startBoardId);
-            if (board == null || board.specialTiles().stream().noneMatch(Tile::isSpawnPoint)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown start board.");
-            }
-        } else {
-            startBoardId = null;
-        }
+        requireValidLimit(maxPlayers);
 
         String code;
         do {
@@ -117,8 +96,8 @@ public class RoomServiceImpl implements RoomService {
         } while (roomsByCode.containsKey(code));
 
         // Use the actual JWT subject instead of generating a random UUID
-        RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null);
-        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, startBoardId == null ? mapLayoutService.getDefaultLayout().id() : null, startBoardId);
+        RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null, null, DEFAULT_ROBOT_NAMES.getFirst());
+        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().id(), maxPlayers);
         roomsByCode.put(code, room);
         return room;
     }
@@ -153,14 +132,17 @@ public class RoomServiceImpl implements RoomService {
             return room;
         }
 
-        if (room.players().size() >= spawnPositions(room).size()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This room has no free start tiles.");
+        // A map with fewer start tiles than the host's limit fills up early.
+        int capacity = Math.min(room.maxPlayers(), spawnPositions(room).size());
+        if (room.players().size() >= capacity) {
+            throw new RoomFullException(room.players().size(), capacity);
         }
 
         var players = new ArrayList<>(room.players());
-        players.add(new RoomPlayer(playerId, playerName.strip(), null));
-        GameRoom updated = new GameRoom(room.gameId(), code, room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.startBoardId());
+        players.add(new RoomPlayer(playerId, playerName.strip(), null, null, defaultRobotName(room.players())));
+        GameRoom updated = new GameRoom(room.gameId(), code, room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(code, updated);
+        publishRobotNames(updated);
         return updated;
     }
 
@@ -194,7 +176,8 @@ public class RoomServiceImpl implements RoomService {
                     player.playerId(),
                     player.playerName(),
                     player.avatarId() != null ? player.avatarId() : 1,
-                    player.startPosition() != null ? player.startPosition() : available.removeFirst()
+                    player.startPosition() != null ? player.startPosition() : available.removeFirst(),
+                    player.robotName()
             )).toList();
         } else {
             if (room.players().size() < 2) {
@@ -209,7 +192,7 @@ public class RoomServiceImpl implements RoomService {
         }
 
         GameRoom started = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                RoomStatus.STARTED, room.training(), room.mapId(), room.startBoardId());
+                RoomStatus.STARTED, room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), started);
         return started;
     }
@@ -219,10 +202,15 @@ public class RoomServiceImpl implements RoomService {
         GameRoom room = getRoom(gameId, playerId);
         if (room.hostPlayerId().equals(playerId)) {
             roomsByCode.remove(room.roomCode());
+            suggestionsByGame.remove(gameId);
+            offeredByGame.remove(gameId);
         } else {
+            suggestionsFor(gameId).remove(playerId);
+            offeredByGame.computeIfAbsent(gameId, id -> new HashMap<>()).remove(playerId);
             var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
-            roomsByCode.put(room.roomCode(),
-                    new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.startBoardId()));
+            GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers());
+            roomsByCode.put(room.roomCode(), updated);
+            publishRobotNames(updated);
         }
     }
 
@@ -244,10 +232,10 @@ public class RoomServiceImpl implements RoomService {
         }
         var players = room.players().stream()
                 .map(player -> player.playerId().equals(playerId)
-                        ? new RoomPlayer(player.playerId(), player.playerName(), avatarId, player.startPosition())
+                        ? new RoomPlayer(player.playerId(), player.playerName(), avatarId, player.startPosition(), player.robotName())
                         : player)
                 .toList();
-        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.startBoardId());
+        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         return updated;
     }
@@ -264,16 +252,6 @@ public class RoomServiceImpl implements RoomService {
         return reserveStart(room, playerId, position);
     }
 
-    /** Compatibility for the standalone start-board client; catalog rooms require a map ID. */
-    public synchronized GameRoom selectStartTile(UUID gameId, String playerId, Position position) {
-        var room = getRoom(gameId, playerId);
-        requireWaiting(room);
-        if (room.mapId() != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Send the displayed map ID with the start selection.");
-        }
-        return reserveStart(room, playerId, position);
-    }
-
     private GameRoom reserveStart(GameRoom room, String playerId, Position position) {
         if (position != null && !spawnPositions(room).contains(position)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a start tile on this map.");
@@ -285,10 +263,10 @@ public class RoomServiceImpl implements RoomService {
         }
 
         var players = room.players().stream().map(player -> player.playerId().equals(playerId)
-                ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), position) : player).toList();
+                ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), position, player.robotName()) : player).toList();
 
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                room.status(), room.training(), room.mapId(), room.startBoardId());
+                room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         return updated;
     }
@@ -311,11 +289,126 @@ public class RoomServiceImpl implements RoomService {
         }
 
         var players = room.players().stream().map(player ->
-                new RoomPlayer(player.playerId(), player.playerName(), player.avatarId())).toList();
+                new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), null, player.robotName())).toList();
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                room.status(), room.training(), layout.id());
+                room.status(), room.training(), layout.id(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
         return updated;
+    }
+
+    public synchronized GameRoom setRobotName(UUID gameId, String playerId, String robotName) {
+        GameRoom room = getRoom(gameId, playerId);
+        requireWaiting(room);
+
+        String name = robotName == null ? "" : robotName.strip();
+        if (name.isEmpty() || name.codePointCount(0, name.length()) > MAX_ROBOT_NAME_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Robot name must be 1 to " + MAX_ROBOT_NAME_LENGTH + " characters.");
+        }
+        if (isReservedByAnother(room, playerId, name)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Another robot in this room is already called " + name + ".");
+        }
+
+        var players = room.players().stream().map(player -> player.playerId().equals(playerId)
+                ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), player.startPosition(), name) : player).toList();
+        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
+                room.status(), room.training(), room.mapId(), room.maxPlayers());
+        roomsByCode.put(room.roomCode(), updated);
+        suggestionsFor(gameId).remove(playerId);
+        publishRobotNames(updated);
+        return updated;
+    }
+
+    public synchronized String suggestRobotName(UUID gameId, String playerId) {
+        GameRoom room = getRoom(gameId, playerId);
+        requireWaiting(room);
+
+        var suggestions = suggestionsFor(gameId);
+        String ownName = room.players().stream().filter(player -> player.playerId().equals(playerId))
+                .findFirst().orElseThrow().robotName();
+        List<String> free = RobotNamePool.NAMES.stream()
+                .filter(name -> !isReservedByAnother(room, playerId, name)
+                        && !name.equalsIgnoreCase(ownName)
+                        && !name.equals(suggestions.get(playerId)))
+                .toList();
+
+        Set<String> offered = offeredByGame.computeIfAbsent(gameId, id -> new HashMap<>())
+                .computeIfAbsent(playerId, id -> new HashSet<>());
+        List<String> fresh = free.stream().filter(name -> !offered.contains(name)).toList();
+        if (fresh.isEmpty()) {
+            offered.clear();
+            fresh = free;
+        }
+        String suggestion = fresh.get(random.nextInt(fresh.size()));
+        offered.add(suggestion);
+        suggestions.put(playerId, suggestion);
+        publishRobotNames(room);
+        return suggestion;
+    }
+
+    /** Tells everyone in the lobby which robot names are saved or offered, so no two players end up with the same one. */
+    private void publishRobotNames(GameRoom room) {
+        messagingTemplate.convertAndSend("/topic/room/" + room.gameId() + "/robot-names", reservedRobotNames(room));
+    }
+
+    public synchronized List<ReservedRobotName> reservedRobotNames(GameRoom room) {
+        var suggestions = suggestionsFor(room.gameId());
+        var reserved = new ArrayList<ReservedRobotName>();
+        for (RoomPlayer player : room.players()) {
+            reserved.add(new ReservedRobotName(player.playerId(), player.robotName()));
+            if (suggestions.containsKey(player.playerId())) {
+                reserved.add(new ReservedRobotName(player.playerId(), suggestions.get(player.playerId())));
+            }
+        }
+        return reserved;
+    }
+
+    private Map<String, String> suggestionsFor(UUID gameId) {
+        return suggestionsByGame.computeIfAbsent(gameId, id -> new HashMap<>());
+    }
+
+    /** A name is taken when another player has saved it or has it as their pending suggestion. */
+    private boolean isReservedByAnother(GameRoom room, String playerId, String name) {
+        var suggestions = suggestionsFor(room.gameId());
+        return room.players().stream()
+                .filter(player -> !player.playerId().equals(playerId))
+                .anyMatch(player -> name.equalsIgnoreCase(player.robotName())
+                        || name.equalsIgnoreCase(suggestions.get(player.playerId())));
+    }
+
+    private String defaultRobotName(List<RoomPlayer> players) {
+        return DEFAULT_ROBOT_NAMES.stream()
+                .filter(name -> players.stream().noneMatch(player -> name.equalsIgnoreCase(player.robotName())))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    public synchronized GameRoom setMaxPlayers(UUID gameId, String playerId, int maxPlayers) {
+        GameRoom room = getRoom(gameId, playerId);
+        requireWaiting(room);
+
+        if (!room.hostPlayerId().equals(playerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can change the player limit.");
+        }
+        if (room.training()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Training rooms are solo only.");
+        }
+        requireValidLimit(maxPlayers);
+        if (maxPlayers < room.players().size()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, room.players().size() + " players already joined.");
+        }
+
+        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), room.players(),
+                room.status(), room.training(), room.mapId(), maxPlayers);
+        roomsByCode.put(room.roomCode(), updated);
+        return updated;
+    }
+
+    private void requireValidLimit(int maxPlayers) {
+        if (maxPlayers < GameRoom.MIN_PLAYERS || maxPlayers > GameRoom.MAX_PLAYERS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Player limit must be between " + GameRoom.MIN_PLAYERS + " and " + GameRoom.MAX_PLAYERS + ".");
+        }
     }
 
     private void requireWaiting(GameRoom room) {

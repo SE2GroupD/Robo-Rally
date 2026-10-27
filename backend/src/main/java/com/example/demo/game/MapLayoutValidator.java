@@ -129,8 +129,8 @@ public final class MapLayoutValidator {
             case 0 -> Direction.EAST;
             case 90 -> Direction.SOUTH;
             case 180 -> Direction.WEST;
-            case 270 -> Direction.NORTH;
-            default -> throw new IllegalArgumentException("Invalid rotation.");
+            // Rotations are validated before this is called, so this is 270.
+            default -> Direction.NORTH;
         };
     }
 

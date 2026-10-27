@@ -1,17 +1,45 @@
 import { useState } from 'react';
 import { roomStartBlockReason } from '../data/roomReadiness';
-import { startRoom, setRoomVisibility, selectRobot, updateRoomSetup, RoomRequestError } from '../api/gameApi';
+import {
+  startRoom,
+  setRoomVisibility,
+  setMaxPlayers,
+  selectRobot,
+  setRobotName,
+  suggestRobotName as requestRobotName,
+  updateRoomSetup,
+  RoomRequestError,
+  type JoinedRoom,
+} from '../api/roomApi';
 import type { useRoomSession } from './useRoomSession';
+import { useRobotNamePool } from './useRobotNamePool';
 
 export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
   const { room, runAction, setError } = session;
   const [setupError, setSetupError] = useState('');
+  const [robotNameError, setRobotNameError] = useState('');
   const isHost = room.playerId === room.hostPlayerId;
-  const selectedAvatarId = room.players.find((player) => player.playerId === room.playerId)?.avatarId ?? null;
+  const currentPlayer = room.players.find((player) => player.playerId === room.playerId);
+  const selectedAvatarId = currentPlayer?.avatarId ?? null;
+  const robotName = currentPlayer?.robotName ?? '';
+  const livePool = useRobotNamePool(room.gameId);
+  // Combine the last room refresh with live updates; a name only counts as taken when another player holds it.
+  const takenRobotNames = [
+    ...new Set(
+      [...(room.reservedRobotNames ?? []), ...livePool, ...room.players]
+        .filter((entry) => entry.playerId !== room.playerId && entry.robotName)
+        .map((entry) => entry.robotName as string),
+    ),
+  ];
   const takenAvatarIds = room.players
     .filter((player) => player.playerId !== room.playerId && player.avatarId !== null)
     .map((player) => player.avatarId as number);
   const startBlockReason = roomStartBlockReason(room.players);
+  // Updates the current player in a preview of the room.
+  const withMe = (current: JoinedRoom, change: Partial<JoinedRoom['players'][number]>) => ({
+    ...current,
+    players: current.players.map((player) => (player.playerId === current.playerId ? { ...player, ...change } : player)),
+  });
   const start = () => {
     if (!isHost || startBlockReason) return;
     return runAction(
@@ -24,6 +52,21 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     return runAction(
       () => setRoomVisibility(room, publicRoom),
       () => setError('Could not change room visibility. Please try again.'),
+      (current) => ({ ...current, publicRoom }),
+    );
+  };
+  const changeMaxPlayers = (maxPlayers: number) => {
+    if (maxPlayers === room.maxPlayers) return;
+    return runAction(
+      () => setMaxPlayers(room, maxPlayers),
+      (cause) => {
+        setError(
+          cause instanceof RoomRequestError && cause.status === 409
+            ? 'The limit cannot be lower than the players already in the room.'
+            : 'Could not change the player limit. Please try again.',
+        );
+      },
+      (current) => ({ ...current, maxPlayers }),
     );
   };
   const chooseRobot = (avatarId: number) =>
@@ -36,7 +79,32 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
             : 'Could not select robot. Please try again.',
         );
       },
+      (current) => withMe(current, { avatarId }),
     );
+  const renameRobot = (name: string) => {
+    setRobotNameError('');
+    return runAction(
+      () => setRobotName(room, name),
+      (cause) => {
+        const status = cause instanceof RoomRequestError ? cause.status : 0;
+        setRobotNameError(
+          status === 400
+            ? 'Robot name must be 1 to 20 characters.'
+            : status === 409
+              ? 'Another robot in this room already has that name.'
+              : 'Could not rename your robot. Please try again.',
+        );
+      },
+    );
+  };
+  const suggestRobotName = async () => {
+    setRobotNameError('');
+    try {
+      return await requestRobotName(room);
+    } catch {
+      setRobotNameError('Could not suggest a name. Please try again.');
+    }
+  };
   const updateSetup = (
     action: 'map' | 'start-tile',
     value: { mapId: string } | { mapId: string; position: { x: number; y: number } | null },
@@ -51,17 +119,28 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
             : 'Could not update your selection. Please try again.',
         );
       },
+      (current) =>
+        'position' in value
+          ? withMe(current, { startPosition: value.position })
+          : // A new map clears everyone's start tile.
+            { ...current, mapId: value.mapId, players: current.players.map((player) => ({ ...player, startPosition: null })) },
     );
   };
   return {
     isHost,
     selectedAvatarId,
     takenAvatarIds,
+    robotName,
+    robotNameError,
+    takenRobotNames,
+    suggestRobotName,
     setupError,
     startBlockReason,
     start,
     changeVisibility,
+    changeMaxPlayers,
     chooseRobot,
+    renameRobot,
     updateSetup,
   };
 }

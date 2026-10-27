@@ -11,9 +11,11 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
   const token = data?.session?.token;
 
   useEffect(() => {
-    if (!token) return;
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+    if (!token || !apiBaseUrl) return;
 
-    const socketUrl = `${import.meta.env.VITE_API_BASE_URL}/api/ws-roborally`;
+    // VITE_API_BASE_URL already ends in /api.
+    const socketUrl = `${apiBaseUrl.replace(/\/$/, '')}/ws-roborally`;
 
     const client = new Client({
       webSocketFactory: () => new SockJS(socketUrl),

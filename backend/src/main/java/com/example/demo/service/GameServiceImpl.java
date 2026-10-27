@@ -4,6 +4,7 @@ import com.example.demo.dto.BoardStateDto;
 import com.example.demo.dto.CheckpointProgressDto;
 import com.example.demo.dto.PlayerHandDto;
 import com.example.demo.dto.ProgramRegisterDto;
+import com.example.demo.dto.PendingChoiceDto;
 import com.example.demo.dto.PhaseStepDto;
 import com.example.demo.dto.RegisterStepDto;
 import com.example.demo.dto.RobotStateDto;
@@ -14,7 +15,7 @@ import com.example.demo.game.GameBoard;
 import com.example.demo.game.GameSession;
 import com.example.demo.game.MovementResolver;
 import com.example.demo.game.ProgrammingDeck;
-import com.example.demo.game.Robot;
+import com.example.demo.game.RoundResolution;
 import com.example.demo.model.CardType;
 import com.example.demo.model.Direction;
 import com.example.demo.model.GameRoom;
@@ -119,28 +120,49 @@ public class GameServiceImpl implements GameService {
             deck.discardRemainingHand(registers); // validates against the hand, throws if invalid
             session.submitRegisters(playerId, registers);
             if (session.allPlayersHaveSubmitted()) {
-                resolveRound(session);
+                startRound(session);
             }
         }
     }
 
+    @Override
+    public void chooseAction(UUID gameId, String playerId, CardType choice) {
+        GameSession session = sessionFor(gameId, playerId);
+        synchronized (session) {
+            RoundResolution round = session.getActiveRound();
+            if (round == null) {
+                throw new IllegalStateException("There is no choice to make right now.");
+            }
+            round.choose(session.getRobots().get(playerId), choice);
+            continueRound(session);
+        }
+    }
+
     /** Must be called while holding the session lock. */
-    private void resolveRound(GameSession session) {
-        List<RobotStateDto> starting = robotStates(session);
-        Map<Robot, List<CardType>> input = session.buildResolutionInput();
-        List<RegisterStepDto> steps = new ArrayList<>();
+    private void startRound(GameSession session) {
+        RoundResolution round = new RoundResolution(session.buildResolutionInput());
+        session.startResolution(round, new TurnResolutionDto(session.getRound(), robotStates(session), List.of()));
+        continueRound(session);
+    }
 
+    /**
+     * Resolves registers until the round ends or stops for a choice, adding the
+     * new steps to the replay. Must be called while holding the session lock.
+     */
+    private void continueRound(GameSession session) {
+        RoundResolution round = session.getActiveRound();
+        TurnResolutionDto soFar = session.getLastResolution();
         Map<Integer, List<PhaseStepDto>> phasesByRegister = new TreeMap<>();
-        AtomicReference<List<RobotStateDto>> previous = new AtomicReference<>(starting);
+        AtomicReference<List<RobotStateDto>> previous = new AtomicReference<>(robotStates(session));
 
-        movementResolver.resolveRound(session.getBoard(), input, (registerNumber, phase, cardsPlayed) -> {
+        movementResolver.advance(session.getBoard(), round, (registerNumber, phase, cardsPlayed) -> {
             if (phase == ResolutionPhase.GEAR) {
                 session.claimCheckpointsForRobots();
             }
             List<RobotStateDto> now = robotStates(session);
             // Always keep the CARD phase; keep later phases only if something moved or turned.
             if (phase == ResolutionPhase.CARD || !now.equals(previous.get())) {
-                List<RobotStepDto> robotSteps = input.keySet().stream()
+                List<RobotStepDto> robotSteps = round.getProgrammed().keySet().stream()
                         .map(r -> new RobotStepDto(
                                 r.getPlayerId(),
                                 cardsPlayed.get(r),
@@ -153,13 +175,35 @@ public class GameServiceImpl implements GameService {
                 previous.set(now);
             }
         }, () -> !session.hasWinner());
+
+        List<RegisterStepDto> steps = new ArrayList<>(soFar.steps());
         phasesByRegister.forEach((registerNumber, phases) -> steps.add(new RegisterStepDto(registerNumber, phases)));
+        TurnResolutionDto resolution = new TurnResolutionDto(soFar.round(), soFar.startingRobots(), steps);
+        if (!round.isFinished()) {
+            session.showResolutionSoFar(resolution);
+            return;
+        }
 
         // Played cards go to the discard pile here (prepareForNextRound) - and only here.
         for (String playerId : session.getRobots().keySet()) {
             session.getDeck(playerId).prepareForNextRound();
         }
-        session.finishRound(new TurnResolutionDto(session.getRound(), starting, steps));
+        session.finishRound(resolution);
+    }
+
+    private List<PendingChoiceDto> pendingChoices(GameSession session) {
+        RoundResolution round = session.getActiveRound();
+        if (round == null) return List.of();
+        return round.waitingFor().stream()
+                .map(robot -> {
+                    CardType card = round.cardToChoose(robot);
+                    return new PendingChoiceDto(
+                            robot.getPlayerId(),
+                            round.getNextRegister(),
+                            card,
+                            RoundResolution.CHOICES.get(card));
+                })
+                .toList();
     }
 
     @Override
@@ -182,6 +226,7 @@ public class GameServiceImpl implements GameService {
                     totalCheckpoints(board),
                     winner(session),
                     session.getLastResolution(),
+                    pendingChoices(session),
                     board.getLayout());
         }
     }
@@ -193,8 +238,10 @@ public class GameServiceImpl implements GameService {
         synchronized (session) {
             session.removePlayer(playerId);
             // The leaver may have been the only one we were waiting for.
-            if (session.allPlayersHaveSubmitted()) {
-                resolveRound(session);
+            if (session.getActiveRound() != null) {
+                continueRound(session);
+            } else if (session.allPlayersHaveSubmitted()) {
+                startRound(session);
             }
         }
     }

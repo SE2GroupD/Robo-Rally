@@ -17,6 +17,6 @@ public record PublicRoomResponse(
                 .map(player -> player.playerName())
                 .findFirst()
                 .orElse("Unknown host");
-        return new PublicRoomResponse(room.gameId(), publicRoom.roomName(), hostName, room.players().size(), 6);
+        return new PublicRoomResponse(room.gameId(), publicRoom.roomName(), hostName, room.players().size(), room.maxPlayers());
     }
 }

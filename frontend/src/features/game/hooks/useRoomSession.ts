@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../api/gameApi';
+import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../api/roomApi';
 
 interface RoomSessionOptions {
   initialRoom: JoinedRoom;
@@ -60,12 +60,19 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
     };
   }, [gameId, playerId, closed]);
 
-  async function runAction(action: () => Promise<JoinedRoom | void>, onError: (cause: unknown) => void) {
+  /** `preview` shows the expected result right away; it is rolled back if the server refuses. */
+  async function runAction(
+    action: () => Promise<JoinedRoom | void>,
+    onError: (cause: unknown) => void,
+    preview?: (current: JoinedRoom) => JoinedRoom,
+  ) {
     if (actionPending.current || closed) return;
     actionPending.current = true;
     revision.current += 1;
     setBusy(true);
     setError('');
+    const previous = room;
+    if (preview) setRoom(preview(room));
     try {
       const updated = await action();
       if (updated) {
@@ -73,6 +80,7 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
         onRoomChange?.(updated);
       }
     } catch (cause) {
+      setRoom(previous);
       if (cause instanceof RoomRequestError && [403, 404].includes(cause.status)) setClosed(true);
       else onError(cause);
     } finally {

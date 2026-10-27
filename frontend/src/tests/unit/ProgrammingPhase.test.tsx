@@ -192,3 +192,30 @@ it('shows server draw/discard counts beside the hand and refreshes them with the
   );
   expect(within(screen.getByRole('region', { name: 'Draw pile' })).getByText('1 card')).toBeInTheDocument();
 });
+
+it('moves keyboard focus to the registers once the hand is empty', async () => {
+  vi.mocked(fetchPlayerHand).mockResolvedValue({
+    cards: cards.slice(0, 5),
+    drawPileCount: 0,
+    discardPileCount: 0,
+    playerId: '',
+    lockedRegisters: [],
+    isLockedIn: false,
+  });
+  const user = userEvent.setup();
+  render(<ProgrammingPhase roomId="room" round={1} />);
+  await handSlot(1).findByRole('button');
+  for (let slot = 1; slot <= 5; slot++) {
+    act(() => handSlot(slot).getByRole('button').focus());
+    await user.keyboard('{Enter}');
+  }
+  await waitFor(() => expect(programSlot(1).getByRole('button')).toHaveFocus());
+});
+
+it('shows a pending action in place of the hand while keeping the registers in view', async () => {
+  render(<ProgrammingPhase roomId="room" round={1} pendingAction={<p>Choose your turn</p>} />);
+
+  expect(await screen.findByText('Choose your turn')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Your hand and piles' })).not.toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Program Register' })).toBeInTheDocument();
+});

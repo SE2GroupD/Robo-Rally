@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.service.GameService;
+import com.example.demo.service.MapLayoutService;
 import com.example.demo.service.PublicRoomService;
 import com.example.demo.service.PublicRoomServiceImpl;
 import com.example.demo.service.RoomService;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -17,7 +19,14 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -28,6 +37,7 @@ class RoomControllerTests {
         private RoomService service;
         private GameService gameService;
         private PublicRoomService publicRoomService;
+        private SimpMessagingTemplate messagingTemplate;
         private final String hostId = "host-123";
         private final String guestId = "guest-456";
 
@@ -35,7 +45,8 @@ class RoomControllerTests {
 
         @BeforeEach
         void setUp() {
-                service = new RoomServiceImpl();
+                messagingTemplate = mock(SimpMessagingTemplate.class);
+                service = new RoomServiceImpl(new MapLayoutService(), messagingTemplate);
                 publicRoomService = new PublicRoomServiceImpl(service);
                 gameService = mock(GameService.class);
 
@@ -203,25 +214,20 @@ class RoomControllerTests {
         }
 
         @Test
-        void standaloneStartSelectionRemainsCompatibleAndReportsOccupancy() throws Exception {
-                var room = service.createRoom("Host", hostId, "classic_start");
+        void startSelectionReportsOccupancy() throws Exception {
+                var room = service.createRoom("Host", hostId);
                 currentMockSubject = hostId;
 
                 mvc.perform(post("/api/games/" + room.gameId() + "/start-tile")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"x\":1,\"y\":2}"))
+                                .content("{\"mapId\":\"extra-crispy\",\"position\":{\"x\":0,\"y\":3}}"))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.players[0].startPosition.y").value(2))
-                        .andExpect(jsonPath("$.startBoardConfig[?(@.y == 2)].occupyingPlayerId").value(hostId));
-
-                mvc.perform(post("/api/games/" + room.gameId() + "/start-tile")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"x\":1.5,\"y\":2}"))
-                        .andExpect(status().isBadRequest());
+                        .andExpect(jsonPath("$.players[0].startPosition.y").value(3))
+                        .andExpect(jsonPath("$.startBoardConfig[?(@.y == 3)].occupyingPlayerId").value(hostId));
         }
 
         @Test
-        void catalogRoomsRejectLegacySelectionsWithoutAMapId() throws Exception {
+        void selectionsWithoutAMapIdAreRejected() throws Exception {
                 var room = service.createRoom("Host", hostId);
                 currentMockSubject = hostId;
 
@@ -231,12 +237,12 @@ class RoomControllerTests {
                         .andExpect(status().isConflict());
         }
     @Test
-    void selectStartTileReturnsUpdatedRoom() throws Exception {
-        var room = service.createRoom("Host", hostId, "classic_start");
+    void selectStartReturnsUpdatedRoom() throws Exception {
+        var room = service.createRoom("Host", hostId);
         currentMockSubject = hostId;
         mvc.perform(post("/api/games/" + room.gameId() + "/start-tile")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"x\":1,\"y\":1}"))
+                .content("{\"mapId\":\"extra-crispy\",\"position\":{\"x\":1,\"y\":1}}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.players[0].startPosition.x").value(1))
                 .andExpect(jsonPath("$.players[0].startPosition.y").value(1));
@@ -268,19 +274,22 @@ class RoomControllerTests {
     @Test
     void listsAndJoinsPublicRooms() throws Exception {
         currentMockSubject = hostId;
-        String publicRoomJson = mvc.perform(post("/api/games/public")
+        String publicRoomJson = mvc.perform(post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"playerName\":\"Host\",\"roomName\":\"Morning Shift\"}"))
+                        .content("{\"playerName\":\"Host\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.mapId").value("extra-crispy"))
                 .andExpect(jsonPath("$.startBoardConfig.length()").value(6))
                 .andReturn().getResponse().getContentAsString();
         String gameId = com.jayway.jsonpath.JsonPath.read(publicRoomJson, "$.gameId");
+        mvc.perform(put("/api/games/" + gameId + "/visibility")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"publicRoom\":true}"))
+                .andExpect(status().isOk());
 
         mvc.perform(get("/api/games/public"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].gameId").value(gameId))
-                .andExpect(jsonPath("$[0].roomName").value("Morning Shift"))
+                .andExpect(jsonPath("$[0].roomName").value("Host's battle room"))
                 .andExpect(jsonPath("$[0].hostPlayerName").value("Host"))
                 .andExpect(jsonPath("$[0].playerCount").value(1))
                 .andExpect(jsonPath("$[0].maxPlayers").value(6));
@@ -295,4 +304,189 @@ class RoomControllerTests {
                 .andExpect(jsonPath("$.players.length()").value(2));
     }
 
+        @Test
+        void guestLeavingRemovesOnlyTheirRobot() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                service.joinRoom(room.roomCode(), "Guest", guestId);
+                currentMockSubject = guestId;
+
+                mvc.perform(post("/api/games/" + room.gameId() + "/leave"))
+                        .andExpect(status().isNoContent());
+
+                verify(gameService).removePlayer(room.gameId(), guestId);
+                verify(gameService, never()).endGame(room.gameId());
+                currentMockSubject = hostId;
+                mvc.perform(get("/api/games/" + room.gameId()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.players.length()").value(1));
+        }
+
+        @Test
+        void hostLeavingEndsTheGame() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                currentMockSubject = hostId;
+
+                mvc.perform(post("/api/games/" + room.gameId() + "/leave"))
+                        .andExpect(status().isNoContent());
+
+                verify(gameService).endGame(room.gameId());
+                verify(gameService, never()).removePlayer(room.gameId(), hostId);
+        }
+
+        @Test
+        void robotSelectionEndpointUsesAuthenticatedIdentity() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                service.joinRoom(room.roomCode(), "Guest", guestId);
+                currentMockSubject = guestId;
+
+                mvc.perform(post("/api/games/" + room.gameId() + "/robot")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"avatarId\":4}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.playerId").value(guestId))
+                        .andExpect(jsonPath("$.players[0].avatarId").isEmpty())
+                        .andExpect(jsonPath("$.players[1].avatarId").value(4));
+        }
+
+        @Test
+        void robotNameEndpointRenamesOnlyTheAuthenticatedPlayersRobot() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                service.joinRoom(room.roomCode(), "Guest", guestId);
+                currentMockSubject = guestId;
+                // Joining already told the lobby; only count the rename below.
+                clearInvocations(messagingTemplate);
+
+                mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"robotName\":\" Smash Bot \"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.players[0].robotName").value("Hammer Bot"))
+                        .andExpect(jsonPath("$.players[1].playerName").value("Guest"))
+                        .andExpect(jsonPath("$.players[1].robotName").value("Smash Bot"));
+                verify(messagingTemplate).convertAndSend(eq("/topic/room/" + room.gameId() + "/robot-names"), anyList());
+                mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"robotName\":\"   \"}"))
+                        .andExpect(status().isBadRequest());
+                mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"robotName\":\"HAMMER BOT\"}"))
+                        .andExpect(status().isConflict());
+        }
+
+        @Test
+        void suggestedNamesComeFromTheSharedPoolAndAreBroadcastToTheLobby() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                String topic = "/topic/room/" + room.gameId() + "/robot-names";
+                currentMockSubject = guestId;
+                mvc.perform(post("/api/games/join")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Guest\"}"))
+                        .andExpect(status().isOk());
+
+                var result = mvc.perform(post("/api/games/" + room.gameId() + "/robot-name/suggestion"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.robotName").isString())
+                        .andReturn();
+                String suggestion = com.jayway.jsonpath.JsonPath.read(result.getResponse().getContentAsString(), "$.robotName");
+                assertTrue(com.example.demo.model.RobotNamePool.NAMES.contains(suggestion));
+
+                currentMockSubject = hostId;
+                mvc.perform(get("/api/games/" + room.gameId()))
+                        .andExpect(jsonPath("$.reservedRobotNames[0].robotName").value("Hammer Bot"))
+                        .andExpect(jsonPath("$.reservedRobotNames[2].playerId").value(guestId))
+                        .andExpect(jsonPath("$.reservedRobotNames[2].robotName").value(suggestion));
+                mvc.perform(put("/api/games/" + room.gameId() + "/robot-name")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"robotName\":\"" + suggestion + "\"}"))
+                        .andExpect(status().isConflict());
+
+                currentMockSubject = guestId;
+                mvc.perform(post("/api/games/" + room.gameId() + "/leave")).andExpect(status().isNoContent());
+                // Join, suggestion and leave each tell the lobby.
+                verify(messagingTemplate, times(3)).convertAndSend(eq(topic), anyList());
+        }
+
+        @Test
+        void hostCanSwitchTheMap() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                currentMockSubject = hostId;
+
+                mvc.perform(post("/api/games/" + room.gameId() + "/map")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"mapId\":\"burnout\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.mapId").value("burnout"))
+                        .andExpect(jsonPath("$.startBoardConfig.length()").value(6));
+        }
+
+
+        @Test
+        void hostSetsThePlayerLimitAndFullRoomsReturnARoomFullError() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                currentMockSubject = hostId;
+
+                mvc.perform(get("/api/games/" + room.gameId()))
+                        .andExpect(jsonPath("$.maxPlayers").value(6));
+                mvc.perform(put("/api/games/" + room.gameId() + "/max-players")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                        .andExpect(status().isBadRequest());
+                mvc.perform(put("/api/games/" + room.gameId() + "/max-players")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"maxPlayers\":2}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.maxPlayers").value(2));
+
+                currentMockSubject = guestId;
+                mvc.perform(post("/api/games/join")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Guest\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.maxPlayers").value(2));
+
+                currentMockSubject = "late";
+                mvc.perform(post("/api/games/join")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Late\"}"))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.error").value("ROOM_FULL"))
+                        .andExpect(jsonPath("$.message").value("This room is full (2 / 2)."))
+                        .andExpect(jsonPath("$.playerCount").value(2))
+                        .andExpect(jsonPath("$.maxPlayers").value(2));
+
+                currentMockSubject = hostId;
+                mvc.perform(put("/api/games/" + room.gameId() + "/visibility")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"publicRoom\":true}"))
+                        .andExpect(status().isOk());
+                mvc.perform(get("/api/games/public"))
+                        .andExpect(jsonPath("$[0].playerCount").value(2))
+                        .andExpect(jsonPath("$[0].maxPlayers").value(2));
+                currentMockSubject = "late";
+                mvc.perform(post("/api/games/public/" + room.gameId() + "/join")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Late\"}"))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.error").value("ROOM_FULL"));
+        }
+
+        @Test
+        void createRoomUsesTheChosenPlayerLimit() throws Exception {
+                currentMockSubject = hostId;
+                mvc.perform(post("/api/games")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Host\",\"maxPlayers\":4}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.maxPlayers").value(4));
+                mvc.perform(post("/api/games")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Host\"}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.maxPlayers").value(6));
+                mvc.perform(post("/api/games")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerName\":\"Host\",\"maxPlayers\":7}"))
+                        .andExpect(status().isBadRequest());
+        }
 }

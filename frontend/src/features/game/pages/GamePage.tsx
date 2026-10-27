@@ -9,13 +9,14 @@ import { Map } from '../components/map/Map';
 import { ProgrammingPhase } from '../components/programming/ProgrammingPhase';
 import { RaceProgress } from '../components/gameplay/race-progress/RaceProgress';
 import { RoundStatus } from '../components/gameplay/RoundStatus';
+import { RoutineChoice } from '../components/gameplay/RoutineChoice';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
 import { Navigate } from 'react-router-dom';
 import { Button } from '../../../foundation/components/button/Button';
 
-import type { JoinedRoom } from '../api/gameApi';
+import type { JoinedRoom } from '../api/roomApi';
 
 interface GamePageProps {
   room: JoinedRoom | null;
@@ -31,7 +32,7 @@ export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageP
   if (!room && !isStarting && !error) return <Navigate to="/main-menu" replace />;
 
   return (
-    <div className="flex h-dvh flex-col bg-factory-bg text-white">
+    <div className="game-enter flex h-dvh flex-col bg-factory-bg text-white">
       {isStarting && <output className="m-0">Starting game…</output>}
       {error && (
         <>
@@ -62,6 +63,10 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
     room.playerId,
     state?.round,
   );
+
+  // Only once the replay has caught up, so the player sees the board as it is when deciding.
+  // It replaces the (empty, locked) hand so the whole board stays in view.
+  const myChoice = isReplaying ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
   const mapRobots = robots.map((robot) => {
     const index = Math.max(
@@ -151,6 +156,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             round={state.winner ? null : programmingRound}
             completed={Boolean(state.winner) && !isReplaying}
             onCardsLocked={() => sendReadyStatus(true)}
+            pendingAction={myChoice && <RoutineChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
             board={
               <Map
                 layout={state.layout}

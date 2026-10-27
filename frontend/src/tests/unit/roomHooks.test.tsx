@@ -1,0 +1,237 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type * as RoomApi from '../../features/game/api/roomApi';
+import {
+  createRoom,
+  leaveRoom,
+  RoomRequestError,
+  selectRobot,
+  setRoomVisibility,
+  startRoom,
+  updateRoomSetup,
+  type CreatedRoom,
+  type JoinedRoom,
+} from '../../features/game/api/roomApi';
+import { useRoomSetup } from '../../features/game/hooks/useRoomSetup';
+import { useRoomManager } from '../../features/game/hooks/useRoomManager';
+import type { useRoomSession } from '../../features/game/hooks/useRoomSession';
+
+vi.mock('../../features/game/api/roomApi', async (original) => ({
+  ...(await original<typeof RoomApi>()),
+  createRoom: vi.fn(),
+  leaveRoom: vi.fn(),
+  selectRobot: vi.fn(),
+  setRoomVisibility: vi.fn(),
+  startRoom: vi.fn(),
+  updateRoomSetup: vi.fn(),
+}));
+vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
+
+const room: JoinedRoom = {
+  gameId: 'g1',
+  roomCode: 'ABCDEF',
+  playerId: 'host',
+  hostPlayerId: 'host',
+  status: 'WAITING',
+  mapId: 'm1',
+  publicRoom: false,
+  players: [
+    { playerId: 'host', playerName: 'Ada', avatarId: 1, startPosition: { x: 0, y: 0 } },
+    { playerId: 'guest', playerName: 'Bob', avatarId: 2, startPosition: { x: 1, y: 0 } },
+  ],
+};
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('useRoomSetup', () => {
+  /** A session whose runAction runs the action and routes failures to onError, like the real hook. */
+  function session(current: JoinedRoom) {
+    const fake = {
+      room: current,
+      setError: vi.fn(),
+      runAction: vi.fn(async (action: () => Promise<unknown>, onError: (cause: unknown) => void) => {
+        try {
+          await action();
+        } catch (cause) {
+          onError(cause);
+        }
+      }),
+    };
+    return fake as typeof fake & ReturnType<typeof useRoomSession>;
+  }
+
+  it('describes the current player and the robots others have taken', () => {
+    const { result } = renderHook(() => useRoomSetup(session(room)));
+    expect(result.current).toMatchObject({ isHost: true, selectedAvatarId: 1, takenAvatarIds: [2], startBlockReason: null });
+  });
+
+  it('only lets the host start, and only when everyone is ready', async () => {
+    const asGuest = session({ ...room, playerId: 'guest' });
+    await renderHook(() => useRoomSetup(asGuest)).result.current.start();
+    const blocked = session({ ...room, players: [room.players[0]] });
+    await renderHook(() => useRoomSetup(blocked)).result.current.start();
+    expect(startRoom).not.toHaveBeenCalled();
+
+    const ready = session(room);
+    vi.mocked(startRoom).mockRejectedValue(new Error('nope'));
+    await renderHook(() => useRoomSetup(ready)).result.current.start();
+    expect(startRoom).toHaveBeenCalledWith(room);
+    expect(ready.setError).toHaveBeenCalledWith('Could not start. Please try again.');
+  });
+
+  it('changes visibility only when it actually changes', async () => {
+    const current = session(room);
+    const { result } = renderHook(() => useRoomSetup(current));
+
+    await result.current.changeVisibility(false);
+    expect(setRoomVisibility).not.toHaveBeenCalled();
+
+    vi.mocked(setRoomVisibility).mockRejectedValue(new Error('nope'));
+    await result.current.changeVisibility(true);
+    expect(setRoomVisibility).toHaveBeenCalledWith(room, true);
+    expect(current.setError).toHaveBeenCalledWith('Could not change room visibility. Please try again.');
+  });
+
+  it.each([
+    [new RoomRequestError('taken', 409), 'That robot has already been selected.'],
+    [new Error('offline'), 'Could not select robot. Please try again.'],
+  ])('explains a failed robot choice (%s)', async (cause, message) => {
+    const current = session(room);
+    vi.mocked(selectRobot).mockRejectedValue(cause);
+    await renderHook(() => useRoomSetup(current)).result.current.chooseRobot(3);
+    expect(selectRobot).toHaveBeenCalledWith(room, 3);
+    expect(current.setError).toHaveBeenCalledWith(message);
+  });
+
+  it.each([
+    [
+      new RoomRequestError('conflict', 409),
+      'The tile is taken or the setup changed. Choose an available tile after the room refreshes.',
+    ],
+    [new Error('offline'), 'Could not update your selection. Please try again.'],
+  ])('explains a failed map or tile change (%s)', async (cause, message) => {
+    vi.mocked(updateRoomSetup).mockRejectedValue(cause);
+    const { result } = renderHook(() => useRoomSetup(session(room)));
+
+    await act(() => result.current.updateSetup('start-tile', { mapId: 'm1', position: { x: 2, y: 0 } }));
+    expect(updateRoomSetup).toHaveBeenCalledWith(room, 'start-tile', { mapId: 'm1', position: { x: 2, y: 0 } });
+    expect(result.current.setupError).toBe(message);
+  });
+});
+
+describe('useRoomManager', () => {
+  const created: CreatedRoom = { ...room, players: [room.players[0]], status: 'WAITING' };
+  const started: JoinedRoom = { ...created, status: 'STARTED' };
+
+  function manager(username = 'Ada', pathname = '/main-menu') {
+    const navigate = vi.fn();
+    const hook = renderHook((props: { pathname: string }) => useRoomManager({ username, pathname: props.pathname, navigate }), {
+      initialProps: { pathname },
+    });
+    return { ...hook, navigate };
+  }
+
+  it('starts a solo training game once, even if asked twice', async () => {
+    vi.mocked(createRoom).mockResolvedValue(created);
+    vi.mocked(startRoom).mockResolvedValue(started);
+    const { result, navigate } = manager();
+
+    await act(() => Promise.all([result.current.startSoloGame(), result.current.startSoloGame()]));
+    expect(createRoom).toHaveBeenCalledTimes(1);
+    expect(createRoom).toHaveBeenCalledWith('Ada', true);
+    expect(navigate).toHaveBeenCalledWith('/game');
+    expect(result.current.activeRoom).toEqual(started);
+
+    // A running solo game is reused.
+    await act(() => result.current.startSoloGame());
+    expect(createRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it('cleans up a half-created solo room when starting fails', async () => {
+    vi.mocked(createRoom).mockResolvedValue(created);
+    vi.mocked(startRoom).mockRejectedValue(new Error('boom'));
+    vi.mocked(leaveRoom).mockRejectedValue(new Error('also boom'));
+    const { result } = manager();
+
+    await act(() => result.current.startSoloGame());
+    expect(leaveRoom).toHaveBeenCalledWith(created);
+    expect(result.current.soloError).toBe('Could not start the game. Please try again.');
+    expect(result.current.isStartingSolo).toBe(false);
+  });
+
+  it('reports a solo game that could not even be created', async () => {
+    vi.mocked(createRoom).mockRejectedValue(new Error('boom'));
+    const { result } = manager();
+    await act(() => result.current.startSoloGame());
+    expect(leaveRoom).not.toHaveBeenCalled();
+    expect(result.current.soloError).toBe('Could not start the game. Please try again.');
+  });
+
+  it('does nothing for a player without a name', async () => {
+    const { result, navigate } = manager('');
+    await act(() => result.current.startSoloGame());
+    await act(() => result.current.createHostRoom(4));
+    expect(navigate).not.toHaveBeenCalled();
+    expect(createRoom).not.toHaveBeenCalled();
+  });
+
+  it('hosts a battle room once and reports failures', async () => {
+    vi.mocked(createRoom).mockRejectedValueOnce(new Error('boom')).mockResolvedValue(created);
+    const { result, navigate } = manager();
+
+    act(() => result.current.hostBattle());
+    expect(navigate).toHaveBeenCalledWith('/host-battle');
+    expect(createRoom).not.toHaveBeenCalled();
+
+    await act(() => result.current.createHostRoom(4));
+    expect(createRoom).toHaveBeenCalledWith('Ada', false, 4);
+    expect(result.current.roomError).toBe('Could not create a room. Please try again.');
+
+    await act(() => Promise.all([result.current.createHostRoom(4), result.current.createHostRoom(4)]));
+    expect(result.current.hostRoom).toEqual(created);
+    await act(() => result.current.createHostRoom(4));
+    expect(createRoom).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the active room when the player navigates away from it', async () => {
+    vi.mocked(createRoom).mockResolvedValue(created);
+    vi.mocked(leaveRoom).mockRejectedValue(new Error('offline'));
+    const { result, rerender } = manager('Ada', '/host-battle');
+    await act(() => result.current.createHostRoom(6));
+
+    rerender({ pathname: '/main-menu' });
+    await waitFor(() => expect(result.current.activeRoom).toBeNull());
+    expect(leaveRoom).toHaveBeenCalledWith(created);
+  });
+
+  it('leaves the room in the background when the tab is closed', async () => {
+    vi.mocked(createRoom).mockResolvedValue(created);
+    vi.mocked(leaveRoom).mockRejectedValue(new Error('offline'));
+    const { result, unmount } = manager('Ada', '/host-battle');
+    await act(() => result.current.createHostRoom(6));
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(leaveRoom).toHaveBeenCalledWith(created, { keepalive: true });
+    unmount();
+  });
+
+  it('leaves explicitly, tolerating server errors, and returns to the menu', async () => {
+    vi.mocked(createRoom).mockResolvedValue(created);
+    vi.mocked(leaveRoom).mockRejectedValue(new Error('offline'));
+    const { result, navigate } = manager('Ada', '/host-battle');
+
+    await act(() => result.current.leaveActiveRoom());
+    expect(leaveRoom).not.toHaveBeenCalled();
+
+    await act(() => result.current.createHostRoom(6));
+    await act(() => result.current.leaveActiveRoom());
+    expect(leaveRoom).toHaveBeenCalledWith(created);
+    expect(result.current.activeRoom).toBeNull();
+
+    act(() => result.current.joinPublicRoom(room));
+    expect(result.current.joinedRoom).toEqual(room);
+    expect(navigate).toHaveBeenCalledWith('/join-battle');
+    act(() => result.current.returnToMenu());
+    expect(result.current.activeRoom).toBeNull();
+    expect(navigate).toHaveBeenLastCalledWith('/main-menu');
+  });
+});

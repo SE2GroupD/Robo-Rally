@@ -182,3 +182,8 @@ it('places a live robot using global coordinates across the board seam', () => {
   expect(screen.getByRole('region', { name: 'Start board start' })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Game board game-1' })).toBeInTheDocument();
 });
+
+it('finds the start board wherever it is listed', () => {
+  expect(errorsFor(game, start)).toBe('');
+  expect(errorsFor({ ...game, id: 'wrong-edge', y: -10, x: 0 }, start, game)).toContain('only along its exit edge');
+});

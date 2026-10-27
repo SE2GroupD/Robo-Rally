@@ -1,0 +1,90 @@
+import { defaultMapLayout } from '../fixtures/mapLayouts';
+
+const getSession = vi.fn();
+vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession }) }));
+
+const fetchMock = vi.fn();
+
+/** The API client reads VITE_API_BASE_URL once at import, so each test imports a fresh copy. */
+async function loadApi(baseUrl = 'https://api.test/api/') {
+  vi.resetModules();
+  vi.stubEnv('VITE_API_BASE_URL', baseUrl);
+  return import('../../features/game/api/gameApi');
+}
+
+function reply(status: number, body?: unknown) {
+  fetchMock.mockResolvedValueOnce({ ok: status >= 200 && status < 300, status, json: async () => body });
+}
+
+const lastCall = () => {
+  const [url, init] = fetchMock.mock.calls.at(-1)!;
+  return { url: url as string, init: init as RequestInit & { headers: Record<string, string> } };
+};
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+  getSession.mockResolvedValue({ data: { session: { token: 'jwt' } } });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('game requests', () => {
+  it('fetches the hand and submits registers', async () => {
+    const api = await loadApi('https://api.test/api');
+    const hand = {
+      playerId: 'p1',
+      cards: ['MOVE_1'],
+      drawPileCount: 1,
+      discardPileCount: 0,
+      lockedRegisters: [],
+      isLockedIn: false,
+    };
+    reply(200, hand);
+    await expect(api.fetchPlayerHand('g1')).resolves.toEqual(hand);
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/hand');
+
+    reply(200);
+    await api.submitProgramRegister('g1', { registers: ['MOVE_1', 'MOVE_1', 'MOVE_1', 'MOVE_1', 'MOVE_1'] });
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/registers');
+
+    reply(500);
+    await expect(api.fetchPlayerHand('g1')).rejects.toThrow('Failed to fetch hand');
+    reply(409);
+    await expect(api.submitProgramRegister('g1', { registers: [] })).rejects.toThrow('Failed to submit registers');
+  });
+
+  it('sends a Weasel Routine choice', async () => {
+    const api = await loadApi('https://api.test/api');
+    reply(204);
+    await api.submitChoice('g1', 'TURN_RIGHT');
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/choice');
+    expect(lastCall().init).toMatchObject({ method: 'POST', body: JSON.stringify({ choice: 'TURN_RIGHT' }) });
+
+    reply(409);
+    await expect(api.submitChoice('g1', 'MOVE_1')).rejects.toThrow('Failed to submit choice');
+  });
+
+  it('fetches the board state', async () => {
+    const api = await loadApi('https://api.test/api');
+    reply(200, { round: 3 });
+    await expect(api.fetchBoardState('g1')).resolves.toEqual({ round: 3 });
+    reply(403);
+    await expect(api.fetchBoardState('g1')).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('loads and validates the map catalog', async () => {
+    const api = await loadApi();
+    reply(200, [defaultMapLayout]);
+    await expect(api.fetchMaps(new AbortController().signal)).resolves.toEqual([defaultMapLayout]);
+    expect(lastCall().url).toBe('https://api.test/api/maps');
+
+    reply(200, [{ ...defaultMapLayout, name: '' }]);
+    await expect(api.fetchMaps()).rejects.toThrow('Invalid map catalog.');
+    reply(500);
+    await expect(api.fetchMaps()).rejects.toThrow('Could not load maps.');
+  });
+});

@@ -1,5 +1,5 @@
 import { playerAvatar } from './avatars';
-import type { JoinedRoom } from '../api/gameApi';
+import type { JoinedRoom } from '../api/roomApi';
 import type { CheckpointProgressDto } from '../types/GameStateDto';
 import type { RaceStanding } from '../types/MatchResults';
 
@@ -17,6 +17,7 @@ export function rankRacePlayers(
     .map((player) => ({
       playerId: player.playerId,
       playerName: player.playerName,
+      robotName: player.robotName,
       avatarId: playerAvatar(player.playerId, players),
       completedCheckpoints: progress.get(player.playerId) ?? 0,
     }))

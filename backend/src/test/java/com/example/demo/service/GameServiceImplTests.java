@@ -1,0 +1,275 @@
+package com.example.demo.service;
+
+import com.example.demo.dto.BoardStateDto;
+import com.example.demo.dto.PlayerHandDto;
+import com.example.demo.dto.ProgramRegisterDto;
+import com.example.demo.game.GameBoard;
+import com.example.demo.model.CardType;
+import com.example.demo.model.Direction;
+import com.example.demo.model.GameRoom;
+import com.example.demo.model.Position;
+import com.example.demo.model.RoomPlayer;
+import com.example.demo.model.RoomStatus;
+import com.example.demo.model.Tile;
+import com.example.demo.model.Walls;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class GameServiceImplTests {
+
+    private final UUID gameId = UUID.randomUUID();
+    private final RoomService rooms = mock(RoomService.class);
+    private final GameServiceImpl games = new GameServiceImpl(rooms);
+
+    private final GameBoard board = walledOffCheckpoints();
+
+    /**
+     * Three spawns on the left edge. The checkpoints sit in a bottom row that a wall
+     * seals off, so random hands can never produce a winner and end the match early.
+     * Checkpoint 2 appears twice to check that totals count distinct numbers.
+     */
+    private static GameBoard walledOffCheckpoints() {
+        List<Tile> tiles = new ArrayList<>(List.of(
+                Tile.spawnPoint(0, 0), Tile.spawnPoint(0, 1), Tile.spawnPoint(0, 2),
+                Tile.checkpoint(7, 4, 1), Tile.checkpoint(6, 4, 2), Tile.checkpoint(5, 4, 2)));
+        for (int x = 0; x < 8; x++) {
+            tiles.add(Tile.withWalls(x, 3, new Walls(false, false, true, false)));
+        }
+        return new GameBoard(8, 5, tiles);
+    }
+
+    @BeforeEach
+    void setUp() {
+        when(rooms.boardFor(org.mockito.ArgumentMatchers.any())).thenReturn(board);
+    }
+
+    private GameRoom room(RoomStatus status, RoomPlayer... players) {
+        GameRoom room = new GameRoom(gameId, "ABCDEF", players[0].playerId(), List.of(players), status);
+        for (RoomPlayer player : players) {
+            when(rooms.getRoom(gameId, player.playerId())).thenReturn(room);
+        }
+        return room;
+    }
+
+    private void startedWith(String... playerIds) {
+        room(RoomStatus.STARTED, Arrays.stream(playerIds)
+                .map(id -> new RoomPlayer(id, id, 1))
+                .toArray(RoomPlayer[]::new));
+    }
+
+    private ProgramRegisterDto programFromHand(String playerId) {
+        // Leave Weasel and Sandbox Routine out so the round resolves without stopping for a choice.
+        return new ProgramRegisterDto(games.getPlayerHand(gameId, playerId).cards().stream()
+                .filter(card -> card != CardType.WEASEL_ROUTINE && card != CardType.SANDBOX_ROUTINE)
+                .limit(5)
+                .toList());
+    }
+
+    @Test
+    void gameMustHaveStarted() {
+        room(RoomStatus.WAITING, new RoomPlayer("a", "A", 1));
+
+        var error = assertThrows(IllegalStateException.class, () -> games.getBoardState(gameId, "a"));
+        assertEquals("The game has not started yet.", error.getMessage());
+    }
+
+    @Test
+    void playersStartOnTheirChosenTileOrTheNextSpawnFacingEast() {
+        room(RoomStatus.STARTED,
+                new RoomPlayer("a", "A", 1),
+                new RoomPlayer("b", "B", 2, new Position(0, 2)));
+
+        BoardStateDto state = games.getBoardState(gameId, "a");
+
+        assertEquals(gameId, state.gameId());
+        assertEquals(8, state.width());
+        assertEquals(5, state.height());
+        assertEquals(1, state.round());
+        assertEquals(2, state.totalCheckpoints());
+        assertNull(state.winner());
+        assertNull(state.lastResolution());
+        assertEquals(List.of(), state.lockedInPlayerIds());
+        assertEquals(List.of(0, 0), state.robots().stream().map(r -> r.x()).toList());
+        assertEquals(List.of(0, 2), state.robots().stream().map(r -> r.y()).toList());
+        assertTrue(state.robots().stream().allMatch(r -> r.direction() == Direction.EAST));
+        assertEquals(1, state.checkpointProgress().getFirst().nextCheckpoint());
+    }
+
+    @Test
+    void moreRobotsThanSpawnsCannotStart() {
+        startedWith("a", "b", "c", "d");
+
+        var error = assertThrows(IllegalStateException.class, () -> games.getBoardState(gameId, "a"));
+        assertTrue(error.getMessage().contains("max 3"), error.getMessage());
+    }
+
+    @Test
+    void handIsDealtOnceAndRepeatedUntilLockedIn() {
+        startedWith("a");
+
+        PlayerHandDto first = games.getPlayerHand(gameId, "a");
+        PlayerHandDto again = games.getPlayerHand(gameId, "a");
+
+        assertEquals(9, first.cards().size());
+        assertEquals(13, first.drawPileCount());
+        assertEquals(0, first.discardPileCount());
+        assertFalse(first.isLockedIn());
+        assertEquals(first, again);
+    }
+
+    @Test
+    void lockedInPlayersSeeTheirRegistersInsteadOfAHand() {
+        startedWith("a", "b");
+        ProgramRegisterDto program = programFromHand("a");
+
+        games.submitPlayerRegisters(gameId, "a", program);
+        PlayerHandDto hand = games.getPlayerHand(gameId, "a");
+
+        assertTrue(hand.isLockedIn());
+        assertEquals(List.of(), hand.cards());
+        assertEquals(program.registers(), hand.lockedRegisters());
+        assertEquals(4, hand.discardPileCount());
+        assertEquals(List.of("a"), games.getBoardState(gameId, "a").lockedInPlayerIds());
+        assertEquals(1, games.getBoardState(gameId, "a").round());
+
+        var error = assertThrows(IllegalStateException.class,
+                () -> games.submitPlayerRegisters(gameId, "a", program));
+        assertEquals("Registers are already locked in for this round.", error.getMessage());
+    }
+
+    @Test
+    void roundResolvesWhenTheLastPlayerLocksIn() {
+        startedWith("a", "b");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+
+        BoardStateDto state = games.getBoardState(gameId, "a");
+        assertEquals(2, state.round());
+        assertEquals(List.of(), state.lockedInPlayerIds());
+        assertNotNull(state.lastResolution());
+        assertEquals(1, state.lastResolution().round());
+        assertEquals(List.of(1, 2, 3, 4, 5),
+                state.lastResolution().steps().stream().map(step -> step.registerNumber()).toList());
+        assertEquals(2, state.lastResolution().startingRobots().size());
+
+        // Played and unplayed cards are all in the discard pile for the next deal.
+        PlayerHandDto next = games.getPlayerHand(gameId, "a");
+        assertFalse(next.isLockedIn());
+        assertEquals(9, next.cards().size());
+        assertEquals(9, next.discardPileCount());
+        assertEquals(4, next.drawPileCount());
+    }
+
+    @Test
+    void submissionsMustBeFiveRealCardsFromADealtHand() {
+        startedWith("a");
+        List<CardType> withNull = new ArrayList<>(List.of(
+                CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1));
+        withNull.add(null);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> games.submitPlayerRegisters(gameId, "a", new ProgramRegisterDto(List.of(CardType.MOVE_1))));
+        assertThrows(IllegalArgumentException.class,
+                () -> games.submitPlayerRegisters(gameId, "a", new ProgramRegisterDto(withNull)));
+
+        var noHand = assertThrows(IllegalStateException.class, () -> games.submitPlayerRegisters(gameId, "a",
+                new ProgramRegisterDto(List.of(CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1))));
+        assertEquals("No hand has been dealt yet.", noHand.getMessage());
+    }
+
+    @Test
+    void cardsThatWereNotDealtAreRejected() {
+        startedWith("a");
+        List<CardType> hand = games.getPlayerHand(gameId, "a").cards();
+        CardType notDealt = Arrays.stream(CardType.values()).filter(card -> !hand.contains(card)).findFirst().orElseThrow();
+        List<CardType> program = new ArrayList<>(hand.subList(0, 4));
+        program.add(notDealt);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> games.submitPlayerRegisters(gameId, "a", new ProgramRegisterDto(program)));
+        assertFalse(games.getPlayerHand(gameId, "a").isLockedIn());
+    }
+
+    @Test
+    void leavingPlayerWhoWasBeingWaitedOnTriggersResolution() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "b"); // session exists with both players
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+
+        games.removePlayer(gameId, "b");
+
+        BoardStateDto state = games.getBoardState(gameId, "a");
+        assertEquals(2, state.round());
+        assertEquals(List.of("a"), state.robots().stream().map(r -> r.playerId()).toList());
+    }
+
+    @Test
+    void leavingWhileOthersAreStillProgrammingDoesNotResolve() {
+        startedWith("a", "b", "c");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+
+        games.removePlayer(gameId, "b");
+
+        assertEquals(1, games.getBoardState(gameId, "a").round());
+    }
+
+    @Test
+    void removingFromAGameWithoutASessionIsANoOp() {
+        games.removePlayer(UUID.randomUUID(), "anyone");
+    }
+
+    @Test
+    void endingTheGameDiscardsItsSession() {
+        startedWith("a", "b");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+        assertEquals(2, games.getBoardState(gameId, "a").round());
+
+        games.endGame(gameId);
+
+        assertEquals(1, games.getBoardState(gameId, "a").round());
+    }
+
+    @Test
+    void readinessNeedsALiveSessionAndAKnownPlayer() {
+        startedWith("a");
+
+        var noSession = assertThrows(IllegalStateException.class, () -> games.markPlayerReady(gameId.toString(), "a", true));
+        assertTrue(noSession.getMessage().contains(gameId.toString()));
+
+        games.getBoardState(gameId, "a");
+        games.markPlayerReady(gameId.toString(), "a", true);
+        assertThrows(IllegalStateException.class, () -> games.markPlayerReady(gameId.toString(), "ghost", true));
+        assertThrows(IllegalArgumentException.class, () -> games.markPlayerReady("not-a-uuid", "a", true));
+    }
+
+    @Test
+    void sessionsAreKeptPerGame() {
+        startedWith("a");
+        UUID otherGame = UUID.randomUUID();
+        GameRoom other = new GameRoom(otherGame, "GHJKLM", "a", List.of(new RoomPlayer("a", "A", 1)), RoomStatus.STARTED);
+        when(rooms.getRoom(otherGame, "a")).thenReturn(other);
+
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+
+        assertEquals(2, games.getBoardState(gameId, "a").round());
+        assertEquals(1, games.getBoardState(otherGame, "a").round());
+        assertNotEquals(games.getBoardState(gameId, "a").gameId(), games.getBoardState(otherGame, "a").gameId());
+    }
+}

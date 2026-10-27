@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.example.demo.dto.BoardStateDto;
 import com.example.demo.dto.PlayerHandDto;
 import com.example.demo.dto.ProgramRegisterDto;
+import com.example.demo.model.CardType;
 
 import java.util.UUID;
 
@@ -13,6 +14,9 @@ public interface GameService {
 
     /** Locks in the player's registers; resolves the round when the last player locks in. */
     void submitPlayerRegisters(UUID gameId, String playerId, ProgramRegisterDto request);
+
+    /** The player's pick for the interactive card the round is waiting on. */
+    void chooseAction(UUID gameId, String playerId, CardType choice);
 
     /** Board, robots, lock-in status and the last round's replay. */
     BoardStateDto getBoardState(UUID gameId, String playerId);

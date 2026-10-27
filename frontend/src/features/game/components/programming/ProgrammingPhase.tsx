@@ -11,9 +11,18 @@ interface ProgrammingPhaseProps {
   round: number | null;
   completed?: boolean;
   onCardsLocked?: () => void; // Made optional
+  /** Takes the hand's place while the round needs something from the player (e.g. a Weasel or Sandbox Routine action). */
+  pendingAction?: ReactNode;
 }
 
-export function ProgrammingPhase({ board, roomId, round, completed = false, onCardsLocked }: ProgrammingPhaseProps) {
+export function ProgrammingPhase({
+  board,
+  roomId,
+  round,
+  completed = false,
+  onCardsLocked,
+  pendingAction,
+}: ProgrammingPhaseProps) {
   const root = useRef<HTMLDivElement>(null);
   const {
     hand,
@@ -37,8 +46,7 @@ export function ProgrammingPhase({ board, roomId, round, completed = false, onCa
       requestAnimationFrame(() => {
         const target =
           root.current?.querySelector<HTMLButtonElement>('[aria-label="Programming Hand"] button:not(:disabled)') ??
-          root.current?.querySelector<HTMLButtonElement>('[aria-label="Program Register"] button:not(:disabled)') ??
-          root.current?.querySelector<HTMLButtonElement>('button[data-ready]');
+          root.current?.querySelector<HTMLButtonElement>('[aria-label="Program Register"] button:not(:disabled)');
         target?.focus();
       });
   };
@@ -84,21 +92,23 @@ export function ProgrammingPhase({ board, roomId, round, completed = false, onCa
             isLockedIn={isLockedIn}
           />
         </section>
-        <section
-          aria-label="Your hand and piles"
-          className="flex min-h-0 min-w-0 flex-col rounded-lg border border-cyan-300/30 bg-cyan-300/5 p-3"
-        >
-          <div className="flex min-w-0 items-center gap-3 text-xs">
-            <h2 className="shrink-0 font-bold uppercase text-cyan-300">Your hand</h2>
-            <span className="truncate text-text-muted">{hand.filter(Boolean).length} cards · Select to fill a register</span>
-          </div>
-          <DrawRegister
-            cards={hand}
-            disabled={isDisabled}
-            onSelectCard={(index, keyboard) => restoreFocus(() => placeCardInRegister(index), keyboard)}
-          />
-          <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
-        </section>
+        {pendingAction ?? (
+          <section
+            aria-label="Your hand and piles"
+            className="flex min-h-0 min-w-0 flex-col rounded-lg border border-cyan-300/30 bg-cyan-300/5 p-3"
+          >
+            <div className="flex min-w-0 items-center gap-3 text-xs">
+              <h2 className="shrink-0 font-bold uppercase text-cyan-300">Your hand</h2>
+              <span className="truncate text-text-muted">{hand.filter(Boolean).length} cards · Select to fill a register</span>
+            </div>
+            <DrawRegister
+              cards={hand}
+              disabled={isDisabled}
+              onSelectCard={(index, keyboard) => restoreFocus(() => placeCardInRegister(index), keyboard)}
+            />
+            <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
+          </section>
+        )}
       </footer>
     </div>
   );

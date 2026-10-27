@@ -28,6 +28,7 @@ public class GameSession {
     private final Map<String, Boolean> readyPlayers = new HashMap<>();  
     private int round = 1;
     private TurnResolutionDto lastResolution;
+    private RoundResolution activeRound; // set while registers are being resolved
     private String winnerPlayerId;
 
     public GameSession(GameBoard board) {
@@ -37,6 +38,7 @@ public class GameSession {
     public GameBoard getBoard() { return board; }
     public int getRound() { return round; }
     public TurnResolutionDto getLastResolution() { return lastResolution; }
+    public RoundResolution getActiveRound() { return activeRound; }
     public String getWinnerPlayerId() { return winnerPlayerId; }
     public boolean hasWinner() { return winnerPlayerId != null; }
 
@@ -50,13 +52,9 @@ public class GameSession {
         nextCheckpointByPlayer.put(playerId, 1);
     }
 
-    public void addRobot(Robot robot) {
-        robots.put(robot.getPlayerId(), robot);
-        decks.put(robot.getPlayerId(), new ProgrammingDeck());
-    }
-
     public void removePlayer(String playerId) {
-        robots.remove(playerId);
+        Robot robot = robots.remove(playerId);
+        if (activeRound != null) activeRound.removeRobot(robot);
         decks.remove(playerId);
         submittedRegisters.remove(playerId);
         nextCheckpointByPlayer.remove(playerId);
@@ -131,7 +129,19 @@ public class GameSession {
         return IntStream.range(1, nextCheckpoint).boxed().toList();
     }
 
+    /** Registers start resolving; the replay so far is shown until the round ends. */
+    public void startResolution(RoundResolution round, TurnResolutionDto resolutionSoFar) {
+        activeRound = round;
+        lastResolution = resolutionSoFar;
+    }
+
+    /** The round stopped for a choice: clients replay what has resolved so far. */
+    public void showResolutionSoFar(TurnResolutionDto resolutionSoFar) {
+        lastResolution = resolutionSoFar;
+    }
+
     public void finishRound(TurnResolutionDto resolution) {
+        activeRound = null;
         readyPlayers.clear();
         lastResolution = resolution;
         submittedRegisters.clear();

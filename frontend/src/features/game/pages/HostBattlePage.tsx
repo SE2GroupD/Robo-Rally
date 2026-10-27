@@ -1,22 +1,37 @@
+import { useEffect, useRef } from 'react';
 import { Navigate } from 'react-router-dom';
 import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
-import type { CreatedRoom, JoinedRoom } from '../api/gameApi';
+import { StartCountdown } from '../components/room/start-countdown/StartCountdown';
+import { useStartCountdown } from '../hooks/useStartCountdown';
+import type { CreatedRoom, JoinedRoom } from '../api/roomApi';
+
+/** Rooms open with every seat available; the host sets the player limit inside the room. */
+const DEFAULT_PLAYER_LIMIT = 6;
 
 interface HostBattlePageProps {
   username: string;
   room: CreatedRoom | null;
-  isCreating: boolean;
   error: string;
-  onRetry: () => void;
+  onCreate: (maxPlayers: number) => void;
   onBack: () => void;
   onRoomChange?: (room: JoinedRoom) => void;
 }
 
-export function HostBattlePage({ username, room, isCreating, error, onRetry, onBack, onRoomChange }: HostBattlePageProps) {
-  if (room?.status === 'STARTED') {
+export function HostBattlePage({ username, room, error, onCreate, onBack, onRoomChange }: HostBattlePageProps) {
+  const requested = useRef(false);
+  const countdown = useStartCountdown(room?.status);
+
+  // Hosting goes straight into the lobby, so the room is opened as soon as the page shows.
+  useEffect(() => {
+    if (room || requested.current) return;
+    requested.current = true;
+    onCreate(DEFAULT_PLAYER_LIMIT);
+  }, [room, onCreate]);
+
+  if (countdown.enterGame) {
     return <Navigate to="/game" replace />;
   }
 
@@ -29,24 +44,22 @@ export function HostBattlePage({ username, room, isCreating, error, onRetry, onB
     >
       {room ? (
         <RoomSession initialRoom={room} onLeft={onBack} onRoomChange={onRoomChange} />
-      ) : (
+      ) : error ? (
         <>
-          {isCreating && <output>Creating room…</output>}
-          {error && (
-            <>
-              <p role="alert" className="m-0 text-hazard">
-                {error}
-              </p>
-              <Button onClick={onRetry} disabled={isCreating}>
-                Retry
-              </Button>
-            </>
-          )}
-          <Button onClick={onBack} disabled={isCreating} variant="secondary">
-            Back to Menu
+          <p role="alert" className="m-0 text-hazard">
+            {error}
+          </p>
+          <Button size="large" onClick={() => onCreate(DEFAULT_PLAYER_LIMIT)}>
+            Retry
+          </Button>
+          <Button onClick={onBack} variant="secondary">
+            Retreat to Base
           </Button>
         </>
+      ) : (
+        <output className="text-center text-text-muted">Opening your arena…</output>
       )}
+      {countdown.counting && <StartCountdown onDone={countdown.finish} />}
     </MenuScreen>
   );
 }

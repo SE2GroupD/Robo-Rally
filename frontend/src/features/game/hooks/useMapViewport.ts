@@ -126,7 +126,7 @@ export function useMapViewport(boardSize?: { width: number; height: number }) {
 
       wheelFrame.current = requestAnimationFrame(() => {
         const factor = Math.exp(-pendingWheelDelta.current * WHEEL_ZOOM_SENSITIVITY);
-        const focalPoint = pendingWheelFocalPoint.current ?? undefined;
+        const focalPoint = pendingWheelFocalPoint.current!;
         pendingWheelDelta.current = 0;
         pendingWheelFocalPoint.current = null;
         wheelFrame.current = null;

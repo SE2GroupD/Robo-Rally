@@ -61,6 +61,16 @@ export interface TileDto {
   pushPanel?: { direction: Direction; activeRegisters: number[] } | null;
 }
 
+// A player the round is stopped for: the card that needs a choice and what they can pick.
+export interface PendingChoiceDto {
+  playerId: string;
+  registerNumber: number;
+  card: CardType;
+  options: CardType[];
+}
+
+// While a round is stopped for a choice, `lastResolution` is that round so far
+// (same number as `round`) and `pendingChoices` names who it waits on.
 export interface BoardStateDto {
   winner: WinnerDto | null;
   layout?: MapLayoutData;
@@ -74,6 +84,7 @@ export interface BoardStateDto {
   checkpointProgress: CheckpointProgressDto[];
   totalCheckpoints: number;
   lastResolution: TurnResolutionDto | null;
+  pendingChoices: PendingChoiceDto[];
 }
 
 export interface WinnerDto {

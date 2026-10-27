@@ -9,7 +9,9 @@ import move3Image from '../../../../assets/cards/move3.png';
 import moveBackImage from '../../../../assets/cards/moveBack.png';
 import powerUpImage from '../../../../assets/cards/powerUp.png';
 import rightTurnImage from '../../../../assets/cards/rightTurn.png';
+import sandboxRoutineImage from '../../../../assets/cards/sandboxRoutine.png';
 import uTurnImage from '../../../../assets/cards/uturn.png';
+import weaselRoutineImage from '../../../../assets/cards/weaselRoutine.png';
 
 interface ProgrammingCardProps {
   type: CardType;
@@ -30,6 +32,8 @@ export function ProgrammingCard({ type, onClick, disabled, variant = 'program' }
     U_TURN: 'U-Turn',
     POWER_UP: 'Power Up',
     AGAIN: 'Again',
+    WEASEL_ROUTINE: 'Weasel Routine',
+    SANDBOX_ROUTINE: 'Sandbox Routine',
     SPAM: 'SPAM',
     WORM: 'WORM',
     VIRUS: 'VIRUS',
@@ -47,6 +51,8 @@ export function ProgrammingCard({ type, onClick, disabled, variant = 'program' }
     U_TURN: uTurnImage,
     POWER_UP: powerUpImage,
     AGAIN: againImage,
+    WEASEL_ROUTINE: weaselRoutineImage,
+    SANDBOX_ROUTINE: sandboxRoutineImage,
   };
 
   const label = cardLabels[type];

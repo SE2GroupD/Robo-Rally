@@ -15,28 +15,11 @@ import java.util.UUID;
 
 @Service
 public class PublicRoomServiceImpl implements PublicRoomService {
-    private static final int MAX_PUBLIC_ROOM_PLAYERS = 6;
-
     private final RoomService roomService;
     private final Map<UUID, String> roomNamesByGameId = new HashMap<>();
 
     public PublicRoomServiceImpl(RoomService roomService) {
         this.roomService = roomService;
-    }
-
-    @Override
-    public synchronized GameRoom createPublicRoom(String playerName, String playerId, String roomName) {
-        if (roomName == null || roomName.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Room name is required.");
-        }
-        String cleanRoomName = roomName.strip();
-        if (cleanRoomName.length() > 40) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Room name must be 40 characters or fewer.");
-        }
-
-        GameRoom room = roomService.createRoom(playerName, playerId);
-        roomNamesByGameId.put(room.gameId(), cleanRoomName);
-        return room;
     }
 
     @Override
@@ -69,7 +52,7 @@ public class PublicRoomServiceImpl implements PublicRoomService {
         List<PublicRoom> publicRooms = new ArrayList<>();
         for (Map.Entry<UUID, String> entry : roomNamesByGameId.entrySet()) {
             GameRoom room = roomService.getRoomByGameId(entry.getKey());
-            if (room != null && room.status() == RoomStatus.WAITING && room.players().size() < MAX_PUBLIC_ROOM_PLAYERS) {
+            if (room != null && room.status() == RoomStatus.WAITING) {
                 publicRooms.add(new PublicRoom(room, entry.getValue()));
             }
         }
@@ -87,10 +70,6 @@ public class PublicRoomServiceImpl implements PublicRoomService {
         if (room == null) {
             roomNamesByGameId.remove(gameId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Public room not found.");
-        }
-        boolean alreadyJoined = room.players().stream().anyMatch(player -> player.playerId().equals(playerId));
-        if (!alreadyJoined && room.players().size() >= MAX_PUBLIC_ROOM_PLAYERS) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This room is full.");
         }
         return roomService.joinRoom(room.roomCode(), playerName, playerId);
     }

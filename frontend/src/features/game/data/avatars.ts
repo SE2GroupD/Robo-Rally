@@ -1,4 +1,4 @@
-import type { JoinedRoom } from '../api/gameApi';
+import type { JoinedRoom } from '../api/roomApi';
 import type { AvatarId } from '../types/Board';
 import avatar1 from '../../../assets/avatars/avatar1.svg';
 import avatar2 from '../../../assets/avatars/avatar2.svg';

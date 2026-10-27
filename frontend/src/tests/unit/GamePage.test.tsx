@@ -1,28 +1,49 @@
 import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
-import type * as RoomApi from '../../features/game/api/gameApi';
+import type * as GameApi from '../../features/game/api/gameApi';
+import type * as RoomApi from '../../features/game/api/roomApi';
 import { act, render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamePage } from '../../features/game/pages/GamePage';
-import { fetchRoom, fetchBoardState, leaveRoom, RoomRequestError, type JoinedRoom } from '../../features/game/api/gameApi';
+import { fetchBoardState } from '../../features/game/api/gameApi';
+import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
 
 vi.mock('../../features/game/api/gameApi', async (original) => ({
+  ...(await original<typeof GameApi>()),
+  fetchBoardState: vi.fn(),
+}));
+vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
-  fetchBoardState: vi.fn(),
   startRoom: vi.fn(),
   leaveRoom: vi.fn(),
 }));
 
 vi.mock('../../features/game/components/map/Map', () => ({
-  Map: () => <div>Game board</div>,
+  Map: ({ robots }: { robots: { playerId: string; avatarId: number }[] }) => (
+    <>
+      <div>Game board</div>
+      <output aria-label="Robot avatars">{robots.map((robot) => `${robot.playerId}:${robot.avatarId}`).join(' ')}</output>
+    </>
+  ),
 }));
 
 vi.mock('../../features/game/components/programming/ProgrammingPhase', () => ({
-  ProgrammingPhase: ({ roomId, round, board }: { roomId: string; round: number | null; board?: ReactNode }) => (
+  ProgrammingPhase: ({
+    roomId,
+    round,
+    board,
+    pendingAction,
+  }: {
+    roomId: string;
+    round: number | null;
+    board?: ReactNode;
+    pendingAction?: ReactNode;
+  }) => (
     <div>
       {board}
+      {pendingAction}
       {`${roomId}/round-${round}`}
     </div>
   ),
@@ -58,6 +79,7 @@ const boardState: BoardStateDto = {
   checkpointProgress: [{ playerId: 'host-1', nextCheckpoint: 1, completedCheckpoints: [] }],
   totalCheckpoints: 4,
   lastResolution: null,
+  pendingChoices: [],
 };
 
 beforeEach(() => {
@@ -86,6 +108,23 @@ describe('active game', () => {
     expect(await screen.findByText('Game board')).toBeInTheDocument();
     expect(screen.getByText('game-1/round-1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start Battle' })).not.toBeInTheDocument();
+  });
+
+  it('asks only the player the round is waiting on to choose their Weasel Routine turn', async () => {
+    const guest = { playerId: 'guest', playerName: 'Friend', avatarId: null };
+    const room = { ...host, status: 'STARTED' as const, players: [...host.players, guest] };
+    const weasel = { registerNumber: 2, card: 'WEASEL_ROUTINE' as const, options: ['TURN_LEFT' as const] };
+    vi.mocked(fetchRoom).mockResolvedValue(room);
+    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'host-1', ...weasel }] });
+
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByRole('dialog', { name: 'Choose your turn' })).toBeInTheDocument();
+    cleanup();
+
+    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'guest', ...weasel }] });
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByText('to pick a turn')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('shows the current player when it is their turn', async () => {
@@ -346,4 +385,37 @@ it('shows fallback board robots in both the podium and standings when no robot w
   expect(within(dialog).getAllByRole('img', { name: 'Robot 2' })).toHaveLength(2);
   expect(within(dialog).getAllByRole('img', { name: 'Robot 1' })).toHaveLength(2);
   expect(within(dialog).queryByLabelText('Robot unavailable')).not.toBeInTheDocument();
+});
+
+describe('error states', () => {
+  it('offers a retry when a solo game could not start', async () => {
+    const onRetry = vi.fn();
+    const onBack = vi.fn();
+    render(<GamePage room={null} isStarting={false} error="Could not start the game." onRetry={onRetry} onBack={onBack} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not start the game.');
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Menu' }));
+    expect(onRetry).toHaveBeenCalled();
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('tells the player when the game state cannot be refreshed', async () => {
+    vi.mocked(fetchRoom).mockResolvedValue({ ...host, status: 'STARTED' });
+    vi.mocked(fetchBoardState).mockRejectedValue(new Error('offline'));
+    render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to refresh the game. Reconnecting…');
+  });
+});
+
+it('draws a robot whose player already left with the default artwork', async () => {
+  vi.mocked(fetchRoom).mockResolvedValue({ ...host, status: 'STARTED' });
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    robots: [{ playerId: 'departed', x: 0, y: 0, direction: 'EAST' }],
+  });
+  render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+
+  await waitFor(() => expect(screen.getByRole('status', { name: 'Robot avatars' })).toHaveTextContent('departed:1'));
 });

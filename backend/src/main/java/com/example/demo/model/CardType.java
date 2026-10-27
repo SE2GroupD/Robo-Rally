@@ -12,6 +12,10 @@ public enum CardType {
     POWER_UP,
     AGAIN,
 
+    // Special Programming Cards
+    WEASEL_ROUTINE,
+    SANDBOX_ROUTINE,
+
     // Damage Cards
     SPAM,
     WORM,
