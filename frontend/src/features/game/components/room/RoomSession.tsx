@@ -1,4 +1,3 @@
-import { Button } from '../../../../foundation/components/button/Button';
 import type { JoinedRoom } from '../../api/roomApi';
 import { useRoomSession } from '../../hooks/useRoomSession';
 import { useRoomSetup } from '../../hooks/useRoomSetup';
@@ -10,6 +9,7 @@ import { RobotName } from './robot-section/RobotName';
 import { RoomVisibility } from './room-visability/RoomVisibility';
 import { PlayerLimit } from './player-limit/PlayerLimit';
 import { MapSelection } from './map-selection/MapSelection';
+import { LaunchBar } from './launch-bar/LaunchBar';
 
 interface RoomSessionProps {
   initialRoom: JoinedRoom;
@@ -56,26 +56,7 @@ export function RoomSession(props: RoomSessionProps) {
         onStart={(position) => setup.updateSetup('start-tile', { mapId: room.mapId!, position })}
       />
 
-      <div className="mt-2 flex flex-col gap-3">
-        {!isHost && <output className="m-0 text-center text-text-muted">Waiting for the host to start the battle.</output>}
-        {isHost && startBlockReason && (
-          <output className="m-0 text-center text-sm font-medium text-amber-300">{startBlockReason}</output>
-        )}
-        {isHost && (
-          <Button
-            size="large"
-            disabled={busy || Boolean(startBlockReason)}
-            onClick={setup.start}
-            className="border-robot-orange bg-robot-orange uppercase tracking-wide text-text-light shadow-[0_0_22px_rgba(231,111,40,0.45)] hover:bg-[#f2833f] focus-visible:bg-[#f2833f] active:border-robot-orange active:bg-[#c95d1f]"
-          >
-            Start Battle
-          </Button>
-        )}
-        <Button disabled={busy} onClick={session.leave} variant="secondary">
-          Leave Room
-        </Button>
-        {isHost && <p className="m-0 text-center text-xs text-text-muted">Leaving closes this room for everyone.</p>}
-      </div>
+      <LaunchBar isHost={isHost} busy={busy} startBlockReason={startBlockReason} onStart={setup.start} onLeave={session.leave} />
     </div>
   );
 }

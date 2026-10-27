@@ -5,6 +5,7 @@ import type { MapLayoutData } from '../../../types/MapLayout';
 import { cn } from '../../../../../utils/cn';
 import { LobbyHeading } from '../lobby/LobbyPanel';
 import { tileClasses } from '../lobby/tileClasses';
+import { DiceIcon } from '../lobby/LobbyIcons';
 
 interface StartTileSelectionProps {
   layout: MapLayoutData;
@@ -27,14 +28,9 @@ function getStartTiles(layout: MapLayoutData, room: JoinedRoom) {
   return positions.map((position, index) => {
     const owner = room.players.find((player) => player.startPosition?.x === position.x && player.startPosition?.y === position.y);
     const mine = owner?.playerId === room.playerId;
+    const status = owner ? (mine ? 'You' : owner.playerName) : 'Available';
 
-    return {
-      position,
-      number: index + 1,
-      mine,
-      occupied: !!owner,
-      label: `Start ${index + 1} · ${owner ? (mine ? 'You' : owner.playerName) : 'Available'}`,
-    };
+    return { position, number: index + 1, mine, occupied: !!owner, status, label: `Start ${index + 1} · ${status}` };
   });
 }
 
@@ -92,39 +88,52 @@ export function StartTileSelection({
 
   return (
     <>
-      <LobbyHeading as="h3">Choose your start tile</LobbyHeading>
-      <div className="mt-4 space-y-3">
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
-          {startTiles.map(({ position, number, mine, occupied, label }) => (
-            <button
-              key={`${position.x}-${position.y}`}
-              type="button"
-              aria-pressed={mine}
-              disabled={locked || (occupied && !mine)}
-              onClick={() => onSelect(position)}
-              onMouseEnter={() => onHighlight?.(number)}
-              onMouseLeave={() => onHighlight?.(null)}
-              onFocus={() => onHighlight?.(number)}
-              onBlur={() => onHighlight?.(null)}
-              className={cn(
-                'min-h-14 px-3 py-2 text-center text-sm font-bold break-words',
-                tileClasses(mine),
-                highlighted === number && !mine && 'bg-white/[0.1] ring-hazard/60',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <LobbyHeading as="h3">Choose your start tile</LobbyHeading>
         <Button
+          size="small"
           variant="secondary"
+          title="Picks an available start tile for you"
           disabled={locked || !firstAvailableTile}
           onClick={() => firstAvailableTile && onSelect(firstAvailableTile)}
-          className="w-full"
+          className="flex items-center gap-2"
         >
-          Assign me a free tile automatically
+          <DiceIcon />
+          Pick a free tile
         </Button>
-        <p className="m-0 text-sm text-text-muted">Picks an available start tile for you automatically.</p>
+      </div>
+      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2">
+        {startTiles.map(({ position, number, mine, occupied, status, label }) => (
+          <button
+            key={`${position.x}-${position.y}`}
+            type="button"
+            aria-label={label}
+            aria-pressed={mine}
+            disabled={locked || (occupied && !mine)}
+            onClick={() => onSelect(position)}
+            onMouseEnter={() => onHighlight?.(number)}
+            onMouseLeave={() => onHighlight?.(null)}
+            onFocus={() => onHighlight?.(number)}
+            onBlur={() => onHighlight?.(null)}
+            className={cn(
+              'flex flex-col items-center gap-1.5 px-2 py-3',
+              tileClasses(mine),
+              highlighted === number && !mine && 'bg-white/[0.1] ring-hazard/60',
+            )}
+          >
+            <span className="text-[0.65rem] font-bold uppercase tracking-[0.2em] opacity-70">Start</span>
+            <span className="font-mono text-3xl font-black leading-none">{number}</span>
+            <span
+              className={cn(
+                'flex max-w-full items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-xs font-semibold',
+                mine ? 'bg-hazard text-black' : occupied ? 'bg-white/10 text-text-muted' : 'bg-emerald-400/10 text-emerald-300',
+              )}
+            >
+              {!mine && !occupied && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />}
+              <span className="truncate">{status}</span>
+            </span>
+          </button>
+        ))}
       </div>
     </>
   );
