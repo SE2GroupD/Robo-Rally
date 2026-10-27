@@ -248,10 +248,69 @@ body {
   animation: countdown-pop 700ms ease-out both;
 }
 
+/* "Go!" bursts toward the player and fades while the screen dips to black. */
+@keyframes countdown-go {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
+@keyframes countdown-exit {
+  0%,
+  45% {
+    background-color: rgb(0 0 0 / 0.75);
+  }
+  100% {
+    background-color: rgb(0 0 0);
+  }
+}
+
+.countdown-go {
+  animation: countdown-go 700ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+.countdown-exit {
+  animation: countdown-exit 700ms ease-in both;
+}
+
+/* The board rises out of the dark when the game opens. */
+@keyframes game-enter {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+    filter: blur(6px) brightness(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.game-enter {
+  animation: game-enter 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lobby-fade-in,
   .start-tile-lit,
   .countdown-pop,
+  .countdown-go,
+  .countdown-exit,
+  .game-enter,
   .robot-nameplate-saved,
   .robot-power-up,
   .robot-spotlight-pulse,

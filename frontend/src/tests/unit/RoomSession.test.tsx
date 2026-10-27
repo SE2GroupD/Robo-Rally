@@ -353,3 +353,19 @@ it('updates readiness from polling and disables starting again after a player lo
   expect(screen.getAllByText('No tile')).toHaveLength(2);
   expect(startRoom).not.toHaveBeenCalled();
 });
+
+it.each([
+  [{ avatarId: null, startPosition: null }, 'Please choose a robot and a start tile.'],
+  [{ avatarId: 2, startPosition: null }, 'Please choose a start tile.'],
+  [{ avatarId: null, startPosition: { x: 0, y: 3 } }, 'Please choose a robot.'],
+  [{ avatarId: 2, startPosition: { x: 0, y: 3 } }, 'Waiting for the host to start the battle.'],
+])('tells a guest what they still have to choose before waiting for the host', (setup, message) => {
+  const guestRoom: JoinedRoom = {
+    ...host,
+    playerId: 'guest-1',
+    players: [...host.players, { playerId: 'guest-1', playerName: 'Guest', ...setup }],
+  };
+  vi.mocked(fetchRoom).mockResolvedValue(guestRoom);
+  render(<RoomSession initialRoom={guestRoom} onLeft={vi.fn()} />);
+  expect(screen.getByText(message)).toBeInTheDocument();
+});

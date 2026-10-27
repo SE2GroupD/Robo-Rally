@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { cn } from '../../../../../utils/cn';
 
 const STEPS = ['3', '2', '1', 'Go!'];
 export const COUNTDOWN_STEP_MS = 700;
@@ -16,15 +17,24 @@ export function StartCountdown({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(timer);
   }, [step, onDone]);
 
+  // On "Go!" the word bursts outward while the screen dips to black, and the board fades in from there.
+  const going = step === STEPS.length - 1;
+
   return createPortal(
     <output
       aria-live="assertive"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/75 backdrop-blur-sm"
+      className={cn(
+        'fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/75 backdrop-blur-sm',
+        going && 'countdown-exit',
+      )}
     >
       <p className="m-0 text-sm font-black uppercase tracking-[0.4em] text-metal-light">Battle starting</p>
       <span
         key={step}
-        className="countdown-pop font-mono text-[9rem] leading-none font-black text-hazard drop-shadow-[0_0_30px_rgba(246,201,69,0.7)]"
+        className={cn(
+          going ? 'countdown-go' : 'countdown-pop',
+          'font-mono text-[9rem] leading-none font-black text-hazard drop-shadow-[0_0_30px_rgba(246,201,69,0.7)]',
+        )}
       >
         {STEPS[step]}
       </span>

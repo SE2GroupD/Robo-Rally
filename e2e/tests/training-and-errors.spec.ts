@@ -38,7 +38,7 @@ test('leaving as host closes the room for the guest', async ({ browser }) => {
   await guest.page.getByRole('button', { name: 'Join Battle' }).click();
   await guest.page.getByLabel('Room code').fill(roomCode);
   await guest.page.getByRole('button', { name: 'Join Room' }).click();
-  await expect(guest.page.getByText('Waiting for the host to start the battle.')).toBeVisible();
+  await expect(guest.page.getByText('Please choose a robot and a start tile.')).toBeVisible();
 
   await host.page.getByRole('button', { name: 'Leave Room' }).click();
   await expect(host.page.getByRole('heading', { name: 'Main Menu' })).toBeVisible();

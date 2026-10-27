@@ -6,16 +6,19 @@ interface LaunchBarProps {
   busy: boolean;
   /** Why the host cannot start yet, or null when everyone is ready. */
   startBlockReason: string | null;
+  /** What this guest still has to choose, or null once they are ready. */
+  setupReason: string | null;
   onStart: () => void;
   onLeave: () => void;
 }
 
 /** The bottom of the lobby: what the room is waiting for, Start Battle for the host and Leave Room. */
-export function LaunchBar({ isHost, busy, startBlockReason, onStart, onLeave }: LaunchBarProps) {
-  const ready = isHost && !startBlockReason;
-  const status = isHost
-    ? (startBlockReason ?? 'All pilots are ready. Start when you are.')
-    : 'Waiting for the host to start the battle.';
+export function LaunchBar({ isHost, busy, startBlockReason, setupReason, onStart, onLeave }: LaunchBarProps) {
+  // The host waits for the whole room; a guest first sees what they still have to choose.
+  const blockReason = isHost ? startBlockReason : setupReason;
+  const ready = !blockReason;
+  const status =
+    blockReason ?? (isHost ? 'All pilots are ready. Start when you are.' : 'Waiting for the host to start the battle.');
 
   return (
     <section
