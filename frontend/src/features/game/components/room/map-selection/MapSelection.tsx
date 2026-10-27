@@ -6,15 +6,14 @@ import { Button } from '../../../../../foundation/components/button/Button';
 
 interface MapSelectionProps {
   room: JoinedRoom;
-  disabled: boolean;
   error: string;
   onMap: (id: string) => void;
   onStart: (position: { x: number; y: number } | null) => void;
 }
 
-export function MapSelection({ room, disabled, error, onMap, onStart }: MapSelectionProps) {
+export function MapSelection({ room, error, onMap, onStart }: MapSelectionProps) {
   const catalog = useMapCatalog();
-  const locked = disabled || room.status !== 'WAITING';
+  const locked = room.status !== 'WAITING';
   const layout = catalog.maps.find((map) => map.id === room.mapId);
 
   if (catalog.loading) return <output>Loading maps…</output>;

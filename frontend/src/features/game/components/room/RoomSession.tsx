@@ -25,36 +25,17 @@ export function RoomSession(props: RoomSessionProps) {
   if (closed) return <RoomUnavailable onLeft={props.onLeft} />;
   return (
     <div className="relative flex flex-1 flex-col min-h-0 gap-3">
-      {busy && (
-        <div className="pointer-events-none absolute top-2 right-2 z-30 flex items-center gap-2 rounded bg-slate-900/90 px-3 py-1 text-xs text-text-muted border border-metal-light shadow-md backdrop-blur-sm">
-          <span className="inline-block h-2 w-2 animate-ping rounded-full bg-hazard" />
-          Updating room…
-        </div>
-      )}
-
       {error && (
         <p role="alert" className="m-0 text-hazard">
           {error}
         </p>
       )}
 
-      {isHost && (
-        <PlayerLimit
-          value={room.maxPlayers ?? 6}
-          minimum={room.players.length}
-          disabled={busy}
-          onChange={setup.changeMaxPlayers}
-        />
-      )}
+      {isHost && <PlayerLimit value={room.maxPlayers ?? 6} minimum={room.players.length} onChange={setup.changeMaxPlayers} />}
       <RoomCode roomCode={room.roomCode}>
-        {isHost && <RoomVisibility publicRoom={Boolean(room.publicRoom)} disabled={busy} onChange={setup.changeVisibility} />}
+        {isHost && <RoomVisibility publicRoom={Boolean(room.publicRoom)} onChange={setup.changeVisibility} />}
       </RoomCode>
-      <RobotSelection
-        selectedAvatarId={selectedAvatarId}
-        takenAvatarIds={takenAvatarIds}
-        disabled={busy}
-        onSelect={setup.chooseRobot}
-      >
+      <RobotSelection selectedAvatarId={selectedAvatarId} takenAvatarIds={takenAvatarIds} onSelect={setup.chooseRobot}>
         {selectedAvatarId !== null && (
           <RobotName
             robotName={setup.robotName}
@@ -70,7 +51,6 @@ export function RoomSession(props: RoomSessionProps) {
       <PlayerSection room={room} />
       <MapSelection
         room={room}
-        disabled={busy}
         error={setupError}
         onMap={(mapId) => setup.updateSetup('map', { mapId })}
         onStart={(position) => setup.updateSetup('start-tile', { mapId: room.mapId!, position })}

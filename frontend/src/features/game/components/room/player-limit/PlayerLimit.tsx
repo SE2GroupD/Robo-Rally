@@ -6,11 +6,10 @@ interface PlayerLimitProps {
   value: number;
   /** Limits below this (the players already in the room) cannot be chosen. */
   minimum?: number;
-  disabled: boolean;
   onChange: (maxPlayers: number) => void;
 }
 
-export function PlayerLimit({ value, minimum = 0, disabled, onChange }: PlayerLimitProps) {
+export function PlayerLimit({ value, minimum = 0, onChange }: PlayerLimitProps) {
   return (
     <section className="rounded border border-metal-light p-4" aria-labelledby="player-limit-heading">
       <h2 id="player-limit-heading" className="m-0 text-lg font-bold">
@@ -26,7 +25,7 @@ export function PlayerLimit({ value, minimum = 0, disabled, onChange }: PlayerLi
               type="button"
               aria-label={`${limit} players`}
               aria-pressed={selected}
-              disabled={disabled || limit < minimum}
+              disabled={limit < minimum}
               onClick={() => onChange(limit)}
               className={cn(
                 'group flex cursor-pointer flex-col items-center gap-2 rounded border-2 px-2 py-3',

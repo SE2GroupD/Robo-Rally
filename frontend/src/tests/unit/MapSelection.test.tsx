@@ -50,7 +50,7 @@ it('shows reservations and submits only available or own start tiles', async () 
     ],
   };
   const onStart = vi.fn();
-  render(<MapSelection room={room} disabled={false} error="" onMap={vi.fn()} onStart={onStart} />);
+  render(<MapSelection room={room} error="" onMap={vi.fn()} onStart={onStart} />);
   expect(screen.getAllByRole('button', { name: 'Start 1 · Guest' }).every((button) => button.hasAttribute('disabled'))).toBe(
     true,
   );
