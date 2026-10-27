@@ -106,8 +106,83 @@ body {
   animation: robot-nameplate-saved 900ms ease-in-out;
 }
 
+/* The picked robot powers up in its spotlight. */
+@keyframes robot-power-up {
+  0% {
+    transform: scale(0.6) translateY(8px);
+    opacity: 0;
+    filter: brightness(2.2);
+  }
+  60% {
+    transform: scale(1.08) translateY(-2px);
+    opacity: 1;
+    filter: brightness(1.4);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    filter: brightness(1);
+  }
+}
+
+@keyframes robot-spotlight-pulse {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.robot-power-up {
+  animation: robot-power-up 650ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.robot-spotlight-pulse {
+  animation: robot-spotlight-pulse 900ms ease-out both;
+}
+
+/* A player who joins slides into the list. */
+@keyframes lobby-row-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.lobby-row-enter {
+  animation: lobby-row-enter 400ms ease-out both;
+}
+
+/* A player who becomes ready flashes green once. */
+@keyframes lobby-ready-flash {
+  0% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.lobby-ready-flash {
+  animation: lobby-ready-flash 1200ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .robot-nameplate-saved {
+  .robot-nameplate-saved,
+  .robot-power-up,
+  .robot-spotlight-pulse,
+  .lobby-row-enter,
+  .lobby-ready-flash {
     animation: none;
   }
 }

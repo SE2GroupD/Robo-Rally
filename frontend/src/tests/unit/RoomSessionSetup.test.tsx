@@ -16,6 +16,7 @@ import { RoomSession } from '../../features/game/components/room/RoomSession';
 import { WebSocketContext } from '../../features/game/hooks/useGlobalSocket';
 import type { Client } from '@stomp/stompjs';
 import { MapSelection } from '../../features/game/components/room/map-selection/MapSelection';
+import { PlayerSection } from '../../features/game/components/room/player-section/PlayerSection';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 
 const secondMap = { ...defaultMapLayout, id: 'second', name: 'Second Course' };
@@ -381,4 +382,41 @@ it('treats names other robots have saved or been offered as taken, including liv
   expect(save).toBeEnabled();
   deliver([{ playerId: 'guest', robotName: 'Sir Sparks' }]);
   expect(save).toBeDisabled();
+});
+
+it('powers up the picked robot in a spotlight next to its name', () => {
+  render(
+    <RoomSession
+      initialRoom={{ ...room, players: [{ ...room.players[0], robotName: 'Hammer Bot' }, room.players[1]] }}
+      onLeft={vi.fn()}
+    />,
+  );
+  const spotlight = screen.getByTestId('robot-spotlight');
+  expect(spotlight.querySelector('img')).toHaveClass('robot-power-up');
+  expect(screen.getByTestId('robot-nameplate')).toContainElement(spotlight);
+});
+
+it('slides players in and flashes a row green only when that player becomes ready', () => {
+  const ready = room.players[0];
+  const waiting = room.players[1];
+  const lobby = (players: JoinedRoom['players']) => <PlayerSection room={{ ...room, players }} />;
+  const { rerender } = render(lobby([ready, waiting]));
+  expect(playerRow('Host')).toHaveClass('lobby-row-enter');
+  // The host was already ready when the lobby opened, so nothing flashes.
+  expect(screen.queryByTestId('ready-flash')).not.toBeInTheDocument();
+
+  rerender(lobby([ready, { ...waiting, avatarId: 2 }]));
+  expect(playerRow('Guest')).toContainElement(screen.getByTestId('ready-flash'));
+
+  // A player who drops their tile and picks one again flashes too.
+  rerender(
+    lobby([
+      { ...ready, startPosition: null },
+      { ...waiting, avatarId: 2 },
+    ]),
+  );
+  expect(screen.getAllByTestId('ready-flash')).toHaveLength(1);
+  rerender(lobby([ready, { ...waiting, avatarId: 2 }]));
+  expect(playerRow('Host')).toContainElement(screen.getAllByTestId('ready-flash')[0]);
+  expect(screen.getAllByTestId('ready-flash')).toHaveLength(2);
 });
