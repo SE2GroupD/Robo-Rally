@@ -3,6 +3,8 @@ package com.example.demo.service;
 import com.example.demo.exception.RoomFullException;
 import com.example.demo.model.GameRoom;
 import com.example.demo.model.Position;
+import com.example.demo.model.ReservedRobotName;
+import com.example.demo.model.RobotNamePool;
 import com.example.demo.model.Tile;
 import com.example.demo.game.GameBoard;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,14 +18,20 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class RoomServiceImpl implements RoomService {
     // Active rooms are temporary: restarting the backend clears this map.
     private final Map<String, GameRoom> roomsByCode = new HashMap<>();
+    // Suggested names are held for the player they were offered to, so no one else is offered or can save them.
+    private final Map<UUID, Map<String, String>> suggestionsByGame = new HashMap<>();
+    // Names already offered to each player, so suggestions do not repeat until the whole pool has been offered.
+    private final Map<UUID, Map<String, Set<String>>> offeredByGame = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
     private static final String CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     // The six robots from the rulebook, one per seat, so a free default always exists.
@@ -185,7 +193,11 @@ public class RoomServiceImpl implements RoomService {
         GameRoom room = getRoom(gameId, playerId);
         if (room.hostPlayerId().equals(playerId)) {
             roomsByCode.remove(room.roomCode());
+            suggestionsByGame.remove(gameId);
+            offeredByGame.remove(gameId);
         } else {
+            suggestionsFor(gameId).remove(playerId);
+            offeredByGame.computeIfAbsent(gameId, id -> new HashMap<>()).remove(playerId);
             var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
             roomsByCode.put(room.roomCode(),
                     new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers()));
@@ -283,9 +295,7 @@ public class RoomServiceImpl implements RoomService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Robot name must be 1 to " + MAX_ROBOT_NAME_LENGTH + " characters.");
         }
-        boolean nameTaken = room.players().stream()
-                .anyMatch(player -> !player.playerId().equals(playerId) && name.equalsIgnoreCase(player.robotName()));
-        if (nameTaken) {
+        if (isReservedByAnother(room, playerId, name)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Another robot in this room is already called " + name + ".");
         }
 
@@ -294,7 +304,59 @@ public class RoomServiceImpl implements RoomService {
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                 room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomsByCode.put(room.roomCode(), updated);
+        suggestionsFor(gameId).remove(playerId);
         return updated;
+    }
+
+    public synchronized String suggestRobotName(UUID gameId, String playerId) {
+        GameRoom room = getRoom(gameId, playerId);
+        requireWaiting(room);
+
+        var suggestions = suggestionsFor(gameId);
+        String ownName = room.players().stream().filter(player -> player.playerId().equals(playerId))
+                .findFirst().orElseThrow().robotName();
+        List<String> free = RobotNamePool.NAMES.stream()
+                .filter(name -> !isReservedByAnother(room, playerId, name)
+                        && !name.equalsIgnoreCase(ownName)
+                        && !name.equals(suggestions.get(playerId)))
+                .toList();
+
+        Set<String> offered = offeredByGame.computeIfAbsent(gameId, id -> new HashMap<>())
+                .computeIfAbsent(playerId, id -> new HashSet<>());
+        List<String> fresh = free.stream().filter(name -> !offered.contains(name)).toList();
+        if (fresh.isEmpty()) {
+            offered.clear();
+            fresh = free;
+        }
+        String suggestion = fresh.get(random.nextInt(fresh.size()));
+        offered.add(suggestion);
+        suggestions.put(playerId, suggestion);
+        return suggestion;
+    }
+
+    public synchronized List<ReservedRobotName> reservedRobotNames(GameRoom room) {
+        var suggestions = suggestionsFor(room.gameId());
+        var reserved = new ArrayList<ReservedRobotName>();
+        for (RoomPlayer player : room.players()) {
+            reserved.add(new ReservedRobotName(player.playerId(), player.robotName()));
+            if (suggestions.containsKey(player.playerId())) {
+                reserved.add(new ReservedRobotName(player.playerId(), suggestions.get(player.playerId())));
+            }
+        }
+        return reserved;
+    }
+
+    private Map<String, String> suggestionsFor(UUID gameId) {
+        return suggestionsByGame.computeIfAbsent(gameId, id -> new HashMap<>());
+    }
+
+    /** A name is taken when another player has saved it or has it as their pending suggestion. */
+    private boolean isReservedByAnother(GameRoom room, String playerId, String name) {
+        var suggestions = suggestionsFor(room.gameId());
+        return room.players().stream()
+                .filter(player -> !player.playerId().equals(playerId))
+                .anyMatch(player -> name.equalsIgnoreCase(player.robotName())
+                        || name.equalsIgnoreCase(suggestions.get(player.playerId())));
     }
 
     private String defaultRobotName(List<RoomPlayer> players) {

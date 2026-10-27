@@ -11,8 +11,8 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
 
   await test.step('robots start with rulebook names and are named after picking a robot', async () => {
     await expect(host.page.getByRole('listitem').filter({ hasText: 'Name Guest' })).toContainText('Hulk x90');
-    await expect(guest.page.getByRole('textbox', { name: 'Robot name' })).toHaveValue('Hulk x90');
-    await expect(guest.page.getByRole('textbox', { name: 'Robot name' })).toBeDisabled();
+    await expect(guest.page.getByText('Pick a robot above to rename it. Until then it is called Hulk x90.')).toBeVisible();
+    await expect(guest.page.getByRole('textbox', { name: 'Robot name' })).toBeHidden();
     await chooseRobotAndStartTile(host.page, 1);
     await chooseRobotAndStartTile(guest.page, 2);
   });
@@ -32,11 +32,26 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
     await input.fill('   ');
     await guest.page.getByRole('button', { name: 'Save' }).click();
     await expect(guest.page.getByRole('alert')).toHaveText('Robot name must be 1 to 20 characters.');
-    await guest.page.getByRole('button', { name: 'Pick a random name' }).click();
-    await expect(input).not.toHaveValue('   ');
     await input.fill('Rusty');
     await guest.page.getByRole('button', { name: 'Save' }).click();
     await expect(host.page.getByRole('listitem').filter({ hasText: 'Name Guest' })).toContainText('Rusty');
+  });
+
+  await test.step('the shared name pool never offers both pilots the same name', async () => {
+    const hostInput = host.page.getByRole('textbox', { name: 'Robot name' });
+    const guestInput = guest.page.getByRole('textbox', { name: 'Robot name' });
+    await guest.page.getByRole('button', { name: 'Pick a random name' }).click();
+    await expect(guestInput).not.toHaveValue('Rusty');
+    const offeredToGuest = await guestInput.inputValue();
+    for (let i = 0; i < 5; i++) {
+      await host.page.getByRole('button', { name: 'Pick a random name' }).click();
+      await expect(hostInput).not.toHaveValue('Smash Bot');
+      expect((await hostInput.inputValue()).toLowerCase()).not.toBe(offeredToGuest.toLowerCase());
+    }
+    // The host sees the guest's offered name as taken straight away, over the WebSocket.
+    await hostInput.fill(offeredToGuest);
+    await expect(host.page.getByText(`Another robot in this room is already called ${offeredToGuest}.`)).toBeVisible();
+    await expect(host.page.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   await test.step('the race positions show each pilot with their robot', async () => {

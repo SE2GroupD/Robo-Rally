@@ -18,6 +18,13 @@ export interface CreatedRoom {
     startPosition?: { x: number; y: number } | null;
     robotName?: string | null;
   }[];
+  /** Robot names each player has saved or been offered, so no two robots share one. */
+  reservedRobotNames?: ReservedRobotName[];
+}
+
+export interface ReservedRobotName {
+  playerId: string;
+  robotName: string | null;
 }
 
 export async function createRoom(playerName: string, training = false, maxPlayers?: number): Promise<CreatedRoom> {
@@ -113,6 +120,7 @@ export interface JoinedRoom {
     startPosition?: { x: number; y: number } | null;
     robotName?: string | null;
   }[];
+  reservedRobotNames?: ReservedRobotName[];
 }
 
 export async function joinRoom(roomCode: string, playerName: string): Promise<JoinedRoom> {
@@ -409,6 +417,24 @@ export async function setRobotName(room: JoinedRoom, robotName: string): Promise
   });
   if (!response.ok) throw new RoomRequestError('Could not rename the robot.', response.status);
   return readRoom(response, room);
+}
+
+/** Asks the server for a name from the room's shared pool that no other robot has or has been offered. */
+export async function suggestRobotName(room: JoinedRoom): Promise<string> {
+  if (!API_BASE_URL) throw new Error('Room service is unavailable.');
+  const token = await getValidToken();
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/$/, '')}/games/${encodeURIComponent(room.gameId)}/robot-name/suggestion`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!response.ok) throw new RoomRequestError('Could not suggest a robot name.', response.status);
+  const body = await response.json();
+  if (typeof body?.robotName !== 'string') throw new Error('The room service returned an unexpected response.');
+  return body.robotName;
 }
 
 export async function updateRoomSetup(

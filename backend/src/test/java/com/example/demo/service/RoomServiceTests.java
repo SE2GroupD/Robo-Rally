@@ -496,6 +496,66 @@ class RoomServiceTests {
         assertEquals("Trainee", service.startRoom(training.gameId(), "solo").players().getFirst().robotName());
     }
 
+    @Test
+    void suggestionsNeverOverlapWithAnotherPlayersRobotAndDoNotRepeat() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+        service.setRobotName(room.gameId(), guestId, "Bolt Bandit");
+        String guestSuggestion = service.suggestRobotName(room.gameId(), guestId);
+
+        var seen = new java.util.HashSet<String>();
+        String previous = null;
+        for (int i = 0; i < 250; i++) {
+            String suggestion = service.suggestRobotName(room.gameId(), hostId);
+            assertTrue(com.example.demo.model.RobotNamePool.NAMES.contains(suggestion));
+            assertNotEquals("Bolt Bandit", suggestion);
+            assertNotEquals(guestSuggestion, suggestion);
+            assertNotEquals(previous, suggestion);
+            // The first round offers every free name once before any comes back.
+            if (i < 98) assertTrue(seen.add(suggestion), suggestion + " repeated early");
+            previous = suggestion;
+        }
+    }
+
+    @Test
+    void pendingSuggestionsAreHeldUntilSavedReplacedOrReleased() {
+        GameRoom room = service.createRoom("Host", hostId);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+        String guestSuggestion = service.suggestRobotName(room.gameId(), guestId);
+
+        assertEquals(List.of(
+                        new com.example.demo.model.ReservedRobotName(hostId, "Hammer Bot"),
+                        new com.example.demo.model.ReservedRobotName(guestId, "Hulk x90"),
+                        new com.example.demo.model.ReservedRobotName(guestId, guestSuggestion)),
+                service.reservedRobotNames(service.getRoom(room.gameId(), hostId)));
+        var clash = assertThrows(ResponseStatusException.class,
+                () -> service.setRobotName(room.gameId(), hostId, guestSuggestion.toUpperCase()));
+        assertEquals(409, clash.getStatusCode().value());
+
+        service.setRobotName(room.gameId(), guestId, guestSuggestion);
+        assertEquals(2, service.reservedRobotNames(service.getRoom(room.gameId(), hostId)).size());
+
+        service.suggestRobotName(room.gameId(), guestId);
+        service.leaveRoom(room.gameId(), guestId);
+        assertEquals(1, service.reservedRobotNames(service.getRoom(room.gameId(), hostId)).size());
+
+        service.suggestRobotName(room.gameId(), hostId);
+        service.leaveRoom(room.gameId(), hostId);
+        // A closed room keeps no pending suggestions.
+        assertEquals(List.of(new com.example.demo.model.ReservedRobotName(hostId, "Hammer Bot")),
+                service.reservedRobotNames(room));
+    }
+
+    @Test
+    void suggestionsAreOnlyForPlayersInAWaitingRoom() {
+        GameRoom training = service.createRoom("Solo", "solo", true);
+        assertEquals(403, assertThrows(ResponseStatusException.class,
+                () -> service.suggestRobotName(training.gameId(), "stranger")).getStatusCode().value());
+        service.startRoom(training.gameId(), "solo");
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> service.suggestRobotName(training.gameId(), "solo")).getStatusCode().value());
+    }
+
     private void assertLimitStatus(int expected, GameRoom room, String playerId, int maxPlayers) {
         assertEquals(expected, assertThrows(ResponseStatusException.class,
                 () -> service.setMaxPlayers(room.gameId(), playerId, maxPlayers)).getStatusCode().value());

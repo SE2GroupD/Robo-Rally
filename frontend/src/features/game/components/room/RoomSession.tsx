@@ -67,12 +67,11 @@ export function RoomSession(props: RoomSessionProps) {
       <RobotName
         robotName={setup.robotName}
         avatarId={selectedAvatarId}
-        takenNames={room.players.flatMap((player) =>
-          player.playerId !== room.playerId && player.robotName ? [player.robotName] : [],
-        )}
+        takenNames={setup.takenRobotNames}
         error={setup.robotNameError}
         disabled={busy}
         onSave={setup.renameRobot}
+        onSuggest={setup.suggestRobotName}
       />
 
       {!isHost && <output className="m-0 text-center text-text-muted">Waiting for the host to start the battle.</output>}

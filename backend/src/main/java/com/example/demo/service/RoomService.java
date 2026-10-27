@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.example.demo.game.GameBoard;
 import com.example.demo.model.GameRoom;
 import com.example.demo.model.Position;
+import com.example.demo.model.ReservedRobotName;
 import com.example.demo.model.Tile;
 
 import java.util.List;
@@ -35,6 +36,10 @@ public interface RoomService {
     GameRoom selectMap(UUID gameId, String playerId, String mapId);
 
     GameRoom setRobotName(UUID gameId, String playerId, String robotName);
+
+    String suggestRobotName(UUID gameId, String playerId);
+
+    List<ReservedRobotName> reservedRobotNames(GameRoom room);
 
     GameRoom setMaxPlayers(UUID gameId, String playerId, int maxPlayers);
 

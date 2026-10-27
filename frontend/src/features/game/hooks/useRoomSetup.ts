@@ -6,10 +6,12 @@ import {
   setMaxPlayers,
   selectRobot,
   setRobotName,
+  suggestRobotName as requestRobotName,
   updateRoomSetup,
   RoomRequestError,
 } from '../api/roomApi';
 import type { useRoomSession } from './useRoomSession';
+import { useRobotNamePool } from './useRobotNamePool';
 
 export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
   const { room, runAction, setError } = session;
@@ -19,6 +21,15 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
   const currentPlayer = room.players.find((player) => player.playerId === room.playerId);
   const selectedAvatarId = currentPlayer?.avatarId ?? null;
   const robotName = currentPlayer?.robotName ?? '';
+  const livePool = useRobotNamePool(room.gameId);
+  // Combine the last room refresh with live updates; a name only counts as taken when another player holds it.
+  const takenRobotNames = [
+    ...new Set(
+      [...(room.reservedRobotNames ?? []), ...livePool, ...room.players]
+        .filter((entry) => entry.playerId !== room.playerId && entry.robotName)
+        .map((entry) => entry.robotName as string),
+    ),
+  ];
   const takenAvatarIds = room.players
     .filter((player) => player.playerId !== room.playerId && player.avatarId !== null)
     .map((player) => player.avatarId as number);
@@ -77,6 +88,14 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
       },
     );
   };
+  const suggestRobotName = async () => {
+    setRobotNameError('');
+    try {
+      return await requestRobotName(room);
+    } catch {
+      setRobotNameError('Could not suggest a name. Please try again.');
+    }
+  };
   const updateSetup = (
     action: 'map' | 'start-tile',
     value: { mapId: string } | { mapId: string; position: { x: number; y: number } | null },
@@ -99,6 +118,8 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     takenAvatarIds,
     robotName,
     robotNameError,
+    takenRobotNames,
+    suggestRobotName,
     setupError,
     startBlockReason,
     start,
