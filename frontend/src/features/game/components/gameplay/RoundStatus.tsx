@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { cn } from '../../../../utils/cn';
 import type { JoinedRoom } from '../../api/roomApi';
 import type { BoardStateDto } from '../../types/GameStateDto';
 
@@ -14,28 +16,51 @@ interface RoundStatusProps {
   isReplaying: boolean;
 }
 
+type StatusTone = 'act' | 'wait' | 'busy' | 'done';
+
+// The light at the left of the pill: yellow when the player must act, cyan while robots move.
+const TONE_LIGHT: Record<StatusTone, string> = {
+  act: 'bg-hazard shadow-[0_0_10px_rgba(246,201,69,0.9)] animate-pulse motion-reduce:animate-none',
+  wait: 'bg-amber-300/70',
+  busy: 'bg-cyan-300 shadow-[0_0_10px_rgba(103,232,249,0.8)] animate-pulse motion-reduce:animate-none',
+  done: 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]',
+};
+
+function StatusPill({ tone, children }: { tone: StatusTone; children: ReactNode }) {
+  return (
+    <section
+      aria-live="polite"
+      className={cn(
+        'flex flex-wrap items-center gap-2 rounded-full bg-slate-900/80 px-4 py-1.5 text-sm text-slate-200 ring-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_6px_18px_rgba(0,0,0,0.4)]',
+        tone === 'act' ? 'ring-hazard/50' : 'ring-white/10',
+      )}
+    >
+      <span className={cn('h-2 w-2 shrink-0 rounded-full', TONE_LIGHT[tone])} aria-hidden="true" />
+      {children}
+    </section>
+  );
+}
+
+function RoundLabel({ round }: { round?: number }) {
+  return <span className="font-black uppercase tracking-wider text-hazard">Round {round}</span>;
+}
+
 export function RoundStatus({ state, players, currentPlayerId, isReplaying }: RoundStatusProps) {
   if (isReplaying) {
     return (
-      <section
-        aria-live="polite"
-        className="rounded-full border border-slate-700 bg-slate-950/90 px-4 py-1.5 text-sm text-slate-200 shadow-lg"
-      >
-        <span className="font-black text-cyan-300">Round {state.lastResolution?.round}</span>
-        <span className="mx-2 text-slate-500">•</span>
+      <StatusPill tone="busy">
+        <RoundLabel round={state.lastResolution?.round} />
+        <span className="text-slate-500">•</span>
         Resolving moves…
-      </section>
+      </StatusPill>
     );
   }
 
   if (state.winner) {
     return (
-      <section
-        aria-live="polite"
-        className="rounded border border-metal-light bg-slate-950/90 px-4 py-1.5 text-sm text-metal-light"
-      >
-        Match complete
-      </section>
+      <StatusPill tone="done">
+        <span className="font-bold text-metal-light">Match complete</span>
+      </StatusPill>
     );
   }
 
@@ -45,14 +70,11 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying }: Ro
     // Robots take their turns one at a time, so the round only ever waits on one card.
     const prompt = CHOICE_PROMPTS[state.pendingChoices[0].card];
     return (
-      <section
-        aria-live="polite"
-        className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/85 px-3 py-1.5 text-sm text-slate-200 shadow-lg backdrop-blur-sm"
-      >
-        <span className="font-black text-cyan-300">Round {state.round}</span>
+      <StatusPill tone={isYourChoice ? 'act' : 'wait'}>
+        <RoundLabel round={state.round} />
         <span className="text-slate-500">•</span>
         {isYourChoice ? (
-          <span className="font-black text-cyan-300">{prompt.yours}</span>
+          <span className="font-black text-text-light">{prompt.yours}</span>
         ) : (
           <>
             <span className="text-slate-300">Waiting for</span>
@@ -62,7 +84,7 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying }: Ro
             <span className="text-slate-300">{prompt.theirs}</span>
           </>
         )}
-      </section>
+      </StatusPill>
     );
   }
 
@@ -70,15 +92,12 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying }: Ro
   const isYourTurn = waitingFor.some((player) => player.playerId === currentPlayerId);
 
   return (
-    <section
-      aria-live="polite"
-      className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/85 px-3 py-1.5 text-sm text-slate-200 shadow-lg backdrop-blur-sm"
-    >
-      <span className="font-black text-cyan-300">Round {state.round}</span>
+    <StatusPill tone={isYourTurn ? 'act' : waitingFor.length > 0 ? 'wait' : 'done'}>
+      <RoundLabel round={state.round} />
       <span className="text-slate-500">•</span>
       {isYourTurn ? (
         <>
-          <span className="font-black text-cyan-300">Your turn</span>
+          <span className="font-black text-text-light">Your turn</span>
           <span className="text-slate-300">Choose 5 cards</span>
         </>
       ) : waitingFor.length > 0 ? (
@@ -91,6 +110,6 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying }: Ro
       ) : (
         <span className="text-slate-300">All players are ready</span>
       )}
-    </section>
+    </StatusPill>
   );
 }

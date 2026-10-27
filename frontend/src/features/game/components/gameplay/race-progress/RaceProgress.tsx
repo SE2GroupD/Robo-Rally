@@ -27,7 +27,7 @@ export function RaceProgress({
     <section aria-label="Race positions" className="w-full min-w-0">
       <ol className="m-0 flex list-none flex-col gap-2.5 p-0.5">
         {standings.map((player) => (
-          <li key={player.playerId} className="min-w-0 shrink-0">
+          <li key={player.playerId} className="lobby-row-enter min-w-0 shrink-0">
             <RacePlayerWidget
               player={player}
               totalCheckpoints={totalCheckpoints}

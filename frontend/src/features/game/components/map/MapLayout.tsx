@@ -5,6 +5,13 @@ import { mapBounds, TILE_GAP, TILE_PITCH, TILE_SIZE, validateMapLayout } from '.
 import { GameBoard } from './boards/GameBoard';
 import { StartBoard } from './boards/StartBoard';
 
+const BOARD_CORNERS = [
+  '-left-3 -top-3 border-l-2 border-t-2',
+  '-right-3 -top-3 border-r-2 border-t-2',
+  '-bottom-3 -left-3 border-b-2 border-l-2',
+  '-bottom-3 -right-3 border-b-2 border-r-2',
+];
+
 export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robots?: MapRobot[] }) {
   if (validateMapLayout(layout).length) return <p role="alert">Map layout is invalid</p>;
 
@@ -13,7 +20,7 @@ export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robo
   return (
     <section
       aria-label="Map layout"
-      className="relative"
+      className="relative rounded-sm shadow-[0_0_0_6px_rgba(15,23,42,0.85),0_0_0_7px_rgba(255,255,255,0.08),0_30px_80px_rgba(0,0,0,0.85)]"
       style={{ width: bounds.width * TILE_PITCH - TILE_GAP, height: bounds.height * TILE_PITCH - TILE_GAP }}
     >
       {layout.boards.map((board) => (
@@ -30,6 +37,14 @@ export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robo
           )}
         </section>
       ))}
+      {/* Hazard-yellow brackets at the board's corners. */}
+      {BOARD_CORNERS.map((corner) => (
+        <span
+          key={corner}
+          aria-hidden="true"
+          className={`pointer-events-none absolute h-6 w-6 border-hazard/80 drop-shadow-[0_0_6px_rgba(246,201,69,0.6)] ${corner}`}
+        />
+      ))}
       {robots.map((robot) => (
         <div
           key={robot.playerId}
@@ -45,7 +60,7 @@ export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robo
           {robot.isCurrentPlayer && (
             <span
               aria-label="Your robot"
-              className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded border border-cyan-100 bg-cyan-500 px-1 text-[8px] font-black leading-3 text-slate-950 shadow-md"
+              className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-hazard px-1.5 text-[8px] font-black leading-3 tracking-wider text-text-dark shadow-[0_0_10px_rgba(246,201,69,0.8)] ring-1 ring-slate-950"
             >
               YOU
             </span>

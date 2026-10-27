@@ -1,5 +1,6 @@
 import { playerAvatar } from '../data/avatars';
-import { useRef } from 'react';
+import battleRoomImage from '../../../assets/hero.png';
+import { useRef, type CSSProperties } from 'react';
 import { useRoomSession } from '../hooks/useRoomSession';
 import { useGameState } from '../hooks/useGameState';
 import { useGameReplay } from '../hooks/useGameReplay';
@@ -10,6 +11,7 @@ import { ProgrammingPhase } from '../components/programming/ProgrammingPhase';
 import { RaceProgress } from '../components/gameplay/race-progress/RaceProgress';
 import { RoundStatus } from '../components/gameplay/RoundStatus';
 import { RoutineChoice } from '../components/gameplay/RoutineChoice';
+import { GameHeading } from '../components/gameplay/GameHeading';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
@@ -83,9 +85,14 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
 
   if (closed) return <RoomUnavailable onLeft={onLeft} />;
   return (
-    <div className="relative flex flex-1 flex-col min-h-0">
+    <div className="relative isolate flex flex-1 flex-col min-h-0">
+      <div
+        aria-hidden="true"
+        className="game-backdrop pointer-events-none absolute inset-0 -z-10"
+        style={{ '--game-backdrop-image': `url(${battleRoomImage})` } as CSSProperties}
+      />
       {busy && (
-        <div className="pointer-events-none absolute top-2 right-2 z-30 flex items-center gap-2 rounded bg-slate-900/90 px-3 py-1 text-xs text-text-muted border border-metal-light shadow-md backdrop-blur-sm">
+        <div className="pointer-events-none absolute top-20 right-4 z-30 flex items-center gap-2 rounded-full bg-slate-950/90 px-3 py-1 text-xs text-text-muted ring-1 ring-white/10 shadow-md backdrop-blur-sm">
           <span className="inline-block h-2 w-2 animate-ping rounded-full bg-hazard" />
           Updating room…
         </div>
@@ -114,15 +121,28 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
           onLeave={leave}
         />
       )}
-      <header className="flex min-h-16 shrink-0 items-center gap-4 border-b border-metal-dark/60 bg-[#161d23] px-5">
-        <div className="shrink-0 border-r border-metal-dark/60 pr-4 font-bold">
-          ROBO <span className="ml-2 text-hazard">RALLY</span>
+      <header className="relative z-10 flex min-h-[72px] shrink-0 items-center gap-5 bg-linear-to-b from-slate-900/95 to-slate-950/90 px-6 shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-md">
+        {/* Hazard tape along the bottom edge of the header. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[3px] bg-[repeating-linear-gradient(135deg,var(--color-hazard)_0_10px,var(--color-text-dark)_10px_20px)] opacity-60"
+        />
+        <div className="shrink-0 border-r border-white/10 pr-5">
+          <p className="m-0 bg-linear-to-b from-white via-slate-200 to-slate-400 bg-clip-text text-2xl font-black uppercase leading-none tracking-[0.1em] text-transparent drop-shadow-[0_3px_0_rgba(0,0,0,0.55)]">
+            Robo <span className="text-hazard">Rally</span>
+          </p>
+          {/* The same strip of hazard tape as under the menu titles. */}
         </div>
-        <p className="m-0 min-w-0 flex-1 truncate text-sm font-semibold text-white" title={state?.layout?.name}>
-          {state?.layout?.name}
-        </p>
+        <div className="min-w-0 flex-1">
+          <p className="m-0 text-[10px] font-bold uppercase tracking-[0.2em] text-metal" aria-hidden="true">
+            Course
+          </p>
+          <p className="m-0 truncate text-sm font-bold text-text-light" title={state?.layout?.name}>
+            {state?.layout?.name}
+          </p>
+        </div>
         {state && (
-          <div className="min-w-0 max-w-sm">
+          <div className="min-w-0 max-w-md">
             <RoundStatus state={state} players={room.players} currentPlayerId={room.playerId} isReplaying={isReplaying} />
           </div>
         )}
@@ -135,9 +155,14 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
           Leave Room
         </Button>
       </header>
-      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[176px_minmax(0,1fr)] xl:grid-cols-[216px_minmax(0,1fr)]">
-        <aside aria-label="Race standings" className="min-h-0 overflow-y-auto border-r border-metal-dark/40 bg-[#161d23] p-4">
-          <h2 className="mb-3 text-[10px] uppercase tracking-wide text-metal-light">Players · {room.players.length}</h2>
+      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]">
+        <aside
+          aria-label="Race standings"
+          className="min-h-0 overflow-y-auto border-r border-white/5 bg-slate-950/60 p-4 shadow-[inset_-12px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md"
+        >
+          <GameHeading className="mb-3">
+            Players <span className="font-bold tabular-nums text-metal">· {room.players.length}</span>
+          </GameHeading>
           {state && (
             <RaceProgress
               players={room.players}

@@ -6,24 +6,38 @@ import { cn } from '../../../../../utils/cn';
 interface ProgramRegistersProps {
   cards?: readonly (CardType | null)[];
   disabled?: boolean;
+  /** The empty register the next card will go into, which pulses. */
+  waitingIndex?: number;
   onRemoveCard?: (registerIndex: number, keyboard: boolean) => void;
   className?: string;
 }
 
-export function ProgramRegisters({ cards = [], disabled = false, onRemoveCard, className }: ProgramRegistersProps) {
+export function ProgramRegisters({ cards = [], disabled = false, waitingIndex, onRemoveCard, className }: ProgramRegistersProps) {
   return (
     <ol aria-label="Program Register" className={cn('m-0 flex list-none items-end justify-center gap-2 p-0', className)}>
       {Array.from({ length: 5 }, (_, index) => (
         <li
-          className="relative flex w-14 xl:w-16 shrink-0 flex-col hover:z-20 focus-within:z-20"
+          className="relative flex w-14 shrink-0 flex-col hover:z-20 focus-within:z-20 xl:w-[72px]"
           key={index}
           aria-label={`Program Register slot ${index + 1}`}
         >
-          <span aria-hidden="true" className="mb-1 block text-center text-xs font-bold text-hazard">
-            <span className="rounded bg-slate-950/90 px-2 py-0.5">{index + 1}</span>
+          <span aria-hidden="true" className="mb-1.5 flex justify-center">
+            <span
+              className={cn(
+                'flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-black tabular-nums',
+                cards[index]
+                  ? 'bg-hazard text-text-dark shadow-[0_0_8px_rgba(246,201,69,0.5)]'
+                  : 'bg-slate-800 text-metal ring-1 ring-white/10',
+              )}
+            >
+              {index + 1}
+            </span>
           </span>
-          <div className="h-[84px] xl:h-24">
-            <RegisterSlot size="fill">
+          <div className="h-[84px] xl:h-[108px]">
+            <RegisterSlot
+              size="fill"
+              className={cn(!cards[index] && 'opacity-70', index === waitingIndex && 'game-slot-waiting opacity-100')}
+            >
               {cards[index] ? (
                 <ProgrammingCard
                   type={cards[index]}
