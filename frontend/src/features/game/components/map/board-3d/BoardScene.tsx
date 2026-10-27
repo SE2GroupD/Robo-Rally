@@ -46,6 +46,8 @@ interface BoardSceneProps {
   nextCheckpoint?: number;
   /** Called after the first frame is drawn. */
   onFirstFrame?: () => void;
+  /** False holds the opening camera further out until the board is revealed. */
+  settle?: boolean;
 }
 
 const tileGeometry = () =>
@@ -76,6 +78,7 @@ export function BoardScene({
   onReady,
   nextCheckpoint,
   onFirstFrame,
+  settle,
 }: BoardSceneProps) {
   const settings = useMemo(() => ({ still, phase }), [still, phase]);
   const robotGroups = useRef(new Map<string, Group>());
@@ -108,7 +111,7 @@ export function BoardScene({
         />
       ))}
       <BeltDriver />
-      <CameraRig board={board} handle={camera} keyTarget={keyTarget} onZoomRange={onZoomRange} />
+      <CameraRig board={board} handle={camera} keyTarget={keyTarget} onZoomRange={onZoomRange} settle={settle} />
       {labels && <LabelTracker robots={robotGroups} labels={labels} />}
       {onReady && <Warmup onReady={onReady} />}
       {onFirstFrame && <FirstFrame onFirstFrame={onFirstFrame} />}

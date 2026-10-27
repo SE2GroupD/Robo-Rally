@@ -408,9 +408,9 @@ describe('entering the game', () => {
     expect(screen.getByText('Are you ready?')).toHaveClass('intro-ask-out');
     expect(screenBody).toHaveClass('opacity-0');
 
-    await waitFor(() => expect(screenBody).toHaveClass('game-enter'), { timeout: 2000 });
+    await waitFor(() => expect(screenBody).toHaveClass('game-enter'), { timeout: 3000 });
     expect(screen.getByText('GO!')).toHaveClass('intro-go-out');
-    await waitFor(() => expect(screen.queryByText('GO!')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('GO!')).not.toBeInTheDocument(), { timeout: 3000 });
   });
 
   it('shows the game anyway if the board never arrives, quickly when motion is reduced', () => {
@@ -422,8 +422,8 @@ describe('entering the game', () => {
     expect(screen.getByText('Are you ready?')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(10_000));
     expect(screen.getByText('GO!')).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(300));
-    act(() => vi.advanceTimersByTime(650));
+    act(() => vi.advanceTimersByTime(350));
+    act(() => vi.advanceTimersByTime(1000));
     expect(screen.queryByText('GO!')).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });

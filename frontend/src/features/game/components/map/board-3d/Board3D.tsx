@@ -21,11 +21,13 @@ interface Board3DProps {
   nextCheckpoint?: number;
   /** Called once the finished board has been drawn for the first time. */
   onShown?: () => void;
+  /** Whether the game is on screen yet; until then the camera waits to settle in. */
+  revealed?: boolean;
 }
 
 const ZOOM_STEP = 1.25;
 
-export function Board3D({ board, robots, phase, nextCheckpoint, onShown }: Board3DProps) {
+export function Board3D({ board, robots, phase, nextCheckpoint, onShown, revealed = true }: Board3DProps) {
   const still = usePrefersReducedMotion();
   const camera = useRef<CameraHandle>(null);
   const labels = useRef(new Map<string, HTMLElement>());
@@ -72,6 +74,7 @@ export function Board3D({ board, robots, phase, nextCheckpoint, onShown }: Board
             labels={labels}
             onReady={onReady}
             onFirstFrame={onShown}
+            settle={revealed}
             nextCheckpoint={nextCheckpoint}
           />
         </Canvas>

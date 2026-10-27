@@ -21,6 +21,8 @@ interface CameraRigProps {
   /** Arrow keys pressed while this element has focus pan the board. */
   keyTarget?: HTMLElement | null;
   onZoomRange?: (range: ZoomRange) => void;
+  /** False holds the opening view further out; true lets it settle slowly onto the board. */
+  settle?: boolean;
 }
 
 /** The camera's angle from straight down when the board is first shown. */
@@ -29,9 +31,11 @@ const CLOSEST = 0.3;
 const FARTHEST = 1.7;
 const ZOOM_RATE = 12;
 const SWOOP_FROM = 1.5;
+/** Far gentler than a zoom step: the opening view drifts in over about a second. */
+const SWOOP_RATE = 2.6;
 
 /** Drag to pan, wheel or pinch to zoom, right-drag to turn; the board is fitted to the view until the player moves it. */
-export function CameraRig({ board, handle, keyTarget, onZoomRange }: CameraRigProps) {
+export function CameraRig({ board, handle, keyTarget, onZoomRange, settle = true }: CameraRigProps) {
   const get = useThree((state) => state.get);
   const size = useThree((state) => state.size);
   const { still } = useSceneSettings();
@@ -39,6 +43,7 @@ export function CameraRig({ board, handle, keyTarget, onZoomRange }: CameraRigPr
   const controls = useRef<MapControls>(null!);
   const moved = useRef(false);
   const zoomGoal = useRef<number | null>(null);
+  const swooping = useRef(false);
   const range = useRef('');
   const shown = useRef(false);
 
@@ -55,6 +60,7 @@ export function CameraRig({ board, handle, keyTarget, onZoomRange }: CameraRigPr
     const onStart = () => {
       moved.current = true;
       zoomGoal.current = null;
+      swooping.current = false;
     };
     created.addEventListener('start', onStart);
     controls.current = created;
@@ -91,6 +97,7 @@ export function CameraRig({ board, handle, keyTarget, onZoomRange }: CameraRigPr
     camera.lookAt(0, 0, 0);
     current.update();
     zoomGoal.current = swoop ? fit : null;
+    swooping.current = swoop;
   }, [width, height, size, get, still]);
 
   useImperativeHandle(
@@ -99,6 +106,7 @@ export function CameraRig({ board, handle, keyTarget, onZoomRange }: CameraRigPr
       zoomBy: (factor) => {
         const { minDistance, maxDistance, target } = controls.current;
         moved.current = true;
+        swooping.current = false;
         zoomGoal.current = Math.min(maxDistance, Math.max(minDistance, get().camera.position.distanceTo(target) * factor));
       },
     }),
@@ -109,9 +117,10 @@ export function CameraRig({ board, handle, keyTarget, onZoomRange }: CameraRigPr
     shown.current = true;
     const current = controls.current;
     const target = current.target;
-    if (zoomGoal.current !== null) {
+    if (zoomGoal.current !== null && (settle || !swooping.current)) {
       const offset = camera.position.clone().sub(target);
-      const next = still ? zoomGoal.current : approach(offset.length(), zoomGoal.current, ZOOM_RATE, delta);
+      const rate = swooping.current ? SWOOP_RATE : ZOOM_RATE;
+      const next = still ? zoomGoal.current : approach(offset.length(), zoomGoal.current, rate, delta);
       camera.position.copy(target).add(offset.setLength(next));
       if (Math.abs(next - zoomGoal.current) < 0.01) zoomGoal.current = null;
     }

@@ -36,7 +36,7 @@ interface GamePageProps {
 /** How long the screen waits in the dark for the board before showing the game regardless. */
 const REVEAL_TIMEOUT_MS = 10_000;
 /** How long "GO!" takes to fly away once the game is shown. */
-const INTRO_RELEASE_MS = 650;
+const INTRO_RELEASE_MS = 1000;
 
 // Solo and multiplayer games share the same active-game view.
 export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageProps) {
@@ -242,6 +242,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                   currentPlayerId={room.playerId}
                   phase={playback?.phase}
                   onShown={onBoardShown}
+                  revealed={revealed}
                   nextCheckpoint={
                     progressState?.checkpointProgress.find((entry) => entry.playerId === room.playerId)?.nextCheckpoint
                   }

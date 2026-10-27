@@ -320,6 +320,23 @@ describe('CameraRig', () => {
     await renderer.unmount();
   });
 
+  it('holds the opening view out until the board is revealed, then settles in slowly', async () => {
+    const { renderer, frames, rerender } = await renderScene({ settle: false });
+    const distance = () => state.camera.position.length();
+    const start = distance();
+    await frames(10);
+    expect(distance()).toBeCloseTo(start);
+
+    await rerender({ settle: true });
+    await frames(1, 0.1);
+    // Gentler than a zoom step: still most of the way out after a tenth of a second.
+    expect(distance()).toBeLessThan(start);
+    expect(distance()).toBeGreaterThan(start * 0.85);
+    await frames(60);
+    expect(distance()).toBeCloseTo(start / 1.5, 1);
+    await renderer.unmount();
+  });
+
   it('zooms in one step when motion is reduced', async () => {
     const camera = createRef<CameraHandle>();
     const { renderer, frames } = await renderScene({ camera, still: true });

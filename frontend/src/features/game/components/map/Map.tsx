@@ -44,6 +44,8 @@ interface MapProps {
   nextCheckpoint?: number;
   /** Called once the board is on screen, so the game can be revealed only when it is complete. */
   onShown?: () => void;
+  /** Whether the game screen is showing yet, so the 3D camera can settle in as it appears. */
+  revealed?: boolean;
 }
 
 const CELL_PX = TILE_PITCH;
@@ -69,7 +71,7 @@ function withRobots(tiles: TileData[], robots: MapRobot[], currentPlayerId?: str
 /** The 3D board where the browser can draw it, otherwise the flat one. */
 export function Map(props: MapProps) {
   const webgl = useWebGLSupport();
-  const { layout, width, height, tiles, robots, currentPlayerId, phase, nextCheckpoint, onShown } = props;
+  const { layout, width, height, tiles, robots, currentPlayerId, phase, nextCheckpoint, onShown, revealed } = props;
   const board = useMemo(() => {
     if (!webgl) return null;
     if (!layout) return gridBoard(width, height, tiles);
@@ -99,6 +101,7 @@ export function Map(props: MapProps) {
           phase={phase}
           nextCheckpoint={nextCheckpoint}
           onShown={onShown}
+          revealed={revealed}
         />
       </Suspense>
     </Without3D>

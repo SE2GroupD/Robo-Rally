@@ -229,23 +229,35 @@ body {
 @keyframes countdown-pop {
   0% {
     opacity: 0;
-    transform: scale(2.2);
+    transform: scale(1.8);
+    filter: blur(8px);
   }
-  35% {
+  45% {
     opacity: 1;
-    transform: scale(0.95);
-  }
-  50% {
-    transform: scale(1);
+    transform: scale(0.97);
+    filter: none;
   }
   100% {
-    opacity: 0.85;
-    transform: scale(0.9);
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The beat that just ended sinks away beneath the next one. */
+@keyframes countdown-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+    filter: blur(6px);
   }
 }
 
 .countdown-pop {
-  animation: countdown-pop 700ms ease-out both;
+  animation: countdown-pop 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.countdown-leave {
+  animation: countdown-leave 420ms cubic-bezier(0.4, 0, 0.6, 1) both;
 }
 
 /* The screen dips to black as the countdown asks if the pilots are ready. */
@@ -263,51 +275,61 @@ body {
   animation: countdown-exit 700ms ease-in both;
 }
 
+/* The countdown fades in over the lobby rather than snapping on. */
+@keyframes countdown-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+.countdown-enter {
+  animation: countdown-enter 350ms ease-out both;
+}
+
 /* The countdown ends on a question that rises out of the dark and waits there. */
 @keyframes countdown-ask {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.92);
-    letter-spacing: 0.3em;
+    transform: translateY(10px) scale(0.94);
+    filter: blur(8px);
+    letter-spacing: 0.25em;
   }
   to {
     opacity: 1;
     transform: none;
+    filter: none;
   }
 }
 
 .countdown-ask {
-  animation: countdown-ask 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: countdown-ask 700ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
 
 /* Answered: the question collapses into a point... */
 @keyframes intro-ask-out {
   to {
     opacity: 0;
-    transform: scale(0.2);
-    filter: blur(8px);
-    letter-spacing: -0.2em;
+    transform: scale(0.35);
+    filter: blur(10px);
+    letter-spacing: -0.15em;
   }
 }
 
 .intro-ask-out {
-  animation: intro-ask-out 260ms cubic-bezier(0.6, 0, 0.9, 0.4) both;
+  animation: intro-ask-out 420ms cubic-bezier(0.55, 0, 0.45, 1) both;
 }
 
 /* ...and "GO!" slams out of it, */
 @keyframes intro-go-in {
   0% {
     opacity: 0;
-    transform: scale(3.4);
-    filter: blur(12px);
+    transform: scale(2.4);
+    filter: blur(14px);
   }
-  55% {
+  60% {
     opacity: 1;
-    transform: scale(0.9);
+    transform: scale(0.95);
     filter: none;
-  }
-  75% {
-    transform: scale(1.07);
   }
   100% {
     opacity: 1;
@@ -316,7 +338,7 @@ body {
 }
 
 .intro-go-in {
-  animation: intro-go-in 480ms cubic-bezier(0.2, 0.8, 0.2, 1) 180ms both;
+  animation: intro-go-in 620ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
 }
 
 /* with a shockwave and a hazard-yellow flash as it lands. */
@@ -354,12 +376,13 @@ body {
 @keyframes intro-go-out {
   to {
     opacity: 0;
-    transform: scale(3.2);
+    transform: scale(2.6);
+    filter: blur(10px);
   }
 }
 
 .intro-go-out {
-  animation: intro-go-out 600ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  animation: intro-go-out 900ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 /* Once the board is drawn, the dark lifts while "Go!" bursts away. */
@@ -373,25 +396,25 @@ body {
 }
 
 .go-release {
-  animation: go-release 650ms ease-out both;
+  animation: go-release 1000ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 /* The board rises out of the dark when the game opens. */
 @keyframes game-enter {
   from {
     opacity: 0;
-    transform: scale(1.04);
-    filter: blur(6px) brightness(0.4);
+    transform: scale(1.035);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 
+/* Only opacity and scale move, so the reveal stays at full frame rate even over the 3D board. */
 .game-enter {
-  animation: game-enter 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: game-enter 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
 }
 
 /* The factory floor: a soft spotlight over a faint blueprint grid. */
@@ -655,6 +678,8 @@ body {
   .lobby-fade-in,
   .start-tile-lit,
   .countdown-pop,
+  .countdown-leave,
+  .countdown-enter,
   .countdown-ask,
   .intro-ask-out,
   .intro-go-in,

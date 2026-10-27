@@ -6,10 +6,13 @@ import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 const NUMBERS = ['3', '2', '1'];
 export const COUNTDOWN_STEP_MS = 700;
 /** How long "GO!" stays up before it bursts away and the game is shown. */
-const GO_HOLD_MS = 900;
+const GO_HOLD_MS = 1050;
 
 const KICKER = 'm-0 text-sm font-black uppercase tracking-[0.4em] text-metal-light';
 const NUMBER = 'font-mono text-[9rem] leading-none font-black text-hazard drop-shadow-[0_0_30px_rgba(246,201,69,0.7)]';
+/** Every beat sits in the same spot, so nothing shifts as one gives way to the next. */
+const STAGE = 'grid h-[9rem] place-items-center';
+const AREA = '[grid-area:1/1]';
 const READY =
   'block font-mono text-6xl leading-none font-black uppercase tracking-wide text-white drop-shadow-[0_0_24px_rgba(255,255,255,0.35)]';
 
@@ -27,23 +30,36 @@ export function StartCountdown({ onDone }: { onDone: () => void }) {
   }, [step, onDone]);
 
   const asking = step === NUMBERS.length;
+  // The beat that just ended fades out underneath the new one, so there is never a hard cut.
+  const beats = step === 0 ? [0] : [step - 1, step];
 
   return createPortal(
     <output
       aria-live="assertive"
       className={cn(
         'fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/75 backdrop-blur-sm',
-        asking && 'countdown-exit',
+        asking ? 'countdown-exit' : 'countdown-enter',
       )}
     >
       <p className={KICKER}>Battle starting</p>
-      {asking ? (
-        <span className={cn('countdown-ask', READY)}>Are you ready?</span>
-      ) : (
-        <span key={step} className={cn('countdown-pop', NUMBER)}>
-          {NUMBERS[step]}
-        </span>
-      )}
+      <span className={STAGE}>
+        {beats.map((beat) => {
+          const leaving = beat !== step;
+          return beat === NUMBERS.length ? (
+            <span key={beat} className={cn('countdown-ask', READY, AREA)}>
+              Are you ready?
+            </span>
+          ) : (
+            <span
+              key={beat}
+              aria-hidden={leaving || undefined}
+              className={cn(leaving ? 'countdown-leave' : 'countdown-pop', NUMBER, AREA)}
+            >
+              {NUMBERS[beat]}
+            </span>
+          );
+        })}
+      </span>
     </output>,
     document.body,
   );
@@ -54,7 +70,9 @@ export function ReadyHold() {
   return createPortal(
     <div aria-hidden="true" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black">
       <p className={KICKER}>Battle starting</p>
-      <span className={READY}>Are you ready?</span>
+      <span className={STAGE}>
+        <span className={cn(READY, AREA)}>Are you ready?</span>
+      </span>
     </div>,
     document.body,
   );
@@ -101,12 +119,12 @@ export function BattleIntro({ ready, onGo }: BattleIntroProps) {
     >
       {phase !== 'asking' && <span className="intro-flash absolute inset-0" />}
       <p className={KICKER}>Battle starting</p>
-      <span className="relative grid place-items-center">
-        <span className={cn(READY, '[grid-area:1/1]', phase !== 'asking' && 'intro-ask-out')}>Are you ready?</span>
+      <span className={STAGE}>
+        <span className={cn(READY, AREA, phase !== 'asking' && 'intro-ask-out')}>Are you ready?</span>
         {phase !== 'asking' && (
           <>
-            <span className="intro-shockwave [grid-area:1/1] h-40 w-40 rounded-full border-4 border-hazard" />
-            <span className={cn(NUMBER, '[grid-area:1/1]', phase === 'go' ? 'intro-go-in' : 'intro-go-out')}>GO!</span>
+            <span className={cn('intro-shockwave h-40 w-40 rounded-full border-4 border-hazard', AREA)} />
+            <span className={cn(NUMBER, AREA, phase === 'go' ? 'intro-go-in' : 'intro-go-out')}>GO!</span>
           </>
         )}
       </span>
