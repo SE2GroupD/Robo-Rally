@@ -94,7 +94,7 @@ export function StartTileSelection({
     <>
       <LobbyHeading as="h3">Choose your start tile</LobbyHeading>
       <div className="mt-4 space-y-3">
-        <div className="grid auto-cols-[minmax(9rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-1">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
           {startTiles.map(({ position, number, mine, occupied, label }) => (
             <button
               key={`${position.x}-${position.y}`}
