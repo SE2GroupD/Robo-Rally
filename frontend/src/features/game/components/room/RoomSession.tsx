@@ -38,8 +38,6 @@ export function RoomSession(props: RoomSessionProps) {
         </p>
       )}
 
-      <RoomCode roomCode={room.roomCode} />
-      {isHost && <RoomVisibility publicRoom={Boolean(room.publicRoom)} disabled={busy} onChange={setup.changeVisibility} />}
       {isHost && (
         <PlayerLimit
           value={room.maxPlayers ?? 6}
@@ -48,15 +46,9 @@ export function RoomSession(props: RoomSessionProps) {
           onChange={setup.changeMaxPlayers}
         />
       )}
-      <PlayerSection room={room} />
-      <MapSelection
-        room={room}
-        disabled={busy}
-        error={setupError}
-        onMap={(mapId) => setup.updateSetup('map', { mapId })}
-        onStart={(position) => setup.updateSetup('start-tile', { mapId: room.mapId!, position })}
-      />
-
+      <RoomCode roomCode={room.roomCode}>
+        {isHost && <RoomVisibility publicRoom={Boolean(room.publicRoom)} disabled={busy} onChange={setup.changeVisibility} />}
+      </RoomCode>
       <RobotSelection
         selectedAvatarId={selectedAvatarId}
         takenAvatarIds={takenAvatarIds}
@@ -75,6 +67,14 @@ export function RoomSession(props: RoomSessionProps) {
           />
         )}
       </RobotSelection>
+      <PlayerSection room={room} />
+      <MapSelection
+        room={room}
+        disabled={busy}
+        error={setupError}
+        onMap={(mapId) => setup.updateSetup('map', { mapId })}
+        onStart={(position) => setup.updateSetup('start-tile', { mapId: room.mapId!, position })}
+      />
 
       {!isHost && <output className="m-0 text-center text-text-muted">Waiting for the host to start the battle.</output>}
 

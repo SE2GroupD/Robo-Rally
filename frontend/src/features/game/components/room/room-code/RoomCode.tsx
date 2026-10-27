@@ -1,7 +1,13 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '../../../../../foundation/components/button/Button';
 
-export function RoomCode({ roomCode }: { roomCode: string }) {
+interface RoomCodeProps {
+  roomCode: string;
+  /** Shown above the code in the same box (the host's visibility choice). */
+  children?: ReactNode;
+}
+
+export function RoomCode({ roomCode, children }: RoomCodeProps) {
   const [copyMessage, setCopyMessage] = useState('');
   async function copyCode() {
     try {
@@ -14,6 +20,7 @@ export function RoomCode({ roomCode }: { roomCode: string }) {
 
   return (
     <section className="rounded border border-metal-light p-4">
+      {children}
       <div>
         <h2 className="m-0 text-lg font-bold">Room code</h2>
         <p className="mb-0 mt-1 text-sm text-text-muted">Share with friends to invite them.</p>
