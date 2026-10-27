@@ -35,7 +35,7 @@ export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageP
   if (!room && !isStarting && !error) return <Navigate to="/main-menu" replace />;
 
   return (
-    <div className="game-enter flex h-dvh flex-col bg-factory-bg text-white">
+    <div className="game-enter flex h-dvh flex-col overflow-hidden bg-factory-bg text-white">
       {isStarting && <output className="m-0">Starting game…</output>}
       {error && (
         <>
@@ -86,7 +86,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
 
   if (closed) return <RoomUnavailable onLeft={onLeft} />;
   return (
-    <div className="relative isolate flex flex-1 flex-col min-h-0">
+    <div className="relative isolate flex flex-1 flex-col min-h-0 overflow-hidden">
       <div
         aria-hidden="true"
         className="game-backdrop pointer-events-none absolute inset-0 -z-10"
@@ -160,7 +160,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
       <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
         <aside
           aria-label="Race standings"
-          className="min-h-0 overflow-y-auto border-r border-white/5 bg-slate-950/60 p-4 shadow-[inset_-12px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md"
+          className="flex min-h-0 flex-col overflow-hidden border-r border-white/5 bg-linear-to-b from-slate-900/70 to-slate-950/80 p-4 shadow-[inset_-12px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md"
         >
           <GameHeading className="mb-3">
             Players <span className="font-bold tabular-nums text-metal">· {room.players.length}</span>

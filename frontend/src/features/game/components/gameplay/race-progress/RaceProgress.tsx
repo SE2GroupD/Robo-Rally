@@ -24,10 +24,10 @@ export function RaceProgress({
 }: RaceProgressProps) {
   const standings = rankRacePlayers(players, progress, winnerId);
   return (
-    <section aria-label="Race positions" className="w-full min-w-0">
-      <ol className="m-0 flex list-none flex-col gap-2.5 p-0.5">
+    <section aria-label="Race positions" className="min-h-0 w-full min-w-0 flex-1">
+      <ol className="m-0 flex h-full list-none flex-col gap-2.5 p-0.5 pt-2.5">
         {standings.map((player) => (
-          <li key={player.playerId} className="lobby-row-enter min-w-0 shrink-0">
+          <li key={player.playerId} className="lobby-row-enter flex max-h-[104px] min-h-0 min-w-0 flex-1 basis-0">
             <RacePlayerWidget
               player={player}
               totalCheckpoints={totalCheckpoints}

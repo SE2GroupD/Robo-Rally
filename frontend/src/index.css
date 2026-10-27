@@ -389,7 +389,58 @@ body {
   animation: game-ready-pulse 1.4s ease-in-out infinite;
 }
 
+/* The board pans by dragging, so its scrollbars stay out of sight. */
+.game-no-scrollbar {
+  scrollbar-width: none;
+}
+
+.game-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The bottom console: brushed dark metal with a lit top edge. */
+.game-console {
+  background:
+    linear-gradient(90deg, transparent, rgb(246 201 69 / 0.45), transparent) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgb(24 31 40 / 0.92), rgb(8 11 16 / 0.96));
+  box-shadow: 0 -16px 40px rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(12px);
+}
+
+/* A beveled panel inside the console. */
+.game-panel {
+  border-radius: 0.875rem;
+  background:
+    linear-gradient(90deg, transparent, rgb(255 255 255 / 0.14), transparent) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgb(36 45 56 / 0.7), rgb(14 19 26 / 0.85));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    inset 0 -2px 0 rgb(0 0 0 / 0.35),
+    0 10px 30px rgb(0 0 0 / 0.4);
+}
+
+/* A streak of light sweeps across a card under the pointer. */
+.game-card-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%);
+  translate: -130% 0;
+  pointer-events: none;
+}
+
+.game-card-sheen:enabled:hover::after,
+.game-card-sheen:enabled:focus-visible::after {
+  translate: 130% 0;
+  transition: translate 650ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .game-card-sheen::after {
+    display: none;
+  }
+
   .game-card-deal,
   .game-card-place,
   .game-slot-waiting,

@@ -14,8 +14,8 @@ const MAX_SCALE = 2;
 const ZOOM_STEP = 0.1;
 const WHEEL_ZOOM_SENSITIVITY = 0.0008;
 // Room left around the fitted board for its frame and the overlays at the viewport's edges.
-const FIT_MARGIN_X = 96;
-const FIT_MARGIN_Y = 72;
+const FIT_MARGIN_X = 140;
+const FIT_MARGIN_Y = 124;
 
 interface DragPosition {
   pointerId: number;

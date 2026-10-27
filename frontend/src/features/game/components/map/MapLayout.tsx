@@ -4,13 +4,16 @@ import type { MapLayoutData } from '../../types/MapLayout';
 import { mapBounds, TILE_GAP, TILE_PITCH, TILE_SIZE, validateMapLayout } from '../../data/boardGeometry';
 import { GameBoard } from './boards/GameBoard';
 import { StartBoard } from './boards/StartBoard';
+import steelTexture from '../../../../assets/steel.png';
 
 const BOARD_CORNERS = [
-  '-left-3 -top-3 border-l-2 border-t-2',
-  '-right-3 -top-3 border-r-2 border-t-2',
-  '-bottom-3 -left-3 border-b-2 border-l-2',
-  '-bottom-3 -right-3 border-b-2 border-r-2',
+  '-left-9 -top-9 border-l-2 border-t-2',
+  '-right-9 -top-9 border-r-2 border-t-2',
+  '-bottom-9 -left-9 border-b-2 border-l-2',
+  '-bottom-9 -right-9 border-b-2 border-r-2',
 ];
+
+const BOLTS = ['left-1.5 top-1.5', 'right-1.5 top-1.5', 'bottom-1.5 left-1.5', 'bottom-1.5 right-1.5'];
 
 export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robots?: MapRobot[] }) {
   if (validateMapLayout(layout).length) return <p role="alert">Map layout is invalid</p>;
@@ -20,9 +23,24 @@ export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robo
   return (
     <section
       aria-label="Map layout"
-      className="relative rounded-sm shadow-[0_0_0_6px_rgba(15,23,42,0.85),0_0_0_7px_rgba(255,255,255,0.08),0_30px_80px_rgba(0,0,0,0.85)]"
+      className="relative isolate"
       style={{ width: bounds.width * TILE_PITCH - TILE_GAP, height: bounds.height * TILE_PITCH - TILE_GAP }}
     >
+      {/* The board sits on a bolted steel plate. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-5 -z-10 rounded-xl bg-cover bg-center shadow-[inset_0_2px_0_rgba(255,255,255,0.18),inset_0_-3px_0_rgba(0,0,0,0.5),0_0_0_1px_rgba(0,0,0,0.6),0_40px_90px_rgba(0,0,0,0.9)]"
+        style={{
+          backgroundImage: `linear-gradient(160deg, rgb(70 80 92 / 0.55), rgb(10 14 20 / 0.85)), url(${steelTexture})`,
+        }}
+      >
+        {BOLTS.map((bolt) => (
+          <span
+            key={bolt}
+            className={`absolute h-2.5 w-2.5 rounded-full bg-radial-[at_35%_35%] from-slate-200 via-slate-500 to-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.8)] ${bolt}`}
+          />
+        ))}
+      </div>
       {layout.boards.map((board) => (
         <section
           key={board.id}

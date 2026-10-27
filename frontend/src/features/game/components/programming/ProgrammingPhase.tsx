@@ -59,7 +59,11 @@ export function ProgrammingPhase({
   };
 
   return (
-    <div ref={root} className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_256px] text-white">
+    <div
+      ref={root}
+      // The console grows with the window, and every card in it is sized from its height.
+      className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_var(--console-h)] text-white [--console-h:clamp(232px,27vh,320px)]"
+    >
       <div className="game-floor relative min-h-0 min-w-0 overflow-hidden" aria-label="Board area">
         <GameHeading className="pointer-events-none absolute left-4 top-4 z-20 rounded-full bg-slate-950/70 px-3 py-1.5 ring-1 ring-white/5 backdrop-blur-sm">
           Factory floor
@@ -68,14 +72,13 @@ export function ProgrammingPhase({
       </div>
       <footer
         aria-label="Programming controls"
-        className="relative z-10 grid min-h-0 min-w-0 grid-cols-[336px_minmax(0,1fr)] gap-3 border-t border-white/5 bg-slate-950/75 p-3 shadow-[0_-12px_30px_rgba(0,0,0,0.5)] backdrop-blur-md xl:grid-cols-[424px_minmax(0,1fr)]"
+        className="game-console relative z-10 grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-hidden p-3"
       >
         <section
           aria-label="Program registers"
           className={cn(
-            'lobby-fade-in flex min-h-0 min-w-0 flex-col rounded-xl bg-slate-900/60 p-3 ring-1 transition-[box-shadow] duration-300',
-            'shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_rgba(0,0,0,0.35)]',
-            isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-white/5',
+            'game-panel lobby-fade-in flex min-h-0 min-w-0 flex-col gap-2 p-3 ring-1 transition-[box-shadow] duration-300',
+            isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-transparent',
           )}
         >
           <div className="flex items-center gap-3 text-xs font-bold">
@@ -102,7 +105,7 @@ export function ProgrammingPhase({
         {pendingAction ?? (
           <section
             aria-label="Your hand and piles"
-            className="lobby-fade-in flex min-h-0 min-w-0 flex-col rounded-xl bg-slate-900/60 p-3 ring-1 ring-white/5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_rgba(0,0,0,0.35)] [animation-delay:80ms]"
+            className="game-panel lobby-fade-in grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-3 [animation-delay:80ms]"
           >
             <div className="flex min-w-0 items-center gap-3 text-xs">
               <GameHeading className="shrink-0">Your hand</GameHeading>
@@ -113,7 +116,9 @@ export function ProgrammingPhase({
               disabled={isDisabled}
               onSelectCard={(index, keyboard) => restoreFocus(() => placeCardInRegister(index), keyboard)}
             />
-            <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
+            <div className="col-start-2 row-span-2 row-start-1 flex">
+              <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
+            </div>
           </section>
         )}
       </footer>

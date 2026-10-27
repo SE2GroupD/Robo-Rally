@@ -17,7 +17,7 @@ export function ProgramRegisters({ cards = [], disabled = false, waitingIndex, o
     <ol aria-label="Program Register" className={cn('m-0 flex list-none items-end justify-center gap-2 p-0', className)}>
       {Array.from({ length: 5 }, (_, index) => (
         <li
-          className="relative flex w-14 shrink-0 flex-col hover:z-20 focus-within:z-20 xl:w-[72px]"
+          className="relative flex w-[calc((var(--console-h,232px)-150px)*2/3)] shrink-0 flex-col hover:z-20 focus-within:z-20"
           key={index}
           aria-label={`Program Register slot ${index + 1}`}
         >
@@ -33,7 +33,7 @@ export function ProgramRegisters({ cards = [], disabled = false, waitingIndex, o
               {index + 1}
             </span>
           </span>
-          <div className="h-[84px] xl:h-[108px]">
+          <div className="h-[calc(var(--console-h,232px)-150px)]">
             <RegisterSlot
               size="fill"
               placeholder={index + 1}

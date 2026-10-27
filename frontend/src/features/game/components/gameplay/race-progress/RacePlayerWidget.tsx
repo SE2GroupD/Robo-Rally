@@ -72,7 +72,7 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
           }
         }}
         className={cn(
-          'relative grid h-[104px] w-full min-w-0 cursor-pointer grid-cols-[40px_minmax(0,1fr)] grid-rows-[1fr_auto] items-center gap-x-2.5 gap-y-1.5 rounded-xl border bg-slate-900/70 px-3 py-2.5 text-left text-sm text-white',
+          'relative grid h-full w-full min-w-0 cursor-pointer grid-cols-[40px_minmax(0,1fr)] grid-rows-[1fr_auto] items-center gap-x-2.5 gap-y-1.5 rounded-xl border bg-slate-900/70 px-3 py-2.5 text-left text-sm text-white',
           'shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_20px_rgba(0,0,0,0.35)] transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 motion-reduce:transition-none',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
           isCurrentPlayer

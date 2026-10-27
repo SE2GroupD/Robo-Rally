@@ -6,26 +6,26 @@ interface CardPilesProps {
 }
 
 const PILE_CLASSES =
-  'flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-slate-950/60 px-2.5 py-1 ring-1 ring-white/5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]';
+  'flex min-w-0 items-center gap-3 rounded-lg bg-slate-950/60 px-2.5 py-2 ring-1 ring-white/5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]';
 
 export function CardPiles({ drawPileCount, discardPileCount }: CardPilesProps) {
   return (
-    <div className="flex shrink-0 gap-2" aria-label="Card piles">
+    <div className="flex w-32 shrink-0 flex-col justify-center gap-2" aria-label="Card piles">
       <section aria-label="Draw pile" className={PILE_CLASSES}>
         {/* A small stack of card backs, thinner as the pile runs low. */}
-        <span aria-hidden="true" className="relative h-9 w-6 shrink-0">
+        <span aria-hidden="true" className="relative h-12 w-8 shrink-0">
           {drawPileCount > 2 && (
             <span className="absolute inset-0 translate-x-1 -translate-y-1 rounded bg-slate-700 ring-1 ring-black/40" />
           )}
           {drawPileCount > 1 && (
             <span className="absolute inset-0 translate-x-0.5 -translate-y-0.5 rounded bg-slate-600 ring-1 ring-black/40" />
           )}
-          <img src={registerBackground} alt="" className="relative h-9 w-6 rounded object-cover shadow-md" />
+          <img src={registerBackground} alt="" className="relative h-12 w-8 rounded object-cover shadow-md" />
         </span>
         <PileCount title="Draw pile" count={drawPileCount} />
       </section>
       <section aria-label="Discard pile" className={PILE_CLASSES}>
-        <span aria-hidden="true" className="h-9 w-6 shrink-0 rounded border border-dashed border-metal-dark" />
+        <span aria-hidden="true" className="h-12 w-8 shrink-0 rounded border border-dashed border-metal-dark" />
         <PileCount title="Discard pile" count={discardPileCount} />
       </section>
     </div>
