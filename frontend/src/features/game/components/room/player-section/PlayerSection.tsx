@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { JoinedRoom } from '../../../api/roomApi';
 import { AVATAR_MAP } from '../../../data/avatars';
 import { cn } from '../../../../../utils/cn';
@@ -13,8 +14,19 @@ function Status({ done, label }: { done: boolean; label: string }) {
   );
 }
 
+type Player = JoinedRoom['players'][number];
+const isReady = (player: Player) =>
+  player.avatarId !== null &&
+  player.avatarId !== undefined &&
+  player.startPosition !== null &&
+  player.startPosition !== undefined;
+
 export function PlayerSection({ room }: { room: JoinedRoom }) {
   const maxPlayers = room.maxPlayers ?? 6;
+  // Players already ready when the lobby opened do not flash; anyone who becomes ready later does.
+  const [readyOnOpen, setReadyOnOpen] = useState(() => room.players.filter(isReady).map((player) => player.playerId));
+  const stillReady = readyOnOpen.filter((id) => room.players.some((player) => player.playerId === id && isReady(player)));
+  if (stillReady.length !== readyOnOpen.length) setReadyOnOpen(stillReady);
   return (
     <LobbyPanel
       title="Players"
@@ -38,17 +50,24 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
         {room.players.map((player) => {
           const hasRobot = player.avatarId !== null && player.avatarId !== undefined;
           const hasPosition = player.startPosition !== null && player.startPosition !== undefined;
-          const isReady = hasRobot && hasPosition;
+          const ready = isReady(player);
 
           return (
             <li
               key={player.playerId}
               className={cn(
-                'flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white/[0.04] p-2.5',
+                'lobby-row-enter relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-lg bg-white/[0.04] p-2.5',
                 player.playerId === room.playerId && 'bg-hazard/[0.06] ring-1 ring-hazard/25',
               )}
             >
-              <div className="flex min-w-0 items-center gap-3">
+              {ready && !readyOnOpen.includes(player.playerId) && (
+                <span
+                  data-testid="ready-flash"
+                  className="lobby-ready-flash pointer-events-none absolute inset-0 bg-emerald-400/40"
+                  aria-hidden="true"
+                />
+              )}
+              <div className="relative flex min-w-0 items-center gap-3">
                 {player.avatarId && AVATAR_MAP[player.avatarId] ? (
                   <img
                     src={AVATAR_MAP[player.avatarId]}
@@ -79,16 +98,16 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="relative flex flex-wrap items-center gap-4">
                 <Status done={hasRobot} label={hasRobot ? 'Robot ✓' : 'No robot'} />
                 <Status done={hasPosition} label={hasPosition ? 'Tile ✓' : 'No tile'} />
                 <span
                   className={cn(
                     'rounded-full px-3 py-1 text-xs font-black uppercase tracking-wider',
-                    isReady ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/15 text-amber-300',
+                    ready ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/15 text-amber-300',
                   )}
                 >
-                  {isReady ? 'Ready' : 'Not ready'}
+                  {ready ? 'Ready' : 'Not ready'}
                 </span>
               </div>
             </li>

@@ -48,10 +48,29 @@ export function RobotName({ robotName, avatarId, takenNames, error, disabled = f
           robotName !== firstName && 'robot-nameplate-saved',
         )}
       >
-        <img src={AVATAR_MAP[avatarId]} alt="" className="h-14 w-14 rounded-lg bg-black/40 p-1" />
+        {/* The spotlight remounts for each robot, so a new pick powers up again. */}
+        <div
+          key={avatarId}
+          data-testid="robot-spotlight"
+          className="relative flex h-24 w-24 shrink-0 items-center justify-center"
+        >
+          <span
+            className="robot-spotlight-pulse absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(246,201,69,0.9)_0%,rgba(246,201,69,0.4)_35%,transparent_70%)]"
+            aria-hidden="true"
+          />
+          <span
+            className="absolute bottom-0 h-3 w-20 rounded-[50%] bg-hazard/25 ring-1 ring-hazard/50 shadow-[0_0_16px_rgba(246,201,69,0.5)]"
+            aria-hidden="true"
+          />
+          <img
+            src={AVATAR_MAP[avatarId]}
+            alt=""
+            className="robot-power-up relative h-20 w-20 drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)]"
+          />
+        </div>
         <div className="min-w-0">
           <p className="m-0 text-[10px] font-bold uppercase tracking-[0.2em] text-metal">Unit designation</p>
-          <p className="m-0 truncate font-mono text-2xl font-black tracking-wide text-hazard drop-shadow-[0_0_6px_rgba(246,201,69,0.45)]">
+          <p className="m-0 truncate font-mono text-3xl font-black tracking-wide text-hazard drop-shadow-[0_0_6px_rgba(246,201,69,0.45)]">
             {robotName}
           </p>
         </div>
