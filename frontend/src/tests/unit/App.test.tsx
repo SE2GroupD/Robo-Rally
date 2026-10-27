@@ -339,7 +339,8 @@ describe('room routes after the navigation merge', () => {
 
     await user.click(screen.getByRole('button', { name: 'Start Battle' }));
     // The game opens after the start countdown.
-    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'), { timeout: 4000 });
+    // The countdown runs first: three numbers and the question, a second each.
+    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'), { timeout: 6000 });
     await screen.findByRole('img', { name: 'Move 1' });
     const hand = within(screen.getByRole('heading', { name: 'Your Hand' }).parentElement!);
     for (let index = 0; index < 5; index++) await user.click(hand.getAllByRole('button')[0]);

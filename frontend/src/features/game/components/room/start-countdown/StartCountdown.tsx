@@ -4,7 +4,8 @@ import { cn } from '../../../../../utils/cn';
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
 
 const NUMBERS = ['3', '2', '1'];
-export const COUNTDOWN_STEP_MS = 700;
+/** Each number holds for about a second, so it can be read on its own. */
+export const COUNTDOWN_STEP_MS = 1000;
 /** How long "GO!" stays up before it bursts away and the game is shown. */
 const GO_HOLD_MS = 1050;
 

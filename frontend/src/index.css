@@ -253,11 +253,17 @@ body {
 }
 
 .countdown-pop {
-  animation: countdown-pop 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: countdown-pop 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* A later number waits for the one before it to be gone, so only one is ever readable at a time. */
+.countdown-pop + .countdown-pop,
+.countdown-leave + .countdown-pop {
+  animation-delay: 220ms;
 }
 
 .countdown-leave {
-  animation: countdown-leave 420ms cubic-bezier(0.4, 0, 0.6, 1) both;
+  animation: countdown-leave 200ms ease-in both;
 }
 
 /* The screen dips to black as the countdown asks if the pilots are ready. */
@@ -302,7 +308,7 @@ body {
 }
 
 .countdown-ask {
-  animation: countdown-ask 700ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  animation: countdown-ask 700ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
 }
 
 /* Answered: the question collapses into a point... */

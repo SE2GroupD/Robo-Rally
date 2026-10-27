@@ -285,34 +285,39 @@ it('updates the player section after choosing a robot', async () => {
   expect(screen.getByRole('button', { name: /Robot 2/i })).toHaveAttribute('aria-pressed', 'true');
 });
 
-it.each(['host', 'guest'])('navigates the %s lobby to the game when the room starts', async (role) => {
-  const initial =
-    role === 'host'
-      ? host
-      : { ...host, playerId: 'guest', players: [...host.players, { playerId: 'guest', playerName: 'Guest', avatarId: null }] };
-  vi.mocked(fetchRoom).mockResolvedValue({ ...initial, status: 'STARTED' });
-  function Lobby() {
-    const [room, setRoom] = useState(initial);
-    return role === 'host' ? (
-      <HostBattlePage username="Host" room={room} error="" onCreate={vi.fn()} onBack={vi.fn()} onRoomChange={setRoom} />
-    ) : (
-      <JoinBattlePage username="Guest" room={room} onJoined={setRoom} onBack={vi.fn()} onRoomChange={setRoom} />
+it.each(['host', 'guest'])(
+  'navigates the %s lobby to the game when the room starts',
+  async (role) => {
+    const initial =
+      role === 'host'
+        ? host
+        : { ...host, playerId: 'guest', players: [...host.players, { playerId: 'guest', playerName: 'Guest', avatarId: null }] };
+    vi.mocked(fetchRoom).mockResolvedValue({ ...initial, status: 'STARTED' });
+    function Lobby() {
+      const [room, setRoom] = useState(initial);
+      return role === 'host' ? (
+        <HostBattlePage username="Host" room={room} error="" onCreate={vi.fn()} onBack={vi.fn()} onRoomChange={setRoom} />
+      ) : (
+        <JoinBattlePage username="Guest" room={room} onJoined={setRoom} onBack={vi.fn()} onRoomChange={setRoom} />
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={['/lobby']}>
+        <Routes>
+          <Route path="/lobby" element={<Lobby />} />
+          <Route path="/game" element={<div>Active game route</div>} />
+        </Routes>
+      </MemoryRouter>,
     );
-  }
-  render(
-    <MemoryRouter initialEntries={['/lobby']}>
-      <Routes>
-        <Route path="/lobby" element={<Lobby />} />
-        <Route path="/game" element={<div>Active game route</div>} />
-      </Routes>
-    </MemoryRouter>,
-  );
-  // Everyone sees the 3, 2, 1 countdown before the game opens, on top of the window wherever they have scrolled.
-  const countdown = (await screen.findByText('Battle starting')).parentElement;
-  expect(countdown).toHaveTextContent('Battle starting3');
-  expect(countdown?.parentElement).toBe(document.body);
-  expect(await screen.findByText('Active game route', {}, { timeout: 4000 })).toBeInTheDocument();
-});
+    // Everyone sees the 3, 2, 1 countdown before the game opens, on top of the window wherever they have scrolled.
+    const countdown = (await screen.findByText('Battle starting')).parentElement;
+    expect(countdown).toHaveTextContent('Battle starting3');
+    expect(countdown?.parentElement).toBe(document.body);
+    // Three numbers and the question, a second each.
+    expect(await screen.findByText('Active game route', {}, { timeout: 6000 })).toBeInTheDocument();
+  },
+  10_000,
+);
 
 it.each(['host', 'guest'])('takes the %s straight into a room that had already started', (role) => {
   const started = { ...host, status: 'STARTED' as const };
