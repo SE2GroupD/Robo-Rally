@@ -84,7 +84,11 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
           <span
             className={cn(
               'flex h-10 w-10 items-center justify-center rounded-full bg-radial from-slate-600/60 to-slate-950 ring-1',
-              ready ? 'ring-emerald-400/70 shadow-[0_0_12px_rgba(52,211,153,0.45)]' : 'ring-white/10',
+              ready
+                ? 'ring-emerald-400/70 shadow-[0_0_12px_rgba(52,211,153,0.45)]'
+                : isCurrentPlayer
+                  ? 'game-portrait-glow ring-hazard/70'
+                  : 'ring-white/10',
             )}
           >
             {image ? (

@@ -29,7 +29,7 @@ export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robo
       {/* The board sits on a bolted steel plate. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-5 -z-10 rounded-xl bg-cover bg-center shadow-[inset_0_2px_0_rgba(255,255,255,0.18),inset_0_-3px_0_rgba(0,0,0,0.5),0_0_0_1px_rgba(0,0,0,0.6),0_40px_90px_rgba(0,0,0,0.9)]"
+        className="pointer-events-none absolute -inset-5 -z-10 rounded-xl bg-cover bg-center shadow-[inset_0_2px_0_rgba(255,255,255,0.18),inset_0_-3px_0_rgba(0,0,0,0.5),0_0_0_1px_rgba(0,0,0,0.6),0_40px_90px_rgba(0,0,0,0.9),0_0_140px_rgba(246,201,69,0.1)]"
         style={{
           backgroundImage: `linear-gradient(160deg, rgb(70 80 92 / 0.55), rgb(10 14 20 / 0.85)), url(${steelTexture})`,
         }}
@@ -55,6 +55,11 @@ export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robo
           )}
         </section>
       ))}
+      {/* Overhead factory light falling on the board, brightest at the top. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-5 z-20 rounded-xl bg-radial-[ellipse_at_50%_-10%] from-white/14 via-white/[0.03] via-45% to-black/25 mix-blend-soft-light"
+      />
       {/* Hazard-yellow brackets at the board's corners. */}
       {BOARD_CORNERS.map((corner) => (
         <span

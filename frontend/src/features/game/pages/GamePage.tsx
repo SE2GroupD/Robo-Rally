@@ -92,6 +92,8 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
         className="game-backdrop pointer-events-none absolute inset-0 -z-10"
         style={{ '--game-backdrop-image': `url(${battleRoomImage})` } as CSSProperties}
       />
+      {/* A soft vignette pulls the eye to the middle of the screen. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 shadow-[inset_0_0_220px_rgba(0,0,0,0.85)]" />
       {busy && (
         <div className="pointer-events-none absolute top-20 right-4 z-30 flex items-center gap-2 rounded-full bg-slate-950/90 px-3 py-1 text-xs text-text-muted ring-1 ring-white/10 shadow-md backdrop-blur-sm">
           <span className="inline-block h-2 w-2 animate-ping rounded-full bg-hazard" />
@@ -126,13 +128,12 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
         {/* Hazard tape along the bottom edge of the header. */}
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-[3px] bg-[repeating-linear-gradient(135deg,var(--color-hazard)_0_10px,var(--color-text-dark)_10px_20px)] opacity-60"
+          className="game-tape-march absolute inset-x-0 bottom-0 h-[3px] bg-[repeating-linear-gradient(135deg,var(--color-hazard)_0_10px,var(--color-text-dark)_10px_20px)] opacity-60 shadow-[0_0_12px_rgba(246,201,69,0.35)]"
         />
         <div className="shrink-0 border-r border-white/10 pr-5">
-          <p className="m-0 bg-linear-to-b from-white via-slate-200 to-slate-400 bg-clip-text text-2xl font-black uppercase leading-none tracking-[0.1em] text-transparent drop-shadow-[0_3px_0_rgba(0,0,0,0.55)]">
+          <p className="game-title-shine m-0 bg-clip-text text-2xl font-black uppercase leading-none tracking-[0.1em] text-transparent drop-shadow-[0_3px_0_rgba(0,0,0,0.55)]">
             Robo <span className="text-hazard">Rally</span>
           </p>
-          {/* The same strip of hazard tape as under the menu titles. */}
         </div>
         <div className="min-w-0 flex-1">
           <p className="m-0 text-[10px] font-bold uppercase tracking-[0.2em] text-metal" aria-hidden="true">
