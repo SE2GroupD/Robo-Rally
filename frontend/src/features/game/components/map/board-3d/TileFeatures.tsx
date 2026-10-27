@@ -1,0 +1,375 @@
+import { useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
+import {
+  CircleGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  FrontSide,
+  ExtrudeGeometry,
+  MeshStandardMaterial,
+  Path,
+  PlaneGeometry,
+  RingGeometry,
+  Shape,
+  SphereGeometry,
+  type Group,
+  type Side,
+  type Mesh,
+} from 'three';
+import type { Direction, TileData, WallConfig } from '../../../types/Board';
+import { directionYaw } from '../../../data/board3d';
+import {
+  beltMaterial,
+  box,
+  FLOOR_TOP,
+  glow,
+  HAZARD,
+  hazardStripes,
+  labelTexture,
+  paintedTexture,
+  shared,
+  surface,
+  useSceneSettings,
+} from './sceneKit';
+
+const EDGES: [keyof WallConfig, Direction][] = [
+  ['north', 'NORTH'],
+  ['east', 'EAST'],
+  ['south', 'SOUTH'],
+  ['west', 'WEST'],
+];
+
+const flat = (key: string, create: () => PlaneGeometry | RingGeometry | CircleGeometry) =>
+  shared(key, () => create().rotateX(-Math.PI / 2));
+
+const hazardSurface = () =>
+  shared('hazard surface', () => new MeshStandardMaterial({ map: hazardStripes(), metalness: 0.1, roughness: 0.6 }));
+
+/** A square hole in the floor, ringed with hazard stripes. */
+export function Pit() {
+  return (
+    <group name="pit">
+      <mesh
+        position-y={0.004}
+        geometry={flat('pit floor', () => new PlaneGeometry(0.94, 0.94))}
+        material={surface('#020304', 0, 1)}
+      />
+      {[0, 1, 2, 3].map((side) => (
+        <group key={side} rotation-y={(side * Math.PI) / 2}>
+          <mesh
+            position={[0, 0.06, -0.45]}
+            geometry={box(0.94, 0.12, 0.04)}
+            material={hazardSurface()}
+            castShadow
+            receiveShadow
+          />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Runs the belts: chevrons creep along, and the belts that are moving robots glow. */
+export function BeltDriver() {
+  const { still, phase } = useSceneSettings();
+  useFrame((_, delta) => {
+    for (const express of [false, true]) {
+      const material = beltMaterial(express);
+      const active = phase === 'BELT' || (express && phase === 'EXPRESS_BELT');
+      const speed = (express ? 0.5 : 0.25) * (active ? 3 : 1);
+      if (!still && material.map) material.map.offset.y = (material.map.offset.y - delta * speed) % 1;
+      material.emissiveIntensity = active ? 1.4 : 0.35;
+    }
+  });
+  return null;
+}
+
+export function Conveyor({ direction, isExpress }: NonNullable<TileData['conveyor']>) {
+  return (
+    <group name={`${isExpress ? 'express' : 'regular'} conveyor ${direction.toLowerCase()}`} rotation-y={directionYaw(direction)}>
+      <mesh
+        position-y={FLOOR_TOP + 0.012}
+        geometry={flat('belt', () => new PlaneGeometry(0.7, 0.94))}
+        material={beltMaterial(Boolean(isExpress))}
+        receiveShadow
+      />
+      {[-0.41, 0.41].map((x) => (
+        <mesh
+          key={x}
+          position={[x, FLOOR_TOP + 0.03, 0]}
+          geometry={box(0.1, 0.06, 0.94)}
+          material={isExpress ? surface('#2f8fd8', 0.3, 0.4) : surface('#c99a1e', 0.3, 0.4)}
+          castShadow
+          receiveShadow
+        />
+      ))}
+    </group>
+  );
+}
+
+function gearGeometry() {
+  const teeth = 12;
+  const shape = new Shape();
+  for (let i = 0; i < teeth * 4; i++) {
+    const angle = (i / (teeth * 4)) * Math.PI * 2;
+    const radius = i % 4 < 2 ? 0.42 : 0.35;
+    const point: [number, number] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+    if (i === 0) shape.moveTo(...point);
+    else shape.lineTo(...point);
+  }
+  const hole = new Path();
+  hole.absarc(0, 0, 0.1, 0, Math.PI * 2, true);
+  shape.holes.push(hole);
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: 0.06,
+    bevelEnabled: true,
+    bevelThickness: 0.015,
+    bevelSize: 0.015,
+    bevelSegments: 1,
+  });
+  geometry.rotateX(-Math.PI / 2);
+  return geometry;
+}
+
+/** Arrows round the gear's face: green when it turns right, red when it turns left. */
+function gearFace(clockwise: boolean) {
+  return shared(
+    `gear face ${clockwise}`,
+    () =>
+      new MeshStandardMaterial({
+        map: paintedTexture(`gear-${clockwise}`, 128, 128, (context) => {
+          context.strokeStyle = clockwise ? '#5fd35a' : '#ef5350';
+          context.fillStyle = context.strokeStyle;
+          context.lineWidth = 12;
+          for (let i = 0; i < 3; i++) {
+            const start = (i * Math.PI * 2) / 3 + 0.25;
+            const end = start + 1.45;
+            context.beginPath();
+            context.arc(64, 64, 44, start, end, !clockwise);
+            context.stroke();
+            const tip = clockwise ? end + 0.18 : start - 0.18;
+            const back = clockwise ? end - 0.12 : start + 0.12;
+            context.beginPath();
+            context.moveTo(64 + Math.cos(tip) * 44, 64 + Math.sin(tip) * 44);
+            context.lineTo(64 + Math.cos(back) * 30, 64 + Math.sin(back) * 30);
+            context.lineTo(64 + Math.cos(back) * 58, 64 + Math.sin(back) * 58);
+            context.closePath();
+            context.fill();
+          }
+        }),
+        transparent: true,
+        emissive: clockwise ? '#2c7a2a' : '#7a1f1d',
+        emissiveIntensity: 0.6,
+        roughness: 0.5,
+      }),
+  );
+}
+
+export function Gear({ rotation }: { rotation: NonNullable<TileData['gear']> }) {
+  const clockwise = rotation === 'CLOCKWISE';
+  const spinner = useRef<Group>(null);
+  const { still } = useSceneSettings();
+  useFrame((_, delta) => {
+    // Seen from above, a clockwise turn is a negative turn about the upward axis.
+    if (!still) spinner.current!.rotation.y += (clockwise ? -0.6 : 0.6) * delta;
+  });
+  return (
+    <group name={`gear turning ${clockwise ? 'right' : 'left'}`} position-y={FLOOR_TOP}>
+      <group ref={spinner}>
+        <mesh geometry={shared('gear', gearGeometry)} material={surface('#b4bcc5', 0.45, 0.35)} castShadow receiveShadow />
+        <mesh position-y={0.092} geometry={flat('gear face', () => new CircleGeometry(0.3, 40))} material={gearFace(clockwise)} />
+      </group>
+    </group>
+  );
+}
+
+/** Raised barriers along the blocked edges of a tile, capped with hazard stripes. */
+export function Walls({ walls }: { walls: WallConfig }) {
+  return (
+    <group name="walls">
+      {EDGES.filter(([edge]) => walls[edge]).map(([edge, direction]) => (
+        <group key={edge} name={`wall ${edge}`} rotation-y={directionYaw(direction)}>
+          <mesh
+            position={[0, FLOOR_TOP + 0.19, -0.47]}
+            geometry={box(1, 0.38, 0.07)}
+            material={surface('#5d6670', 0.4, 0.42)}
+            castShadow
+            receiveShadow
+          />
+          <mesh position={[0, FLOOR_TOP + 0.39, -0.47]} geometry={box(1, 0.03, 0.08)} material={hazardSurface()} castShadow />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** A number printed on a card, shared by every sign that shows the same text. */
+function signMaterial(text: string, background: string, ink: string, side: Side = FrontSide, faded = false) {
+  return shared(
+    `sign ${text} ${background} ${faded}`,
+    () =>
+      new MeshStandardMaterial({
+        map: labelTexture(text, background, ink),
+        side,
+        // A faded sign is darkened rather than greyed, so its number still reads.
+        color: faded ? '#a3a7ad' : '#ffffff',
+        emissive: HAZARD,
+        emissiveIntensity: faded ? 0 : 0.2,
+        roughness: 0.6,
+      }),
+  );
+}
+
+/** A piston on the edge behind it that shoves robots the way it faces, in the registers shown on it. */
+export function PushPanel({ direction, activeRegisters }: NonNullable<TileData['pushPanel']>) {
+  const piston = useRef<Group>(null);
+  const { still, phase } = useSceneSettings();
+  useFrame(({ clock }) => {
+    const reach = phase === 'PUSH_PANEL' && !still ? 0.1 + Math.abs(Math.sin(clock.elapsedTime * 6)) * 0.12 : 0.1;
+    piston.current!.position.z = -0.47 + reach;
+  });
+  // Mounted on the edge opposite the push, so a panel pushing south hangs on the north edge.
+  return (
+    <group name={`push panel ${direction.toLowerCase()}`} rotation-y={directionYaw(direction) + Math.PI}>
+      <mesh
+        position={[0, FLOOR_TOP + 0.15, -0.47]}
+        geometry={box(0.8, 0.3, 0.07)}
+        material={surface('#3c434b', 0.4, 0.45)}
+        castShadow
+        receiveShadow
+      />
+      <group ref={piston} position={[0, FLOOR_TOP + 0.15, -0.37]} rotation-y={Math.PI}>
+        <mesh geometry={box(0.6, 0.22, 0.06)} material={surface(HAZARD, 0.2, 0.45)} castShadow />
+        <mesh
+          position-z={-0.031}
+          rotation-y={Math.PI}
+          geometry={shared('push sign', () => new PlaneGeometry(0.44, 0.16))}
+          material={signMaterial(activeRegisters.join(' '), '#15171b', HAZARD)}
+        />
+      </group>
+    </group>
+  );
+}
+
+/** Where a checkpoint stands in the player's race: the one to reach next, one already reached, or one for later. */
+export type CheckpointProgress = 'next' | 'reached' | 'later';
+
+const RING: Record<CheckpointProgress | 'plain', [string, number]> = {
+  plain: [HAZARD, 0.9],
+  next: [HAZARD, 1.8],
+  reached: ['#5fd35a', 0.5],
+  later: ['#8a7533', 0.15],
+};
+
+/**
+ * A numbered flag on a lit plinth in the corner, so a robot can still park on the tile.
+ * The flag to reach next sends up a beam of light; the others are dimmed.
+ */
+export function Checkpoint({ num, progress }: { num: number; progress?: CheckpointProgress }) {
+  const flag = useRef<Group>(null);
+  const beam = useRef<Mesh>(null);
+  const { still } = useSceneSettings();
+  const [ringColor, ringGlow] = RING[progress ?? 'plain'];
+  useFrame(({ clock }) => {
+    if (still) return;
+    flag.current!.rotation.y = Math.sin(clock.elapsedTime * 1.6 + num) * 0.25;
+    if (beam.current) (beam.current.material as MeshStandardMaterial).opacity = 0.14 + Math.sin(clock.elapsedTime * 2.5) * 0.06;
+  });
+  return (
+    <group name={`checkpoint ${num}${progress ? ` ${progress}` : ''}`} position-y={FLOOR_TOP}>
+      <mesh
+        position-y={0.012}
+        geometry={flat('checkpoint ring', () => new RingGeometry(0.32, 0.4, 40))}
+        material={glow(ringColor, ringGlow)}
+      />
+      {progress === 'next' && (
+        <mesh ref={beam} name="next checkpoint beam" position-y={1.1}>
+          <cylinderGeometry args={[0.36, 0.4, 2.2, 32, 1, true]} />
+          <meshStandardMaterial
+            color={HAZARD}
+            emissive={HAZARD}
+            emissiveIntensity={1.2}
+            transparent
+            opacity={0.14}
+            depthWrite={false}
+            side={DoubleSide}
+          />
+        </mesh>
+      )}
+      <group position={[0.3, 0, -0.3]}>
+        <mesh
+          position-y={0.03}
+          geometry={shared('flag foot', () => new CylinderGeometry(0.09, 0.11, 0.06, 20))}
+          material={surface('#2a3038', 0.5, 0.4)}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          position-y={0.5}
+          geometry={shared('flag pole', () => new CylinderGeometry(0.022, 0.022, 0.94, 10))}
+          material={surface('#d5dbe1', 0.5, 0.3)}
+          castShadow
+        />
+        <group ref={flag} position-y={0.8}>
+          <mesh
+            position-x={-0.23}
+            geometry={shared('flag', () => new PlaneGeometry(0.44, 0.32))}
+            material={signMaterial(String(num), HAZARD, '#101216', DoubleSide, progress === 'reached' || progress === 'later')}
+            castShadow
+          />
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/** A starting bay: a cool ring the robots set off from. */
+export function SpawnPad() {
+  return (
+    <group name="spawn point" position-y={FLOOR_TOP + 0.008}>
+      <mesh geometry={flat('spawn ring', () => new RingGeometry(0.28, 0.36, 6))} material={glow('#5fd3ff', 0.8)} />
+      <mesh geometry={flat('spawn floor', () => new CircleGeometry(0.28, 6))} material={surface('#0e2a36', 0.3, 0.5)} />
+    </group>
+  );
+}
+
+/** The priority antenna: a mast with a dish and a blinking beacon. */
+export function Antenna() {
+  const beacon = useRef<MeshStandardMaterial>(null);
+  const { still } = useSceneSettings();
+  useFrame(({ clock }) => {
+    beacon.current!.emissiveIntensity = still ? 2 : 1 + Math.round((Math.sin(clock.elapsedTime * 4) + 1) / 2) * 2;
+  });
+  return (
+    <group name="antenna" position-y={FLOOR_TOP}>
+      <mesh
+        position-y={0.05}
+        geometry={shared('antenna base', () => new CylinderGeometry(0.3, 0.34, 0.1, 24))}
+        material={surface('#1f6f4e', 0.3, 0.45)}
+        castShadow
+        receiveShadow
+      />
+      <mesh
+        position-y={0.42}
+        geometry={shared('antenna mast', () => new ConeGeometry(0.07, 0.7, 12))}
+        material={surface('#c9d1d9', 0.5, 0.3)}
+        castShadow
+      />
+      <mesh
+        position={[0.05, 0.5, 0]}
+        rotation-z={-0.6}
+        geometry={shared('antenna dish', () => new SphereGeometry(0.16, 20, 10, 0, Math.PI * 2, 0, Math.PI / 3))}
+        material={shared(
+          'antenna dish surface',
+          () => new MeshStandardMaterial({ color: '#e8edf2', roughness: 0.35, side: DoubleSide }),
+        )}
+        castShadow
+      />
+      <mesh position-y={0.8} geometry={shared('beacon', () => new SphereGeometry(0.045, 12, 8))}>
+        {/* Its own material, as it blinks on its own. */}
+        <meshStandardMaterial ref={beacon} color="#ff4d4d" emissive="#ff3030" emissiveIntensity={2} />
+      </mesh>
+    </group>
+  );
+}

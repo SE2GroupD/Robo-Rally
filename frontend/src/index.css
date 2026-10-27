@@ -472,6 +472,23 @@ body {
   animation: game-conveyor-pulse 350ms ease-in-out infinite;
 }
 
+/* If the board is still getting ready after the countdown, a quiet line appears in the dark. */
+@keyframes game-deploying {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.game-deploying {
+  animation:
+    lobby-fade-in 400ms ease-out 500ms both,
+    game-deploying 1.6s ease-in-out 900ms infinite;
+}
+
 /* A ring bursts out of a robot that reaches a checkpoint. */
 @keyframes game-checkpoint-burst {
   0% {
@@ -539,6 +556,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   [data-phase] .game-conveyor,
+  .game-deploying,
   .game-checkpoint-burst,
   .game-played-card,
   .game-card-flip,

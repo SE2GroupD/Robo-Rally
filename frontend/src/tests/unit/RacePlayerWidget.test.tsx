@@ -13,7 +13,7 @@ afterEach(() => vi.useRealTimers());
 
 it('summarises the player for screen readers', () => {
   expect(renderWidget({ isCurrentPlayer: true, ready: true })).toHaveAccessibleName(
-    'Ada (You), place 1, 1 of 3 checkpoints completed, Ready',
+    'Ada (You), place 1, 1 of 3 checkpoints completed, next checkpoint 2, Ready',
   );
 });
 
@@ -77,9 +77,22 @@ it('puts the robot name first, above the player name', () => {
   render(
     <RacePlayerWidget player={{ ...ada, robotName: 'Smash Bot' }} totalCheckpoints={3} isCurrentPlayer={false} ready={false} />,
   );
-  const trigger = screen.getByRole('button', { name: 'Smash Bot (Ada), place 1, 1 of 3 checkpoints completed, Not ready' });
+  const trigger = screen.getByRole('button', {
+    name: 'Smash Bot (Ada), place 1, 1 of 3 checkpoints completed, next checkpoint 2, Not ready',
+  });
   expect(trigger).toHaveTextContent(/Smash BotAda/);
   expect(screen.getByText('Smash Bot')).toHaveClass('text-hazard');
   fireEvent.mouseEnter(trigger);
   expect(screen.getByRole('tooltip')).toHaveTextContent('Smash Bot (Ada)');
+});
+
+it('names the checkpoint to reach next, since they only count in order', () => {
+  const widget = renderWidget({ player: { ...ada, completedCheckpoints: 0 } });
+  expect(widget).toHaveTextContent('Next 1');
+});
+
+it('says when every checkpoint has been reached', () => {
+  const widget = renderWidget({ player: { ...ada, completedCheckpoints: 3 } });
+  expect(widget).toHaveTextContent('All reached');
+  expect(widget).toHaveAccessibleName('Ada, place 1, 3 of 3 checkpoints completed, Not ready');
 });

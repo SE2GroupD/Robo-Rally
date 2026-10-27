@@ -18,7 +18,9 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const name = playerLabel(player);
-  const label = `${name}${isCurrentPlayer ? ' (You)' : ''}, place ${player.rank}, ${player.completedCheckpoints} of ${totalCheckpoints} checkpoints completed, ${ready ? 'Ready' : 'Not ready'}`;
+  // Checkpoints count only in order, so the next one is always the one after those completed.
+  const next = player.completedCheckpoints < totalCheckpoints ? player.completedCheckpoints + 1 : undefined;
+  const label = `${name}${isCurrentPlayer ? ' (You)' : ''}, place ${player.rank}, ${player.completedCheckpoints} of ${totalCheckpoints} checkpoints completed${next ? `, next checkpoint ${next}` : ''}, ${ready ? 'Ready' : 'Not ready'}`;
   const image = player.avatarId === null ? undefined : AVATAR_MAP[player.avatarId];
 
   function show() {
@@ -149,7 +151,16 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
           aria-hidden="true"
           className="col-span-2 flex min-w-0 items-center gap-2 text-[10px] uppercase tracking-wider text-text-muted"
         >
-          <span className="shrink-0">Checkpoints</span>
+          {next ? (
+            <span className="shrink-0">
+              Next{' '}
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-sm bg-hazard px-1 font-black text-text-dark">
+                {next}
+              </span>
+            </span>
+          ) : (
+            <span className="shrink-0 font-bold text-hazard">All reached</span>
+          )}
           {/* One segment per checkpoint, lit as the robot reaches it. */}
           <span className="flex min-w-0 flex-1 gap-0.5">
             {Array.from({ length: totalCheckpoints }, (_, index) => (

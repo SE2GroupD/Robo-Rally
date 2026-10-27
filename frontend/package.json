@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@neondatabase/neon-js": "^0.7.0-beta",
+    "@react-three/fiber": "^9.8.2",
     "@stomp/stompjs": "^7.5.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/sockjs-client": "^1.5.4",
@@ -28,9 +29,11 @@
     "react-router-dom": "^7.18.4",
     "sockjs-client": "^1.6.1",
     "tailwind-merge": "^3.6.0",
-    "tailwindcss": "^4.3.3"
+    "tailwindcss": "^4.3.3",
+    "three": "^0.186.1"
   },
   "devDependencies": {
+    "@react-three/test-renderer": "^9.1.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
@@ -38,6 +41,7 @@
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
+    "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^6.1.0",
     "@vitest/coverage-v8": "^5.0.0",
     "jsdom": "^29.1.1",

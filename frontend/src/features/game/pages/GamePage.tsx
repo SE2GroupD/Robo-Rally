@@ -1,6 +1,7 @@
 import { playerAvatar } from '../data/avatars';
 import battleRoomImage from '../../../assets/hero.png';
-import { useRef, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { cn } from '../../../utils/cn';
 import { useRoomSession } from '../hooks/useRoomSession';
 import { useGameState } from '../hooks/useGameState';
 import { useGameReplay } from '../hooks/useGameReplay';
@@ -30,6 +31,9 @@ interface GamePageProps {
   onRetry: () => void;
   onBack: () => void;
 }
+
+/** How long the screen waits in the dark for the board before showing the game regardless. */
+const REVEAL_TIMEOUT_MS = 10_000;
 
 // Solo and multiplayer games share the same active-game view.
 export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageProps) {
@@ -74,6 +78,17 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
 
   // Only once the replay has caught up, so the player sees the board as it is when deciding.
   // It replaces the (empty, locked) hand so the whole board stays in view.
+  // The game stays in the countdown's dark until the board is fully drawn, then rises out of it in one go.
+  // Errors, a closed room or a board that never arrives still reveal the screen.
+  const [boardShown, setBoardShown] = useState(false);
+  const [waitedTooLong, setWaitedTooLong] = useState(false);
+  const onBoardShown = useCallback(() => setBoardShown(true), []);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaitedTooLong(true), REVEAL_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const revealed = boardShown || waitedTooLong || Boolean(error || gameError);
+
   const myChoice = isReplaying ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
   const mapRobots = robots.map((robot) => {
@@ -93,129 +108,145 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
 
   if (closed) return <RoomUnavailable onLeft={onLeft} />;
   return (
-    <div className="relative isolate flex flex-1 flex-col min-h-0 overflow-clip">
-      <div
-        aria-hidden="true"
-        className="game-backdrop pointer-events-none absolute inset-0 -z-10"
-        style={{ '--game-backdrop-image': `url(${battleRoomImage})` } as CSSProperties}
-      />
-      {/* A soft vignette pulls the eye to the middle of the screen. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 shadow-[inset_0_0_220px_rgba(0,0,0,0.85)]" />
-      {busy && (
-        <div className="pointer-events-none absolute top-20 right-4 z-30 flex items-center gap-2 rounded-full bg-slate-950/90 px-3 py-1 text-xs text-text-muted ring-1 ring-white/10 shadow-md backdrop-blur-sm">
-          <span className="inline-block h-2 w-2 animate-ping rounded-full bg-hazard" />
-          Updating room…
-        </div>
-      )}
-
-      {error && (
-        <p role="alert" className="m-0 text-hazard">
-          {error}
+    <>
+      {!revealed && (
+        <p className="game-deploying pointer-events-none fixed inset-0 z-50 m-0 flex items-center justify-center text-xs font-black uppercase tracking-[0.4em] text-metal-light">
+          Deploying robots
         </p>
       )}
-
-      {gameError && (
-        <p role="alert" className="m-0 text-hazard">
-          {gameError}
-        </p>
-      )}
-      {results.results && (
-        <MatchResultsDialog
-          results={results.results}
-          currentPlayerId={room.playerId}
-          open={results.open}
-          busy={busy}
-          error={error}
-          returnFocusRef={showResultsRef}
-          onDismiss={results.dismiss}
-          onLeave={leave}
-        />
-      )}
-      <header className="relative z-10 flex min-h-[72px] shrink-0 items-center gap-5 bg-linear-to-b from-slate-900/95 to-slate-950/90 px-6 shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-md">
-        {/* Hazard tape along the bottom edge of the header. */}
+      <div className={cn('relative isolate flex flex-1 flex-col min-h-0 overflow-clip', revealed ? 'game-enter' : 'opacity-0')}>
         <div
           aria-hidden="true"
-          className="game-tape-march absolute inset-x-0 bottom-0 h-[3px] bg-[repeating-linear-gradient(135deg,var(--color-hazard)_0_10px,var(--color-text-dark)_10px_20px)] opacity-60 shadow-[0_0_12px_rgba(246,201,69,0.35)]"
+          className="game-backdrop pointer-events-none absolute inset-0 -z-10"
+          style={{ '--game-backdrop-image': `url(${battleRoomImage})` } as CSSProperties}
         />
-        <div className="shrink-0 border-r border-white/10 pr-5">
-          <p className="game-title-shine m-0 bg-clip-text text-2xl font-black uppercase leading-none tracking-[0.1em] text-transparent drop-shadow-[0_3px_0_rgba(0,0,0,0.55)]">
-            Robo <span className="text-hazard">Rally</span>
-          </p>
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="m-0 text-[10px] font-bold uppercase tracking-[0.2em] text-metal" aria-hidden="true">
-            Course
-          </p>
-          <p className="m-0 truncate text-sm font-bold text-text-light" title={state?.layout?.name}>
-            {state?.layout?.name}
-          </p>
-        </div>
-        {state && !state.winner && <PhaseTrack phase={isReplaying || state.pendingChoices.length > 0 ? 'activate' : 'program'} />}
-        {state && (
-          <div className="min-w-0 max-w-md">
-            <RoundStatus
-              state={state}
-              players={room.players}
-              currentPlayerId={room.playerId}
-              isReplaying={isReplaying}
-              playback={playback}
-            />
+        {/* A soft vignette pulls the eye to the middle of the screen. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 shadow-[inset_0_0_220px_rgba(0,0,0,0.85)]"
+        />
+        {busy && (
+          <div className="pointer-events-none absolute top-20 right-4 z-30 flex items-center gap-2 rounded-full bg-slate-950/90 px-3 py-1 text-xs text-text-muted ring-1 ring-white/10 shadow-md backdrop-blur-sm">
+            <span className="inline-block h-2 w-2 animate-ping rounded-full bg-hazard" />
+            Updating room…
           </div>
         )}
-        {results.available && (
-          <Button ref={showResultsRef} size="small" className="shrink-0" disabled={busy} onClick={results.show}>
-            Show results
-          </Button>
+
+        {error && (
+          <p role="alert" className="m-0 text-hazard">
+            {error}
+          </p>
         )}
-        <SoundToggle />
-        <Button size="small" className="shrink-0" disabled={busy} onClick={leave} variant="secondary">
-          Leave Room
-        </Button>
-      </header>
-      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
-        <aside
-          aria-label="Race standings"
-          className="flex min-h-0 flex-col overflow-clip border-r border-white/5 bg-linear-to-b from-slate-900/70 to-slate-950/80 p-4 shadow-[inset_-12px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md"
-        >
-          <GameHeading className="mb-3">
-            Players <span className="font-bold tabular-nums text-metal">· {room.players.length}</span>
-          </GameHeading>
-          {state && (
-            <RaceProgress
-              players={room.players}
-              progress={progressState?.checkpointProgress ?? []}
-              totalCheckpoints={progressState?.totalCheckpoints ?? state.totalCheckpoints}
-              currentPlayerId={room.playerId}
-              winnerId={progressState?.winner?.playerId}
-              lockedInPlayerIds={state.lockedInPlayerIds}
-              readinessState={readinessState}
-            />
-          )}
-        </aside>
-        {state ? (
-          <ProgrammingPhase
-            roomId={room.gameId}
-            round={state.winner ? null : programmingRound}
-            completed={Boolean(state.winner) && !isReplaying}
-            onCardsLocked={() => sendReadyStatus(true)}
-            activeRegister={playback?.registerNumber}
-            pendingAction={myChoice && <RoutineChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
-            board={
-              <Map
-                layout={state.layout}
-                width={state.width}
-                height={state.height}
-                tiles={state.tiles.map(toTileData)}
-                robots={mapRobots}
-                currentPlayerId={room.playerId}
-                phase={playback?.phase}
-              />
-            }
+
+        {gameError && (
+          <p role="alert" className="m-0 text-hazard">
+            {gameError}
+          </p>
+        )}
+        {results.results && (
+          <MatchResultsDialog
+            results={results.results}
+            currentPlayerId={room.playerId}
+            open={results.open}
+            busy={busy}
+            error={error}
+            returnFocusRef={showResultsRef}
+            onDismiss={results.dismiss}
+            onLeave={leave}
           />
-        ) : (
-          <output className="flex items-center justify-center text-white">Loading game…</output>
         )}
+        <header className="relative z-10 flex min-h-[72px] shrink-0 items-center gap-5 bg-linear-to-b from-slate-900/95 to-slate-950/90 px-6 shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-md">
+          {/* Hazard tape along the bottom edge of the header. */}
+          <div
+            aria-hidden="true"
+            className="game-tape-march absolute inset-x-0 bottom-0 h-[3px] bg-[repeating-linear-gradient(135deg,var(--color-hazard)_0_10px,var(--color-text-dark)_10px_20px)] opacity-60 shadow-[0_0_12px_rgba(246,201,69,0.35)]"
+          />
+          <div className="shrink-0 border-r border-white/10 pr-5">
+            <p className="game-title-shine m-0 bg-clip-text text-2xl font-black uppercase leading-none tracking-[0.1em] text-transparent drop-shadow-[0_3px_0_rgba(0,0,0,0.55)]">
+              Robo <span className="text-hazard">Rally</span>
+            </p>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-[10px] font-bold uppercase tracking-[0.2em] text-metal" aria-hidden="true">
+              Course
+            </p>
+            <p className="m-0 truncate text-sm font-bold text-text-light" title={state?.layout?.name}>
+              {state?.layout?.name}
+            </p>
+          </div>
+          {state && !state.winner && (
+            <PhaseTrack phase={isReplaying || state.pendingChoices.length > 0 ? 'activate' : 'program'} />
+          )}
+          {state && (
+            <div className="min-w-0 max-w-md">
+              <RoundStatus
+                state={state}
+                players={room.players}
+                currentPlayerId={room.playerId}
+                isReplaying={isReplaying}
+                playback={playback}
+              />
+            </div>
+          )}
+          {results.available && (
+            <Button ref={showResultsRef} size="small" className="shrink-0" disabled={busy} onClick={results.show}>
+              Show results
+            </Button>
+          )}
+          <SoundToggle />
+          <Button size="small" className="shrink-0" disabled={busy} onClick={leave} variant="secondary">
+            Leave Room
+          </Button>
+        </header>
+        <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
+          <aside
+            aria-label="Race standings"
+            className="flex min-h-0 flex-col overflow-clip border-r border-white/5 bg-linear-to-b from-slate-900/70 to-slate-950/80 p-4 shadow-[inset_-12px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md"
+          >
+            <GameHeading className="mb-3">
+              Players <span className="font-bold tabular-nums text-metal">· {room.players.length}</span>
+            </GameHeading>
+            {state && (
+              <RaceProgress
+                players={room.players}
+                progress={progressState?.checkpointProgress ?? []}
+                totalCheckpoints={progressState?.totalCheckpoints ?? state.totalCheckpoints}
+                currentPlayerId={room.playerId}
+                winnerId={progressState?.winner?.playerId}
+                lockedInPlayerIds={state.lockedInPlayerIds}
+                readinessState={readinessState}
+              />
+            )}
+          </aside>
+          {state ? (
+            <ProgrammingPhase
+              roomId={room.gameId}
+              round={state.winner ? null : programmingRound}
+              completed={Boolean(state.winner) && !isReplaying}
+              onCardsLocked={() => sendReadyStatus(true)}
+              activeRegister={playback?.registerNumber}
+              pendingAction={myChoice && <RoutineChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
+              board={
+                <Map
+                  layout={state.layout}
+                  width={state.width}
+                  height={state.height}
+                  tiles={state.tiles.map(toTileData)}
+                  robots={mapRobots}
+                  currentPlayerId={room.playerId}
+                  phase={playback?.phase}
+                  onShown={onBoardShown}
+                  nextCheckpoint={
+                    progressState?.checkpointProgress.find((entry) => entry.playerId === room.playerId)?.nextCheckpoint
+                  }
+                />
+              }
+            />
+          ) : (
+            <output className="flex items-center justify-center text-white">Loading game…</output>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
