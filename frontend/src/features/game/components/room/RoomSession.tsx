@@ -24,7 +24,7 @@ export function RoomSession(props: RoomSessionProps) {
   const { isHost, selectedAvatarId, takenAvatarIds, setupError, startBlockReason } = setup;
   if (closed) return <RoomUnavailable onLeft={props.onLeft} />;
   return (
-    <div className="relative flex flex-1 flex-col min-h-0 gap-3">
+    <div className="relative flex min-h-0 flex-1 flex-col gap-4">
       {error && (
         <p role="alert" className="m-0 text-hazard">
           {error}
@@ -56,21 +56,26 @@ export function RoomSession(props: RoomSessionProps) {
         onStart={(position) => setup.updateSetup('start-tile', { mapId: room.mapId!, position })}
       />
 
-      {!isHost && <output className="m-0 text-center text-text-muted">Waiting for the host to start the battle.</output>}
-
-      {isHost && (
-        <div className="flex flex-col gap-2">
-          {startBlockReason && <output className="m-0 text-center text-sm font-medium text-amber-400">{startBlockReason}</output>}
-          <Button size="large" disabled={busy || Boolean(startBlockReason)} onClick={setup.start}>
+      <div className="mt-2 flex flex-col gap-3">
+        {!isHost && <output className="m-0 text-center text-text-muted">Waiting for the host to start the battle.</output>}
+        {isHost && startBlockReason && (
+          <output className="m-0 text-center text-sm font-medium text-amber-300">{startBlockReason}</output>
+        )}
+        {isHost && (
+          <Button
+            size="large"
+            disabled={busy || Boolean(startBlockReason)}
+            onClick={setup.start}
+            className="border-robot-orange bg-robot-orange uppercase tracking-wide text-text-light shadow-[0_0_22px_rgba(231,111,40,0.45)] hover:bg-[#f2833f] focus-visible:bg-[#f2833f] active:border-robot-orange active:bg-[#c95d1f]"
+          >
             Start Battle
           </Button>
-        </div>
-      )}
-
-      {isHost && <p className="m-0 text-sm text-text-muted">Leaving closes this room for everyone.</p>}
-      <Button disabled={busy} onClick={session.leave} variant="secondary">
-        Leave Room
-      </Button>
+        )}
+        <Button disabled={busy} onClick={session.leave} variant="secondary">
+          Leave Room
+        </Button>
+        {isHost && <p className="m-0 text-center text-xs text-text-muted">Leaving closes this room for everyone.</p>}
+      </div>
     </div>
   );
 }

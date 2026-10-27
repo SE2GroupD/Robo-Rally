@@ -1,33 +1,40 @@
 import type { JoinedRoom } from '../../../api/roomApi';
 import { AVATAR_MAP } from '../../../data/avatars';
+import { cn } from '../../../../../utils/cn';
+import { LobbyPanel } from '../lobby/LobbyPanel';
+
+/** A small status line: green when done, amber while still missing. */
+function Status({ done, label }: { done: boolean; label: string }) {
+  return (
+    <span className={cn('flex items-center gap-1.5 text-xs font-semibold', done ? 'text-emerald-300' : 'text-amber-300')}>
+      <span className={cn('h-1.5 w-1.5 rounded-full', done ? 'bg-emerald-400' : 'bg-amber-400')} aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
 
 export function PlayerSection({ room }: { room: JoinedRoom }) {
   const maxPlayers = room.maxPlayers ?? 6;
   return (
-    <section className="rounded border border-metal-light p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="m-0 text-lg font-bold">Players</h2>
+    <LobbyPanel
+      title="Players"
+      aside={
         <div
-          className="flex items-center gap-2 rounded-full border border-metal-dark bg-black/30 px-3 py-1"
+          className="flex items-center gap-2 rounded-full bg-black/40 px-3 py-1"
           aria-label={`${room.players.length} of ${maxPlayers} players`}
         >
           <span className="flex gap-1" aria-hidden="true">
             {Array.from({ length: maxPlayers }, (_, seat) => (
-              <span
-                key={seat}
-                className={
-                  seat < room.players.length ? 'h-2 w-2 rounded-full bg-hazard' : 'h-2 w-2 rounded-full border border-metal-dark'
-                }
-              />
+              <span key={seat} className={cn('h-2 w-2 rounded-full', seat < room.players.length ? 'bg-hazard' : 'bg-white/15')} />
             ))}
           </span>
           <span className="text-sm font-bold tabular-nums text-text-light">
             {room.players.length} / {maxPlayers}
           </span>
         </div>
-      </div>
-
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      }
+    >
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {room.players.map((player) => {
           const hasRobot = player.avatarId !== null && player.avatarId !== undefined;
           const hasPosition = player.startPosition !== null && player.startPosition !== undefined;
@@ -36,18 +43,21 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
           return (
             <li
               key={player.playerId}
-              className="flex flex-wrap items-center justify-between gap-3 rounded border border-white/5 bg-slate-900/40 p-2.5"
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white/[0.04] p-2.5',
+                player.playerId === room.playerId && 'bg-hazard/[0.06] ring-1 ring-hazard/25',
+              )}
             >
-              <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-3">
                 {player.avatarId && AVATAR_MAP[player.avatarId] ? (
                   <img
                     src={AVATAR_MAP[player.avatarId]}
                     alt={`Robot ${player.avatarId}`}
-                    className="h-9 w-9 shrink-0 rounded border border-metal-light bg-slate-800 p-0.5 object-contain"
+                    className="h-10 w-10 shrink-0 rounded-lg bg-black/40 p-1 object-contain"
                   />
                 ) : (
                   <div
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-dashed border-metal-light bg-slate-900 text-xs text-text-muted"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-black/40 text-sm font-bold text-text-muted"
                     title="No robot selected"
                   >
                     ?
@@ -69,50 +79,35 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {hasRobot ? (
-                  <span className="rounded border border-emerald-500/40 bg-emerald-950/70 px-2 py-0.5 text-xs text-emerald-300">
-                    Robot ✓
-                  </span>
-                ) : (
-                  <span className="rounded border border-amber-500/40 bg-amber-950/70 px-2 py-0.5 text-xs text-amber-300">
-                    No robot
-                  </span>
-                )}
-
-                {hasPosition ? (
-                  <span className="rounded border border-emerald-500/40 bg-emerald-950/70 px-2 py-0.5 text-xs text-emerald-300">
-                    Tile ✓
-                  </span>
-                ) : (
-                  <span className="rounded border border-amber-500/40 bg-amber-950/70 px-2 py-0.5 text-xs text-amber-300">
-                    No tile
-                  </span>
-                )}
-
-                {isReady ? (
-                  <span className="rounded-full border border-emerald-500/50 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
-                    Ready
-                  </span>
-                ) : (
-                  <span className="rounded-full border border-amber-500/50 bg-amber-500/20 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
-                    Not ready
-                  </span>
-                )}
+              <div className="flex flex-wrap items-center gap-4">
+                <Status done={hasRobot} label={hasRobot ? 'Robot ✓' : 'No robot'} />
+                <Status done={hasPosition} label={hasPosition ? 'Tile ✓' : 'No tile'} />
+                <span
+                  className={cn(
+                    'rounded-full px-3 py-1 text-xs font-black uppercase tracking-wider',
+                    isReady ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/15 text-amber-300',
+                  )}
+                >
+                  {isReady ? 'Ready' : 'Not ready'}
+                </span>
               </div>
             </li>
           );
         })}
-        {Array.from({ length: Math.max(0, maxPlayers - room.players.length) }, (_, seat) => (
-          <li
-            key={`open-${seat}`}
-            className="flex items-center gap-2 rounded border border-dashed border-metal-dark p-2.5 text-sm text-text-muted"
-          >
-            <span className="h-7 w-7 rounded border border-dashed border-metal-dark" aria-hidden="true" />
-            Open seat
-          </li>
-        ))}
       </ul>
-    </section>
+      {room.players.length < maxPlayers && (
+        <ul className="m-0 mt-1.5 grid list-none grid-cols-2 gap-1.5 p-0 sm:grid-cols-5">
+          {Array.from({ length: maxPlayers - room.players.length }, (_, seat) => (
+            <li
+              key={`open-${seat}`}
+              className="flex items-center gap-2 rounded-lg bg-white/[0.02] px-2.5 py-2 text-xs text-text-muted/70"
+            >
+              <span className="h-5 w-5 rounded-md bg-black/30" aria-hidden="true" />
+              Open seat
+            </li>
+          ))}
+        </ul>
+      )}
+    </LobbyPanel>
   );
 }
