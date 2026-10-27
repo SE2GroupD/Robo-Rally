@@ -420,3 +420,24 @@ it('slides players in and flashes a row green only when that player becomes read
   expect(playerRow('Host')).toContainElement(screen.getAllByTestId('ready-flash')[0]);
   expect(screen.getAllByTestId('ready-flash')).toHaveLength(2);
 });
+
+it('lights up a start tile on the map while it is pointed at in the list, and shows the map name with a summary', async () => {
+  render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
+  expect(screen.getByText(/^\d+ game boards? · \d+ checkpoints? · 6 start tiles$/)).toBeInTheDocument();
+  const [marker, listButton] = screen.getAllByRole('button', { name: 'Start 3 · Available' });
+
+  await userEvent.hover(listButton);
+  expect(marker).toHaveClass('start-tile-lit');
+  await userEvent.unhover(listButton);
+  expect(marker).not.toHaveClass('start-tile-lit');
+
+  // Pointing at the marker lights up the list too, and keyboard focus works like hovering.
+  await userEvent.hover(marker);
+  expect(listButton).toHaveClass('bg-white/[0.1]');
+  await userEvent.unhover(marker);
+  expect(listButton).not.toHaveClass('bg-white/[0.1]');
+  act(() => listButton.focus());
+  expect(marker).toHaveClass('start-tile-lit');
+  act(() => listButton.blur());
+  expect(marker).not.toHaveClass('start-tile-lit');
+});

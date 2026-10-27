@@ -3,7 +3,9 @@ import { cn } from '../../../../../utils/cn';
 /** A choice tile used across the lobby; the picked one glows hazard yellow. */
 export function tileClasses(selected: boolean) {
   return cn(
-    'cursor-pointer rounded-lg ring-1 transition-[background-color,box-shadow,color] duration-200',
+    'cursor-pointer rounded-lg ring-1 transition-[background-color,box-shadow,color,transform] duration-200',
+    // A soft lift on hover; no movement for people who prefer reduced motion.
+    'enabled:hover:-translate-y-0.5 motion-reduce:transform-none',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
     'disabled:cursor-not-allowed disabled:opacity-35',
     selected

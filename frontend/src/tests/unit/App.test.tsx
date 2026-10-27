@@ -328,6 +328,7 @@ describe('room routes after the navigation merge', () => {
     );
   });
 
+  // A longer timeout, because the game opens after the start countdown.
   it('creates a hosted run, shows the servers robot, and leaves using the server IDs', async () => {
     window.history.replaceState(null, '', '/main-menu');
     const user = userEvent.setup();
@@ -337,7 +338,8 @@ describe('room routes after the navigation merge', () => {
     expect(await screen.findByText('ABC234')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Start Battle' }));
-    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'));
+    // The game opens after the start countdown.
+    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'), { timeout: 4000 });
     await screen.findByRole('img', { name: 'Move 1' });
     const hand = within(screen.getByRole('heading', { name: 'Your Hand' }).parentElement!);
     for (let index = 0; index < 5; index++) await user.click(hand.getAllByRole('button')[0]);
@@ -351,7 +353,7 @@ describe('room routes after the navigation merge', () => {
       expect.stringContaining('/games/real-room/leave'),
       expect.objectContaining({ method: 'POST' }),
     );
-  });
+  }, 15000);
 
   it('joins through the new route and returns to the menu after leaving', async () => {
     vi.mocked(neon.useSession).mockReturnValue({

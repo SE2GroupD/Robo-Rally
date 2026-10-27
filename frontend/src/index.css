@@ -177,7 +177,81 @@ body {
   animation: lobby-ready-flash 1200ms ease-out both;
 }
 
+/* Panels and new content fade up into place. */
+@keyframes lobby-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lobby-fade-in {
+  animation: lobby-fade-in 450ms ease-out both;
+}
+
+/* When the room opens, its panels arrive one after another. */
+.lobby-stagger > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.lobby-stagger > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.lobby-stagger > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.lobby-stagger > :nth-child(5) {
+  animation-delay: 240ms;
+}
+.lobby-stagger > :nth-child(n + 6) {
+  animation-delay: 300ms;
+}
+
+/* The start tile being pointed at in the list glows on the map. */
+@keyframes start-tile-lit {
+  0%,
+  100% {
+    box-shadow: 0 0 6px 2px rgba(246, 201, 69, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 16px 6px rgba(246, 201, 69, 0.9);
+  }
+}
+
+.start-tile-lit {
+  animation: start-tile-lit 900ms ease-in-out infinite;
+}
+
+/* Each countdown number punches in. */
+@keyframes countdown-pop {
+  0% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  50% {
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0.85;
+    transform: scale(0.9);
+  }
+}
+
+.countdown-pop {
+  animation: countdown-pop 700ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .lobby-fade-in,
+  .start-tile-lit,
+  .countdown-pop,
   .robot-nameplate-saved,
   .robot-power-up,
   .robot-spotlight-pulse,

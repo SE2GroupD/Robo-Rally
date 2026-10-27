@@ -4,6 +4,8 @@ import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
+import { StartCountdown } from '../components/room/start-countdown/StartCountdown';
+import { useStartCountdown } from '../hooks/useStartCountdown';
 import type { CreatedRoom, JoinedRoom } from '../api/roomApi';
 
 /** Rooms open with every seat available; the host sets the player limit inside the room. */
@@ -20,6 +22,7 @@ interface HostBattlePageProps {
 
 export function HostBattlePage({ username, room, error, onCreate, onBack, onRoomChange }: HostBattlePageProps) {
   const requested = useRef(false);
+  const countdown = useStartCountdown(room?.status);
 
   // Hosting goes straight into the lobby, so the room is opened as soon as the page shows.
   useEffect(() => {
@@ -28,7 +31,7 @@ export function HostBattlePage({ username, room, error, onCreate, onBack, onRoom
     onCreate(DEFAULT_PLAYER_LIMIT);
   }, [room, onCreate]);
 
-  if (room?.status === 'STARTED') {
+  if (countdown.enterGame) {
     return <Navigate to="/game" replace />;
   }
 
@@ -56,6 +59,7 @@ export function HostBattlePage({ username, room, error, onCreate, onBack, onRoom
       ) : (
         <output className="text-center text-text-muted">Opening your arena…</output>
       )}
+      {countdown.counting && <StartCountdown onDone={countdown.finish} />}
     </MenuScreen>
   );
 }

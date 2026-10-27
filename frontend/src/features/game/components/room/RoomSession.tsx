@@ -24,7 +24,7 @@ export function RoomSession(props: RoomSessionProps) {
   const { isHost, selectedAvatarId, takenAvatarIds, setupError, startBlockReason } = setup;
   if (closed) return <RoomUnavailable onLeft={props.onLeft} />;
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col gap-4">
+    <div className="lobby-stagger relative flex min-h-0 flex-1 flex-col gap-4">
       {error && (
         <p role="alert" className="m-0 text-hazard">
           {error}
