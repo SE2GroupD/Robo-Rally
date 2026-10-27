@@ -35,7 +35,7 @@ export function RegisterButtons({
           'pointer-events-auto min-h-11 cursor-pointer rounded-lg border border-robot-orange bg-robot-orange px-3 text-sm font-black uppercase tracking-[0.2em] text-text-light',
           'transition-[translate,background-color] duration-150 enabled:hover:-translate-y-0.5 enabled:hover:bg-[#f2833f] enabled:active:translate-y-0 enabled:active:bg-[#c95d1f] motion-reduce:transition-none',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
-          'disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/[0.04] disabled:text-text-muted',
+          'disabled:cursor-not-allowed disabled:border-robot-orange/35 disabled:bg-robot-orange/15 disabled:text-orange-200/60',
           isLockedIn && 'disabled:border-emerald-400/50 disabled:bg-emerald-500/10 disabled:text-emerald-300',
           !isSubmitDisabled && 'game-ready-pulse',
         )}

@@ -36,7 +36,8 @@ export function ProgramRegisters({ cards = [], disabled = false, waitingIndex, o
           <div className="h-[84px] xl:h-[108px]">
             <RegisterSlot
               size="fill"
-              className={cn(!cards[index] && 'opacity-70', index === waitingIndex && 'game-slot-waiting opacity-100')}
+              placeholder={index + 1}
+              className={cn(index === waitingIndex && 'game-slot-waiting border-hazard/40')}
             >
               {cards[index] ? (
                 <ProgrammingCard

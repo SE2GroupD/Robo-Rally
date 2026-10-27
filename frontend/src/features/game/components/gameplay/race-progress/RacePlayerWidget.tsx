@@ -72,7 +72,7 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
           }
         }}
         className={cn(
-          'grid h-[104px] w-full min-w-0 cursor-pointer grid-cols-[40px_minmax(0,1fr)] grid-rows-[1fr_auto] items-center gap-x-2.5 gap-y-1.5 rounded-xl border bg-slate-900/70 px-3 py-2.5 text-left text-sm text-white',
+          'relative grid h-[104px] w-full min-w-0 cursor-pointer grid-cols-[40px_minmax(0,1fr)] grid-rows-[1fr_auto] items-center gap-x-2.5 gap-y-1.5 rounded-xl border bg-slate-900/70 px-3 py-2.5 text-left text-sm text-white',
           'shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_20px_rgba(0,0,0,0.35)] transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 motion-reduce:transition-none',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
           isCurrentPlayer
@@ -95,15 +95,18 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
               </span>
             )}
           </span>
-          <span
-            aria-hidden="true"
-            className={cn(
-              'absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ring-1 ring-slate-950',
-              player.rank === 1 ? 'bg-hazard text-text-dark' : 'bg-slate-700 text-metal-light',
-            )}
-          >
-            {player.rank}
-          </span>
+          {/* Places only mean something once someone has reached a checkpoint. */}
+          {player.completedCheckpoints > 0 && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ring-1 ring-slate-950',
+                player.rank === 1 ? 'bg-hazard text-text-dark' : 'bg-slate-700 text-metal-light',
+              )}
+            >
+              {player.rank}
+            </span>
+          )}
           {ready && (
             <span
               title="Ready"
@@ -114,6 +117,14 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
             </span>
           )}
         </span>
+        {isCurrentPlayer && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-2 right-3 rounded-full bg-hazard px-1.5 text-[9px] font-black leading-4 tracking-wider text-text-dark shadow-[0_0_8px_rgba(246,201,69,0.6)]"
+          >
+            YOU
+          </span>
+        )}
         <span aria-hidden="true" className="min-w-0 flex-1">
           {player.robotName && (
             <span className="block truncate font-mono font-black tracking-wide text-hazard">{player.robotName}</span>
@@ -123,11 +134,10 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
           </span>
           <span
             className={cn(
-              'mt-0.5 block truncate text-[9px] font-bold uppercase tracking-wider',
-              ready ? 'text-emerald-300' : isCurrentPlayer ? 'text-hazard' : 'text-metal',
+              'mt-0.5 block truncate text-[9px] font-bold uppercase tracking-wide',
+              ready ? 'text-emerald-300' : 'text-amber-200/80',
             )}
           >
-            {isCurrentPlayer ? 'You · ' : ''}
             {ready ? 'Ready' : 'Choosing cards'}
           </span>
         </span>

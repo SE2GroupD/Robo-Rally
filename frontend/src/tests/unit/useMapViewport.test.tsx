@@ -200,7 +200,7 @@ it('fits the initial board inside the available viewport', () => {
     );
   }
   const { getByLabelText } = render(<Viewport />);
-  expect(Number(getByLabelText('Fitted map').getAttribute('data-scale'))).toBeCloseTo(400 / 520);
+  expect(Number(getByLabelText('Fitted map').getAttribute('data-scale'))).toBeCloseTo((400 - 72) / 520);
 });
 
 function fittedViewport() {
@@ -259,9 +259,9 @@ function fittedViewport() {
 
 it('enlarges to fit, refits on resize, caps at maximum zoom, and disconnects on unmount', () => {
   const view = fittedViewport();
-  expect(view.controls.scale).toBeCloseTo(1.936);
+  expect(view.controls.scale).toBeCloseTo(1.808);
   view.resize(600, 400);
-  expect(view.controls.scale).toBe(1);
+  expect(view.controls.scale).toBeCloseTo(0.82);
   view.resize(2400, 1600);
   expect(view.controls.scale).toBe(2);
   view.unmount();

@@ -28,8 +28,7 @@ export function DrawRegister({ cards, disabled, onSelectCard }: DrawRegisterProp
               } as CSSProperties
             }
           >
-            {/* An emptied slot fades back so the remaining cards stand out. */}
-            <RegisterSlot size="fill" className={cards[index] ? undefined : 'opacity-25 grayscale'}>
+            <RegisterSlot size="fill" className={cards[index] ? undefined : 'opacity-50'}>
               {cards[index] ? (
                 <ProgrammingCard
                   variant="hand"

@@ -12,6 +12,7 @@ import { RaceProgress } from '../components/gameplay/race-progress/RaceProgress'
 import { RoundStatus } from '../components/gameplay/RoundStatus';
 import { RoutineChoice } from '../components/gameplay/RoutineChoice';
 import { GameHeading } from '../components/gameplay/GameHeading';
+import { PhaseTrack } from '../components/gameplay/PhaseTrack';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
@@ -141,6 +142,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             {state?.layout?.name}
           </p>
         </div>
+        {state && !state.winner && <PhaseTrack phase={isReplaying || state.pendingChoices.length > 0 ? 'activate' : 'program'} />}
         {state && (
           <div className="min-w-0 max-w-md">
             <RoundStatus state={state} players={room.players} currentPlayerId={room.playerId} isReplaying={isReplaying} />
@@ -155,7 +157,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
           Leave Room
         </Button>
       </header>
-      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]">
+      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
         <aside
           aria-label="Race standings"
           className="min-h-0 overflow-y-auto border-r border-white/5 bg-slate-950/60 p-4 shadow-[inset_-12px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md"
