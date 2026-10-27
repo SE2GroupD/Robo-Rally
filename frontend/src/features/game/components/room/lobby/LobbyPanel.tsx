@@ -17,7 +17,7 @@ export function LobbyPanel({ title, hint, aside, className, children, 'aria-labe
     <section
       aria-label={label}
       className={cn(
-        'rounded-xl bg-slate-950/55 p-4 ring-1 ring-white/5 sm:p-5',
+        'lobby-fade-in rounded-xl bg-slate-950/55 p-4 ring-1 ring-white/5 sm:p-5',
         'shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_30px_rgba(0,0,0,0.35)]',
         className,
       )}

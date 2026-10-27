@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { JoinedRoom } from '../../../api/roomApi';
+import { mapSummary } from '../../../data/mapSummary';
 import { useMapCatalog } from '../../../hooks/useMapCatalog';
 import { StartTileMarkers, StartTileSelection } from './StartTileSelection';
 import { MapCarusel } from './MapCarusel';
@@ -14,6 +16,7 @@ interface MapSelectionProps {
 
 export function MapSelection({ room, error, onMap, onStart }: MapSelectionProps) {
   const catalog = useMapCatalog();
+  const [highlighted, setHighlighted] = useState<number | null>(null);
   const locked = room.status !== 'WAITING';
   const layout = catalog.maps.find((map) => map.id === room.mapId);
 
@@ -41,16 +44,37 @@ export function MapSelection({ room, error, onMap, onStart }: MapSelectionProps)
           : 'The host chooses the course.'
       }
     >
+      {/* Remounts for each map so the new name fades in. */}
+      <div key={layout.id} className="lobby-fade-in text-center">
+        <p className="m-0 font-mono text-3xl font-black uppercase tracking-[0.15em] text-hazard drop-shadow-[0_0_10px_rgba(246,201,69,0.4)] sm:text-4xl">
+          {layout.name}
+        </p>
+        <p className="mb-0 mt-1 text-sm text-text-muted">{mapSummary(layout)}</p>
+      </div>
       <MapCarusel
         maps={catalog.maps}
         selectedId={room.mapId!}
         disabled={locked || room.playerId !== room.hostPlayerId}
         onSelect={onMap}
       >
-        <StartTileMarkers layout={layout} room={room} disabled={locked} onSelect={onStart} />
+        <StartTileMarkers
+          layout={layout}
+          room={room}
+          disabled={locked}
+          onSelect={onStart}
+          highlighted={highlighted}
+          onHighlight={setHighlighted}
+        />
       </MapCarusel>
 
-      <StartTileSelection layout={layout} room={room} disabled={locked} onSelect={onStart} />
+      <StartTileSelection
+        layout={layout}
+        room={room}
+        disabled={locked}
+        onSelect={onStart}
+        highlighted={highlighted}
+        onHighlight={setHighlighted}
+      />
 
       {error && (
         <p role="alert" className="m-0 text-hazard">

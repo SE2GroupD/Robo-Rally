@@ -11,6 +11,9 @@ interface StartTileSelectionProps {
   room: JoinedRoom;
   disabled: boolean;
   onSelect: (position: { x: number; y: number } | null) => void;
+  /** The start tile number being pointed at, lit up on the map and in the list. */
+  highlighted?: number | null;
+  onHighlight?: (number: number | null) => void;
 }
 
 /** Both controls use the same spawn order, coordinates and reservation labels. */
@@ -36,7 +39,7 @@ function getStartTiles(layout: MapLayoutData, room: JoinedRoom) {
 }
 
 /** Clickable spawn markers positioned over the selected map preview. */
-export function StartTileMarkers({ layout, room, disabled, onSelect }: StartTileSelectionProps) {
+export function StartTileMarkers({ layout, room, disabled, onSelect, highlighted = null, onHighlight }: StartTileSelectionProps) {
   const bounds = mapBounds(layout.boards);
   const width = bounds.width * TILE_PITCH - TILE_GAP;
   const height = bounds.height * TILE_PITCH - TILE_GAP;
@@ -50,7 +53,17 @@ export function StartTileMarkers({ layout, room, disabled, onSelect }: StartTile
       aria-pressed={mine}
       disabled={locked || (occupied && !mine)}
       onClick={() => onSelect(position)}
-      className={`absolute flex items-center justify-center border-2 text-xs font-bold focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-white ${mine ? 'border-hazard bg-hazard/30 text-black' : occupied ? 'border-metal bg-slate-800/70 text-white' : 'border-metal-light bg-transparent text-black'}`}
+      onMouseEnter={() => onHighlight?.(number)}
+      onMouseLeave={() => onHighlight?.(null)}
+      className={cn(
+        'absolute flex items-center justify-center border-2 text-xs font-bold transition-[transform,box-shadow] duration-200 focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-white',
+        mine
+          ? 'border-hazard bg-hazard/30 text-black'
+          : occupied
+            ? 'border-metal bg-slate-800/70 text-white'
+            : 'border-metal-light bg-transparent text-black',
+        highlighted === number && 'start-tile-lit z-30 scale-125 border-hazard',
+      )}
       style={{
         fontSize: 'clamp(6px, 1.5vw, 12px)',
         left: `${(((position.x - bounds.x) * TILE_PITCH) / width) * 100}%`,
@@ -65,7 +78,14 @@ export function StartTileMarkers({ layout, room, disabled, onSelect }: StartTile
 }
 
 /** Start-tile buttons and the choice to automatically pick an available tile. */
-export function StartTileSelection({ layout, room, disabled, onSelect }: StartTileSelectionProps) {
+export function StartTileSelection({
+  layout,
+  room,
+  disabled,
+  onSelect,
+  highlighted = null,
+  onHighlight,
+}: StartTileSelectionProps) {
   const startTiles = getStartTiles(layout, room);
   const firstAvailableTile = startTiles.find((t) => !t.occupied)?.position;
   const locked = disabled || room.status !== 'WAITING';
@@ -75,14 +95,22 @@ export function StartTileSelection({ layout, room, disabled, onSelect }: StartTi
       <LobbyHeading as="h3">Choose your start tile</LobbyHeading>
       <div className="mt-4 space-y-3">
         <div className="grid auto-cols-[minmax(9rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-1">
-          {startTiles.map(({ position, mine, occupied, label }) => (
+          {startTiles.map(({ position, number, mine, occupied, label }) => (
             <button
               key={`${position.x}-${position.y}`}
               type="button"
               aria-pressed={mine}
               disabled={locked || (occupied && !mine)}
               onClick={() => onSelect(position)}
-              className={cn('min-h-14 px-3 py-2 text-center text-sm font-bold break-words', tileClasses(mine))}
+              onMouseEnter={() => onHighlight?.(number)}
+              onMouseLeave={() => onHighlight?.(null)}
+              onFocus={() => onHighlight?.(number)}
+              onBlur={() => onHighlight?.(null)}
+              className={cn(
+                'min-h-14 px-3 py-2 text-center text-sm font-bold break-words',
+                tileClasses(mine),
+                highlighted === number && !mine && 'bg-white/[0.1] ring-hazard/60',
+              )}
             >
               {label}
             </button>
