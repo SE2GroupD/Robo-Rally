@@ -27,8 +27,24 @@ export function MenuScreen({ children, className = '', img, panelClassName = '',
   return (
     <Background className={screenClassNames} img={img}>
       <section className={panelClassNames}>
-        {title ? <h1 className="m-0 text-center text-3xl font-black uppercase text-text-light sm:text-4xl">{title}</h1> : null}
-        {subtitle ? <p className="mt-2 text-center text-sm font-bold uppercase text-hazard sm:text-base">{subtitle}</p> : null}
+        {title ? (
+          <>
+            <h1 className="m-0 bg-linear-to-b from-white via-slate-200 to-slate-400 bg-clip-text text-center text-4xl font-black uppercase tracking-[0.08em] text-transparent drop-shadow-[0_3px_0_rgba(0,0,0,0.55)] sm:text-5xl">
+              {title}
+            </h1>
+            {/* A strip of hazard tape under the title. */}
+            <div
+              className="mx-auto mt-3 h-1.5 w-28 rounded-full bg-[repeating-linear-gradient(135deg,var(--color-hazard)_0_8px,var(--color-text-dark)_8px_16px)] opacity-90"
+              aria-hidden="true"
+            />
+          </>
+        ) : null}
+        {subtitle ? (
+          <p className="mx-auto mb-0 mt-4 flex w-fit items-center gap-2 rounded-full bg-hazard/10 px-4 py-1.5 text-xs font-black uppercase tracking-[0.25em] text-hazard ring-1 ring-hazard/40 sm:text-sm">
+            <span className="h-2 w-2 rounded-full bg-hazard shadow-[0_0_8px_rgba(246,201,69,0.9)]" aria-hidden="true" />
+            {subtitle}
+          </p>
+        ) : null}
         <div className={cn('flex flex-col gap-5', (title || subtitle) && 'mt-6')}>{children}</div>
       </section>
     </Background>

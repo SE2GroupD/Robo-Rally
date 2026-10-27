@@ -176,37 +176,38 @@ describe('server tiles', () => {
 });
 
 describe('host battle page', () => {
-  it('creates the room with the chosen player limit', () => {
+  it('opens a room with every seat as soon as the page shows', () => {
     const onCreate = vi.fn();
-    render(
+    const { rerender } = render(
       <MemoryRouter>
-        <HostBattlePage username="Ada" room={null} isCreating={false} error="" onCreate={onCreate} onBack={vi.fn()} />
+        <HostBattlePage username="Ada" room={null} error="" onCreate={onCreate} onBack={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('button', { name: '6 players' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: '3 players' }));
-    expect(screen.getByRole('button', { name: '3 players' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Open the Arena' }));
-    expect(onCreate).toHaveBeenCalledWith(3);
+    expect(screen.getByText('Opening your arena…')).toBeInTheDocument();
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith(6);
+    // A re-render while the room is being opened does not ask again.
+    rerender(
+      <MemoryRouter>
+        <HostBattlePage username="Ada" room={null} error="" onCreate={onCreate} onBack={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(onCreate).toHaveBeenCalledOnce();
   });
 
-  it('offers a retry when the room could not be created', async () => {
-    const onRetry = vi.fn();
+  it('offers a retry and a way back when the room could not be created', () => {
+    const onCreate = vi.fn();
+    const onBack = vi.fn();
     render(
       <MemoryRouter>
-        <HostBattlePage
-          username="Ada"
-          room={null}
-          isCreating={false}
-          error="Could not create a room."
-          onCreate={onRetry}
-          onBack={vi.fn()}
-        />
+        <HostBattlePage username="Ada" room={null} error="Could not create a room." onCreate={onCreate} onBack={onBack} />
       </MemoryRouter>,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Could not create a room.');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(onRetry).toHaveBeenCalledWith(6);
+    expect(onCreate).toHaveBeenLastCalledWith(6);
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Retreat to Base' }));
+    expect(onBack).toHaveBeenCalledOnce();
   });
 });
 

@@ -2,12 +2,19 @@ import { Button } from '../../../../../foundation/components/button/Button';
 import type { JoinedRoom } from '../../../api/roomApi';
 import { mapBounds, rotateTiles, TILE_GAP, TILE_PITCH, TILE_SIZE } from '../../../data/boardGeometry';
 import type { MapLayoutData } from '../../../types/MapLayout';
+import { cn } from '../../../../../utils/cn';
+import { LobbyHeading } from '../lobby/LobbyPanel';
+import { tileClasses } from '../lobby/tileClasses';
+import { DiceIcon } from '../lobby/LobbyIcons';
 
 interface StartTileSelectionProps {
   layout: MapLayoutData;
   room: JoinedRoom;
   disabled: boolean;
   onSelect: (position: { x: number; y: number } | null) => void;
+  /** The start tile number being pointed at, lit up on the map and in the list. */
+  highlighted?: number | null;
+  onHighlight?: (number: number | null) => void;
 }
 
 /** Both controls use the same spawn order, coordinates and reservation labels. */
@@ -21,19 +28,14 @@ function getStartTiles(layout: MapLayoutData, room: JoinedRoom) {
   return positions.map((position, index) => {
     const owner = room.players.find((player) => player.startPosition?.x === position.x && player.startPosition?.y === position.y);
     const mine = owner?.playerId === room.playerId;
+    const status = owner ? (mine ? 'You' : owner.playerName) : 'Available';
 
-    return {
-      position,
-      number: index + 1,
-      mine,
-      occupied: !!owner,
-      label: `Start ${index + 1} · ${owner ? (mine ? 'You' : owner.playerName) : 'Available'}`,
-    };
+    return { position, number: index + 1, mine, occupied: !!owner, status, label: `Start ${index + 1} · ${status}` };
   });
 }
 
 /** Clickable spawn markers positioned over the selected map preview. */
-export function StartTileMarkers({ layout, room, disabled, onSelect }: StartTileSelectionProps) {
+export function StartTileMarkers({ layout, room, disabled, onSelect, highlighted = null, onHighlight }: StartTileSelectionProps) {
   const bounds = mapBounds(layout.boards);
   const width = bounds.width * TILE_PITCH - TILE_GAP;
   const height = bounds.height * TILE_PITCH - TILE_GAP;
@@ -47,7 +49,17 @@ export function StartTileMarkers({ layout, room, disabled, onSelect }: StartTile
       aria-pressed={mine}
       disabled={locked || (occupied && !mine)}
       onClick={() => onSelect(position)}
-      className={`absolute flex items-center justify-center border-2 text-xs font-bold focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-white ${mine ? 'border-hazard bg-hazard/30 text-black' : occupied ? 'border-metal bg-slate-800/70 text-white' : 'border-metal-light bg-transparent text-black'}`}
+      onMouseEnter={() => onHighlight?.(number)}
+      onMouseLeave={() => onHighlight?.(null)}
+      className={cn(
+        'absolute flex items-center justify-center border-2 text-xs font-bold transition-[transform,box-shadow] duration-200 focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-white',
+        mine
+          ? 'border-hazard bg-hazard/30 text-black'
+          : occupied
+            ? 'border-metal bg-slate-800/70 text-white'
+            : 'border-metal-light bg-transparent text-black',
+        highlighted === number && 'start-tile-lit z-30 scale-125 border-hazard',
+      )}
       style={{
         fontSize: 'clamp(6px, 1.5vw, 12px)',
         left: `${(((position.x - bounds.x) * TILE_PITCH) / width) * 100}%`,
@@ -62,39 +74,66 @@ export function StartTileMarkers({ layout, room, disabled, onSelect }: StartTile
 }
 
 /** Start-tile buttons and the choice to automatically pick an available tile. */
-export function StartTileSelection({ layout, room, disabled, onSelect }: StartTileSelectionProps) {
+export function StartTileSelection({
+  layout,
+  room,
+  disabled,
+  onSelect,
+  highlighted = null,
+  onHighlight,
+}: StartTileSelectionProps) {
   const startTiles = getStartTiles(layout, room);
   const firstAvailableTile = startTiles.find((t) => !t.occupied)?.position;
   const locked = disabled || room.status !== 'WAITING';
 
   return (
     <>
-      <h3 className="mb-3 mt-0 text-lg font-bold">Choose your start tile</h3>
-      <div className="space-y-3">
-        <div className="grid auto-cols-[minmax(9rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-1">
-          {startTiles.map(({ position, mine, occupied, label }) => (
-            <Button
-              key={`${position.x}-${position.y}`}
-              variant="secondary"
-              size="small"
-              aria-pressed={mine}
-              disabled={locked || (occupied && !mine)}
-              onClick={() => onSelect(position)}
-              className="min-h-14 text-center break-words"
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <LobbyHeading as="h3">Choose your start tile</LobbyHeading>
         <Button
+          size="small"
           variant="secondary"
+          title="Picks an available start tile for you"
           disabled={locked || !firstAvailableTile}
           onClick={() => firstAvailableTile && onSelect(firstAvailableTile)}
-          className="w-full"
+          className="flex items-center gap-2"
         >
-          Assign me a free tile automatically
+          <DiceIcon />
+          Pick a free tile
         </Button>
-        <p className="m-0 text-sm text-text-muted">Picks an available start tile for you automatically.</p>
+      </div>
+      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2">
+        {startTiles.map(({ position, number, mine, occupied, status, label }) => (
+          <button
+            key={`${position.x}-${position.y}`}
+            type="button"
+            aria-label={label}
+            aria-pressed={mine}
+            disabled={locked || (occupied && !mine)}
+            onClick={() => onSelect(position)}
+            onMouseEnter={() => onHighlight?.(number)}
+            onMouseLeave={() => onHighlight?.(null)}
+            onFocus={() => onHighlight?.(number)}
+            onBlur={() => onHighlight?.(null)}
+            className={cn(
+              'flex flex-col items-center gap-1.5 px-2 py-3',
+              tileClasses(mine),
+              highlighted === number && !mine && 'bg-white/[0.1] ring-hazard/60',
+            )}
+          >
+            <span className="text-[0.65rem] font-bold uppercase tracking-[0.2em] opacity-70">Start</span>
+            <span className="font-mono text-3xl font-black leading-none">{number}</span>
+            <span
+              className={cn(
+                'flex max-w-full items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-xs font-semibold',
+                mine ? 'bg-hazard text-black' : occupied ? 'bg-white/10 text-text-muted' : 'bg-emerald-400/10 text-emerald-300',
+              )}
+            >
+              {!mine && !occupied && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />}
+              <span className="truncate">{status}</span>
+            </span>
+          </button>
+        ))}
       </div>
     </>
   );

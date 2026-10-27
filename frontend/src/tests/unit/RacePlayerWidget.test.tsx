@@ -72,3 +72,14 @@ it('shows a placeholder when the player has no robot yet', () => {
   expect(screen.getByText('?')).toBeInTheDocument();
   expect(screen.getByText('Choosing cards')).toBeInTheDocument();
 });
+
+it('puts the robot name first, above the player name', () => {
+  render(
+    <RacePlayerWidget player={{ ...ada, robotName: 'Smash Bot' }} totalCheckpoints={3} isCurrentPlayer={false} ready={false} />,
+  );
+  const trigger = screen.getByRole('button', { name: 'Smash Bot (Ada), place 1, 1 of 3 checkpoints completed, Not ready' });
+  expect(trigger).toHaveTextContent(/Smash BotAda/);
+  expect(screen.getByText('Smash Bot')).toHaveClass('text-hazard');
+  fireEvent.mouseEnter(trigger);
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Smash Bot (Ada)');
+});

@@ -1,7 +1,14 @@
-import { useState } from 'react';
-import { Button } from '../../../../../foundation/components/button/Button';
+import { useState, type ReactNode } from 'react';
+import { LobbyHeading, LobbyPanel } from '../lobby/LobbyPanel';
+import { CopyIcon } from '../lobby/LobbyIcons';
 
-export function RoomCode({ roomCode }: { roomCode: string }) {
+interface RoomCodeProps {
+  roomCode: string;
+  /** Shown beside the code in the same panel (the host's visibility choice). */
+  children?: ReactNode;
+}
+
+export function RoomCode({ roomCode, children }: RoomCodeProps) {
   const [copyMessage, setCopyMessage] = useState('');
   async function copyCode() {
     try {
@@ -13,21 +20,31 @@ export function RoomCode({ roomCode }: { roomCode: string }) {
   }
 
   return (
-    <section className="rounded border border-metal-light p-4">
-      <div>
-        <h2 className="m-0 text-lg font-bold">Room code</h2>
-        <p className="mb-0 mt-1 text-sm text-text-muted">Share with friends to invite them.</p>
-      </div>
-
-      <div className="mt-3 flex flex-col items-start gap-1">
-        <div className="flex items-center gap-3 rounded border border-dotted border-metal px-3 py-2">
-          <span className="select-text text-2xl font-bold tracking-widest">{roomCode}</span>
-          <Button onClick={copyCode} size="small" variant="secondary">
-            Copy Code
-          </Button>
+    <LobbyPanel>
+      <div className="flex flex-col gap-6 md:flex-row md:gap-8">
+        {children}
+        <div className="flex flex-1 flex-col">
+          <LobbyHeading>Room code</LobbyHeading>
+          <div className="mt-4 flex items-stretch gap-2">
+            <span className="flex flex-1 select-text items-center justify-center rounded-lg bg-black/45 px-4 py-2 font-mono text-3xl font-black tracking-[0.35em] text-hazard shadow-[inset_0_2px_8px_rgba(0,0,0,0.6)] drop-shadow-[0_0_8px_rgba(246,201,69,0.35)]">
+              {roomCode}
+            </span>
+            <button
+              type="button"
+              onClick={copyCode}
+              aria-label="Copy Code"
+              title="Copy the room code"
+              className="flex cursor-pointer items-center gap-2 rounded-lg bg-white/[0.06] px-4 text-sm font-bold text-metal-light ring-1 ring-white/10 transition-colors hover:bg-white/[0.12] hover:text-text-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard"
+            >
+              <CopyIcon />
+              Copy
+            </button>
+          </div>
+          <p className="mb-0 mt-3 text-sm text-text-muted">
+            {copyMessage ? <output>{copyMessage}</output> : 'Share it with friends so they can join.'}
+          </p>
         </div>
-        <output className="min-h-5 text-xs text-text-muted">{copyMessage}</output>
       </div>
-    </section>
+    </LobbyPanel>
   );
 }

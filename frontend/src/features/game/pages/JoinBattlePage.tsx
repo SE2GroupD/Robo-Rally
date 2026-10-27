@@ -5,6 +5,8 @@ import { Button } from '../../../foundation/components/button/Button';
 import { TextInput } from '../../../foundation/components/text-input/TextInput';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
+import { StartCountdown } from '../components/room/start-countdown/StartCountdown';
+import { useStartCountdown } from '../hooks/useStartCountdown';
 import { JoinAlert } from '../components/room/join-alert/JoinAlert';
 import { joinRoom, RoomFullError, type JoinedRoom } from '../api/roomApi';
 
@@ -22,8 +24,9 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
   const [errorTitle, setErrorTitle] = useState('');
   const [isJoining, setIsJoining] = useState(false);
   const joining = useRef(false);
+  const countdown = useStartCountdown(room?.status);
 
-  if (room?.status === 'STARTED') {
+  if (countdown.enterGame) {
     return <Navigate to="/game" replace />;
   }
 
@@ -92,6 +95,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
           Back to Menu
         </Button>
       )}
+      {countdown.counting && <StartCountdown onDone={countdown.finish} />}
     </MenuScreen>
   );
 }
