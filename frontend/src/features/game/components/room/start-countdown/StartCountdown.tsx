@@ -4,13 +4,17 @@ import { cn } from '../../../../../utils/cn';
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
 
 const NUMBERS = ['3', '2', '1'];
-/** Each number holds for about a second, so it can be read on its own. */
-export const COUNTDOWN_STEP_MS = 1000;
+/** Each number holds long enough to read on its own, but keeps the count lively. */
+export const COUNTDOWN_STEP_MS = 800;
 /** How long "GO!" stays up before it bursts away and the game is shown. */
 const GO_HOLD_MS = 1050;
 
 const KICKER = 'm-0 text-sm font-black uppercase tracking-[0.4em] text-metal-light';
-const NUMBER = 'font-mono text-[9rem] leading-none font-black text-hazard drop-shadow-[0_0_30px_rgba(246,201,69,0.7)]';
+/** Countdown numbers and GO! in polished hazard-yellow metal, lit from above. */
+const METAL =
+  'bg-linear-to-b from-[#fff8dc] via-hazard to-[#a8740f] bg-clip-text font-mono leading-none font-black text-transparent drop-shadow-[0_0_22px_rgba(246,201,69,0.55)]';
+const NUMBER = cn(METAL, 'text-[9rem]');
+const METAL_NUMBER = cn(METAL, 'relative text-[7.5rem]');
 /** Every beat sits in the same spot, so nothing shifts as one gives way to the next. */
 const STAGE = 'grid h-[9rem] place-items-center';
 const AREA = '[grid-area:1/1]';
@@ -54,15 +58,40 @@ export function StartCountdown({ onDone }: { onDone: () => void }) {
             <span
               key={beat}
               aria-hidden={leaving || undefined}
-              className={cn(leaving ? 'countdown-leave' : 'countdown-pop', NUMBER, AREA)}
+              className={cn('grid place-items-center', AREA, leaving ? 'countdown-leave' : 'countdown-pop')}
             >
-              {NUMBERS[beat]}
+              <CountdownRing />
+              <span className={cn(METAL_NUMBER, AREA)}>{NUMBERS[beat]}</span>
             </span>
           );
         })}
       </span>
     </output>,
     document.body,
+  );
+}
+
+/** A dial around each number that drains as its second runs out, with a shockwave as the number lands. */
+function CountdownRing() {
+  return (
+    <>
+      <span aria-hidden="true" className={cn('countdown-tick h-40 w-40 rounded-full border-2 border-hazard', AREA)} />
+      <svg aria-hidden="true" viewBox="0 0 100 100" className={cn('h-40 w-40 -rotate-90', AREA)}>
+        <circle cx="50" cy="50" r="46" fill="none" strokeWidth="2" className="stroke-white/10" />
+        <circle
+          cx="50"
+          cy="50"
+          r="46"
+          fill="none"
+          strokeWidth="3"
+          strokeLinecap="round"
+          pathLength={100}
+          strokeDasharray="100"
+          className="countdown-arc stroke-hazard drop-shadow-[0_0_6px_rgba(246,201,69,0.8)]"
+          style={{ animationDuration: `${COUNTDOWN_STEP_MS}ms` }}
+        />
+      </svg>
+    </>
   );
 }
 
