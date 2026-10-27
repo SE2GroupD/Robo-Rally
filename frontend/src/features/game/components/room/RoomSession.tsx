@@ -10,6 +10,7 @@ import { RoomVisibility } from './room-visability/RoomVisibility';
 import { PlayerLimit } from './player-limit/PlayerLimit';
 import { MapSelection } from './map-selection/MapSelection';
 import { LaunchBar } from './launch-bar/LaunchBar';
+import { playerSetupReason } from '../../data/roomReadiness';
 
 interface RoomSessionProps {
   initialRoom: JoinedRoom;
@@ -56,7 +57,14 @@ export function RoomSession(props: RoomSessionProps) {
         onStart={(position) => setup.updateSetup('start-tile', { mapId: room.mapId!, position })}
       />
 
-      <LaunchBar isHost={isHost} busy={busy} startBlockReason={startBlockReason} onStart={setup.start} onLeave={session.leave} />
+      <LaunchBar
+        isHost={isHost}
+        busy={busy}
+        startBlockReason={startBlockReason}
+        setupReason={playerSetupReason(room.players.find((player) => player.playerId === room.playerId))}
+        onStart={setup.start}
+        onLeave={session.leave}
+      />
     </div>
   );
 }

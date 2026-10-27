@@ -21,7 +21,7 @@ export async function joinBattleRoom(guest: Pilot, roomCode: string) {
     await guest.page.getByLabel('Room code').fill(roomCode);
     await guest.page.getByRole('button', { name: 'Join Room' }).click();
     await expect(guest.page.getByText(roomCode)).toBeVisible();
-    await expect(guest.page.getByText('Waiting for the host to start the battle.')).toBeVisible();
+    await expect(guest.page.getByText('Please choose a robot and a start tile.')).toBeVisible();
   });
 }
 
