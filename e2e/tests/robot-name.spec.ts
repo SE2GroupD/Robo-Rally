@@ -6,7 +6,7 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
   const host = await signedInPilot(browser, 'Name Host');
   const guest = await signedInPilot(browser, 'Name Guest');
 
-  const roomCode = await hostBattleRoom(host);
+  const roomCode = await hostBattleRoom(host, 2);
   await joinBattleRoom(guest, roomCode);
 
   await test.step('robots start with rulebook names and are named after picking a robot', async () => {

@@ -195,6 +195,11 @@ public class RoomServiceImpl implements RoomService {
             if (room.players().size() < 2) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "At least 2 players are required to start the battle.");
             }
+            int seats = Math.min(room.maxPlayers(), spawnPositions(room).size());
+            if (room.players().size() < seats) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "The room is set for " + seats + " players, only " + room.players().size() + " have joined.");
+            }
             boolean unready = room.players().stream()
                     .anyMatch(player -> player.avatarId() == null || player.startPosition() == null);
             if (unready) {

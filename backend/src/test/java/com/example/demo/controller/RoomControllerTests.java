@@ -122,7 +122,7 @@ class RoomControllerTests {
 
         @Test
         void roomLifecycleEndpointsReturnUpdatedState() throws Exception {
-                var room = service.createRoom("Host", hostId);
+                var room = service.createRoom("Host", hostId, false, 2);
                 service.joinRoom(room.roomCode(), "Guest", guestId);
                 service.selectRobot(room.gameId(), hostId, 1);
                 service.selectRobot(room.gameId(), guestId, 2);

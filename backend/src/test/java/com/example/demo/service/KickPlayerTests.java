@@ -108,6 +108,7 @@ class KickPlayerTests {
         service.selectRobot(room.gameId(), guestId, 2);
         service.selectStart(room.gameId(), hostId, new Position(1, 1), room.mapId());
         service.selectStart(room.gameId(), guestId, new Position(0, 3), room.mapId());
+        service.setMaxPlayers(room.gameId(), hostId, 2);
         assertEquals(RoomStatus.STARTED, service.startRoom(room.gameId(), hostId).status());
 
         GameRoom updated = service.kickPlayer(room.gameId(), hostId, guestId, KickReason.INACTIVE);

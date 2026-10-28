@@ -24,7 +24,7 @@ test('two pilots race until one reaches every checkpoint and wins', async ({ bro
   const guest = await signedInPilot(browser, 'Casual Guest');
   const server = watchServer(host.page);
 
-  const roomCode = await hostBattleRoom(host);
+  const roomCode = await hostBattleRoom(host, 2);
   await joinBattleRoom(guest, roomCode);
   await chooseRobotAndStartTile(host.page, 1);
   await expect(guest.page.getByRole('button', { name: 'Robot 1' })).toBeDisabled();

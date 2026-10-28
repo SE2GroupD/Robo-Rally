@@ -22,7 +22,7 @@ test('the round stops at a Sandbox Routine until its pilot picks an action', asy
     if (response.ok() && new URL(response.url()).pathname.endsWith('/state')) server.state = await response.json();
   });
 
-  const roomCode = await hostBattleRoom(host);
+  const roomCode = await hostBattleRoom(host, 2);
   await joinBattleRoom(guest, roomCode);
   await chooseRobotAndStartTile(host.page, 1);
   await chooseRobotAndStartTile(guest.page, 2);

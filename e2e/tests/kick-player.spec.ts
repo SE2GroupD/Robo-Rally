@@ -64,7 +64,7 @@ test("the host kicks pilots mid-race: the race goes on with the rest and stops w
   const first = await signedInPilot(browser, "First Pilot");
   const second = await signedInPilot(browser, "Second Pilot");
 
-  const roomCode = await hostBattleRoom(host);
+  const roomCode = await hostBattleRoom(host, 3);
   await joinBattleRoom(first, roomCode);
   await joinBattleRoom(second, roomCode);
   await chooseRobotAndStartTile(host.page, 1);

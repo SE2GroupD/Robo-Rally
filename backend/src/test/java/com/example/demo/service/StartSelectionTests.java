@@ -15,7 +15,7 @@ class StartSelectionTests {
     @Test
     void reservationsAreExclusiveReleasedAndUsedInGameplay() throws Exception {
         var rooms = new RoomServiceImpl();
-        var room = rooms.createRoom("Host", "host");
+        var room = rooms.createRoom("Host", "host", false, 2);
         rooms.joinRoom(room.roomCode(), "Guest", "guest");
         var position = new Position(1, 8);
 
