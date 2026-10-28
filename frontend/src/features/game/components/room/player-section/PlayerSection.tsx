@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import type { JoinedRoom } from '../../../api/roomApi';
+import type { JoinedRoom, KickReason } from '../../../api/roomApi';
 import { AVATAR_MAP } from '../../../data/avatars';
 import { cn } from '../../../../../utils/cn';
 import { LobbyPanel } from '../lobby/LobbyPanel';
+import { KickIcon } from '../lobby/LobbyIcons';
+import { KickPlayerDialog } from '../kick-player/KickPlayerDialog';
 
 /** A small status line: green when done, amber while still missing. */
 function Status({ done, label }: { done: boolean; label: string }) {
@@ -21,8 +23,15 @@ const isReady = (player: Player) =>
   player.startPosition !== null &&
   player.startPosition !== undefined;
 
-export function PlayerSection({ room }: { room: JoinedRoom }) {
+interface PlayerSectionProps {
+  room: JoinedRoom;
+  /** Given to the host only: every guest row gets a Kick button. */
+  onKick?: (playerId: string, reason: KickReason | null) => void;
+}
+
+export function PlayerSection({ room, onKick }: PlayerSectionProps) {
   const maxPlayers = room.maxPlayers ?? 6;
+  const [kickTarget, setKickTarget] = useState<Player | null>(null);
   // Players already ready when the lobby opened do not flash; anyone who becomes ready later does.
   const [readyOnOpen, setReadyOnOpen] = useState(() => room.players.filter(isReady).map((player) => player.playerId));
   const stillReady = readyOnOpen.filter((id) => room.players.some((player) => player.playerId === id && isReady(player)));
@@ -109,6 +118,22 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
                 >
                   {ready ? 'Ready' : 'Not ready'}
                 </span>
+                {onKick && player.playerId !== room.hostPlayerId && (
+                  <button
+                    type="button"
+                    aria-label={`Kick ${player.playerName}`}
+                    onClick={() => setKickTarget(player)}
+                    className={cn(
+                      'flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black uppercase tracking-wider',
+                      'bg-white/[0.04] text-metal-light ring-1 ring-white/10 transition-[background-color,color,box-shadow] duration-200',
+                      'hover:bg-robot-orange/15 hover:text-robot-orange hover:ring-robot-orange/50',
+                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
+                    )}
+                  >
+                    <KickIcon />
+                    Kick
+                  </button>
+                )}
               </div>
             </li>
           );
@@ -126,6 +151,16 @@ export function PlayerSection({ room }: { room: JoinedRoom }) {
             </li>
           ))}
         </ul>
+      )}
+      {kickTarget && onKick && (
+        <KickPlayerDialog
+          player={kickTarget}
+          onCancel={() => setKickTarget(null)}
+          onConfirm={(reason) => {
+            setKickTarget(null);
+            onKick(kickTarget.playerId, reason);
+          }}
+        />
       )}
     </LobbyPanel>
   );

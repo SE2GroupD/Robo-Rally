@@ -308,6 +308,36 @@ export class RoomRequestError extends Error {
   }
 }
 
+/** Why the host removed a player from the lobby. */
+export type KickReason = 'INACTIVE' | 'NOT_READY' | 'INAPPROPRIATE_NAME' | 'OTHER';
+
+const KICK_REASONS: readonly string[] = ['INACTIVE', 'NOT_READY', 'INAPPROPRIATE_NAME', 'OTHER'];
+
+/** Reads a reason sent by the server; anything unknown counts as no reason. */
+export function toKickReason(value: unknown): KickReason | null {
+  return typeof value === 'string' && KICK_REASONS.includes(value) ? (value as KickReason) : null;
+}
+
+/** The host kicked this player; `reason` is null when the host gave none. */
+export class KickedError extends RoomRequestError {
+  readonly reason: KickReason | null;
+
+  constructor(reason: KickReason | null) {
+    super('The host removed you from this room.', 403);
+    this.reason = reason;
+  }
+}
+
+/** The server answers a kicked player's room requests with 403 and error KICKED. */
+async function kickedError(response: Response): Promise<KickedError | null> {
+  try {
+    const body = await response.json();
+    return body?.error === 'KICKED' ? new KickedError(toKickReason(body.reason)) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function roomRequest(
   room: JoinedRoom,
   action?: 'start' | 'leave',
@@ -335,6 +365,7 @@ async function roomRequest(
     keepalive,
     signal: keepalive ? undefined : signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
   });
+  if (response.status === 403) throw (await kickedError(response)) ?? new RoomRequestError('Room request failed.', 403);
   if (!response.ok) throw new RoomRequestError('Room request failed.', response.status);
   return response;
 }
@@ -373,6 +404,20 @@ export async function startRoom(room: JoinedRoom): Promise<JoinedRoom> {
 
 export async function leaveRoom(room: JoinedRoom, options?: { keepalive?: boolean }): Promise<void> {
   await roomRequest(room, 'leave', undefined, options?.keepalive);
+}
+
+/** Host only: removes a guest from the lobby, optionally saying why. */
+export async function kickPlayer(room: JoinedRoom, playerId: string, reason: KickReason | null): Promise<JoinedRoom> {
+  if (!API_BASE_URL) throw new Error('Room service is unavailable.');
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/games/${encodeURIComponent(room.gameId)}/kick`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ playerId, reason }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new RoomRequestError('Could not kick the player.', response.status);
+  return readRoom(response, room);
 }
 
 export async function selectRobot(room: JoinedRoom, avatarId: number): Promise<JoinedRoom> {

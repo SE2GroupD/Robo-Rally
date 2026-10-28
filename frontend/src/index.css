@@ -738,3 +738,13 @@ body {
     animation: none;
   }
 }
+
+.kick-player-dialog[open] {
+  animation: results-enter 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kick-player-dialog[open] {
+    animation: none;
+  }
+}

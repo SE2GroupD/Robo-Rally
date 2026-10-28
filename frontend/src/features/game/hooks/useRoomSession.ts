@@ -1,5 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../api/roomApi';
+import { fetchRoom, KickedError, leaveRoom, RoomRequestError, type JoinedRoom, type KickReason } from '../api/roomApi';
+import { useKickedNotice } from './useKickedNotice';
+
+/** The kick behind a refused room request, or null when the room is simply gone. */
+const kickFrom = (cause: RoomRequestError) => (cause instanceof KickedError ? { reason: cause.reason } : null);
 
 interface RoomSessionOptions {
   initialRoom: JoinedRoom;
@@ -11,10 +15,17 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
   const [room, setRoom] = useState(initialRoom);
   const [error, setError] = useState('');
   const [closed, setClosed] = useState(false);
+  // Set once the host kicks this player; `reason` is null when the host gave none.
+  const [kicked, setKicked] = useState<{ reason: KickReason | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const actionPending = useRef(false);
   const revision = useRef(0);
   const { gameId, playerId } = initialRoom;
+
+  useKickedNotice(gameId, playerId, (reason) => {
+    setKicked({ reason });
+    setClosed(true);
+  });
 
   const refreshRoom = useEffectEvent(async (signal: AbortSignal, version: number) => {
     const updated = await fetchRoom(initialRoom, signal);
@@ -42,6 +53,7 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
       } catch (cause) {
         if (!controller.signal.aborted && version === revision.current) {
           if (cause instanceof RoomRequestError && [403, 404].includes(cause.status)) {
+            setKicked(kickFrom(cause));
             setClosed(true);
           } else {
             setError('Unable to refresh the room. Reconnecting…');
@@ -81,8 +93,10 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
       }
     } catch (cause) {
       setRoom(previous);
-      if (cause instanceof RoomRequestError && [403, 404].includes(cause.status)) setClosed(true);
-      else onError(cause);
+      if (cause instanceof RoomRequestError && [403, 404].includes(cause.status)) {
+        setKicked(kickFrom(cause));
+        setClosed(true);
+      } else onError(cause);
     } finally {
       actionPending.current = false;
       setBusy(false);
@@ -97,5 +111,5 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
       () => setError('Could not leave. Please try again.'),
     );
   }
-  return { room, error, closed, busy, runAction, setError, leave };
+  return { room, error, closed, kicked, busy, runAction, setError, leave };
 }

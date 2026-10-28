@@ -5,6 +5,7 @@ import com.example.demo.dto.RoomVisibilityRequest;
 import com.example.demo.dto.JoinPublicRoomRequest;
 import com.example.demo.dto.PublicRoomResponse;
 import com.example.demo.dto.JoinRoomRequest;
+import com.example.demo.dto.KickPlayerRequest;
 import com.example.demo.dto.MaxPlayersRequest;
 import com.example.demo.dto.RobotNameRequest;
 import com.example.demo.dto.RobotNameSuggestion;
@@ -12,6 +13,7 @@ import com.example.demo.dto.RoomResponse;
 import com.example.demo.dto.SelectRobotRequest;
 import com.example.demo.dto.SelectStartRequest;
 import com.example.demo.dto.SelectMapRequest;
+import com.example.demo.exception.PlayerKickedException;
 import com.example.demo.exception.RoomFullException;
 import com.example.demo.model.GameRoom;
 import com.example.demo.service.GameService;
@@ -23,6 +25,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -135,6 +138,17 @@ public class RoomController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{gameId}/kick")
+    public RoomResponse kickPlayer(
+            @PathVariable UUID gameId,
+            @RequestBody KickPlayerRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (request.playerId() == null || request.playerId().isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a player to kick.");
+        }
+        return responseFor(roomService.kickPlayer(gameId, jwt.getSubject(), request.playerId(), request.reason()), jwt.getSubject());
+    }
+
     @PostMapping("/{gameId}/robot")
     public RoomResponse selectRobot(
             @PathVariable UUID gameId,
@@ -192,6 +206,16 @@ public class RoomController {
                 "message", exception.getReason(),
                 "playerCount", exception.getPlayerCount(),
                 "maxPlayers", exception.getMaxPlayers()));
+    }
+
+    /** A kicked player gets error KICKED and the host's reason (null when none was given). */
+    @ExceptionHandler(PlayerKickedException.class)
+    public ResponseEntity<Map<String, Object>> handleKicked(PlayerKickedException exception) {
+        var body = new HashMap<String, Object>();
+        body.put("error", "KICKED");
+        body.put("message", exception.getReason());
+        body.put("reason", exception.getKickReason());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
 
     private RoomResponse responseFor(GameRoom room, String playerId) {
