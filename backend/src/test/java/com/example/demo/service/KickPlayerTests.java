@@ -103,14 +103,19 @@ class KickPlayerTests {
     }
 
     @Test
-    void nobodyCanBeKickedOnceTheBattleStarts() {
+    void theHostCanKickMidGame() {
         service.selectRobot(room.gameId(), hostId, 1);
         service.selectRobot(room.gameId(), guestId, 2);
         service.selectStart(room.gameId(), hostId, new Position(1, 1), room.mapId());
         service.selectStart(room.gameId(), guestId, new Position(0, 3), room.mapId());
         assertEquals(RoomStatus.STARTED, service.startRoom(room.gameId(), hostId).status());
 
-        assertStatus(409, hostId, guestId);
+        GameRoom updated = service.kickPlayer(room.gameId(), hostId, guestId, KickReason.INACTIVE);
+
+        assertEquals(RoomStatus.STARTED, updated.status());
+        assertEquals(1, updated.players().size());
+        assertEquals(KickReason.INACTIVE,
+                assertThrows(PlayerKickedException.class, () -> service.getRoom(room.gameId(), guestId)).getKickReason());
     }
 
     @Test

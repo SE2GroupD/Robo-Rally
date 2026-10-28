@@ -146,7 +146,10 @@ public class RoomController {
         if (request.playerId() == null || request.playerId().isBlank()) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a player to kick.");
         }
-        return responseFor(roomService.kickPlayer(gameId, jwt.getSubject(), request.playerId(), request.reason()), jwt.getSubject());
+        GameRoom room = roomService.kickPlayer(gameId, jwt.getSubject(), request.playerId(), request.reason());
+        // Mid-game the robot leaves the board too; the game stops if fewer than 2 pilots are left.
+        gameService.removePlayer(gameId, request.playerId());
+        return responseFor(room, jwt.getSubject());
     }
 
     @PostMapping("/{gameId}/robot")

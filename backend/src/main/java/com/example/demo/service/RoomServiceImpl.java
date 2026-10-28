@@ -222,14 +222,11 @@ public class RoomServiceImpl implements RoomService {
         }
     }
 
-    /** Only the host can kick, only before the battle starts, and never themselves. */
+    /** Only the host can kick, in the lobby or mid-game, and never themselves. */
     public synchronized GameRoom kickPlayer(UUID gameId, String hostId, String playerId, KickReason reason) {
         GameRoom room = getRoom(gameId, hostId);
         if (!room.hostPlayerId().equals(hostId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can kick players.");
-        }
-        if (room.status() != RoomStatus.WAITING) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Players cannot be kicked after the battle has started.");
         }
         if (hostId.equals(playerId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The host cannot kick themselves.");

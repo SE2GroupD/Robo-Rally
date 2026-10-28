@@ -8,10 +8,8 @@ import {
   setRobotName,
   suggestRobotName as requestRobotName,
   updateRoomSetup,
-  kickPlayer,
   RoomRequestError,
   type JoinedRoom,
-  type KickReason,
 } from '../api/roomApi';
 import type { useRoomSession } from './useRoomSession';
 import { useRobotNamePool } from './useRobotNamePool';
@@ -71,13 +69,6 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
       (current) => ({ ...current, maxPlayers }),
     );
   };
-  /** The kicked player disappears from the list at once; they come back if the server refuses. */
-  const kick = (playerId: string, reason: KickReason | null) =>
-    runAction(
-      () => kickPlayer(room, playerId, reason),
-      () => setError('Could not kick that player. Please try again.'),
-      (current) => ({ ...current, players: current.players.filter((player) => player.playerId !== playerId) }),
-    );
   const chooseRobot = (avatarId: number) =>
     runAction(
       () => selectRobot(room, avatarId),
@@ -148,7 +139,6 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     start,
     changeVisibility,
     changeMaxPlayers,
-    kick,
     chooseRobot,
     renameRobot,
     updateSetup,

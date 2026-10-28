@@ -73,6 +73,8 @@ export interface PendingChoiceDto {
 // (same number as `round`) and `pendingChoices` names who it waits on.
 export interface BoardStateDto {
   winner: WinnerDto | null;
+  /** The race ended without a winner because fewer than 2 players are left. */
+  stopped?: boolean;
   layout?: MapLayoutData;
   gameId: string;
   width: number;

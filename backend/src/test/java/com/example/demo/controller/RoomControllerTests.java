@@ -161,6 +161,8 @@ class RoomControllerTests {
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.players.length()").value(1))
                         .andExpect(jsonPath("$.players[0].playerId").value(hostId));
+                // A kick mid-game takes the robot off the board as well.
+                verify(gameService).removePlayer(room.gameId(), guestId);
 
                 currentMockSubject = guestId;
                 mvc.perform(get("/api/games/" + room.gameId()))
