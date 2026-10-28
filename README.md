@@ -164,8 +164,3 @@ To access the website on the DTU Server, navigate to the following URL in your b
 https://se2-d.compute.dtu.dk
 ```
 
-Check if server side is up and running on:
-```
-https://se2-d.compute.dtu.dk/api
-```
-
