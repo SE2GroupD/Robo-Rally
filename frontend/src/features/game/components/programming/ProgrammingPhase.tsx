@@ -4,6 +4,9 @@ import { RegisterButtons } from './register/RegisterButtons';
 import { CardPiles } from './CardPiles';
 import { DrawRegister } from './register/DrawRegister';
 import { useProgramming } from '../../hooks/useProgramming';
+import { GameHeading } from '../gameplay/GameHeading';
+import { cn } from '../../../../utils/cn';
+import { playSound } from '../../hooks/useSound';
 
 interface ProgrammingPhaseProps {
   board?: ReactNode;
@@ -13,6 +16,8 @@ interface ProgrammingPhaseProps {
   onCardsLocked?: () => void; // Made optional
   /** Takes the hand's place while the round needs something from the player (e.g. a Weasel or Sandbox Routine action). */
   pendingAction?: ReactNode;
+  /** The register (1 to 5) the round replay is running, which lights up. */
+  activeRegister?: number;
 }
 
 export function ProgrammingPhase({
@@ -22,6 +27,7 @@ export function ProgrammingPhase({
   completed = false,
   onCardsLocked,
   pendingAction,
+  activeRegister,
 }: ProgrammingPhaseProps) {
   const root = useRef<HTMLDivElement>(null);
   const {
@@ -51,35 +57,74 @@ export function ProgrammingPhase({
       });
   };
 
+  // The picked card flies from its hand slot into the register, then clicks into place.
+  const flyIntoRegister = (handIndex: number) => {
+    const target = registers.indexOf(null);
+    // Only a card in the hand can be picked, so its slot always holds a button.
+    const source = root.current!.querySelector(`[aria-label="Hand slot ${handIndex + 1}"] button`)!.getBoundingClientRect();
+    placeCardInRegister(handIndex);
+    if (target === -1) return;
+    requestAnimationFrame(() => {
+      const card = root.current?.querySelector<HTMLElement>(`[aria-label="Program Register slot ${target + 1}"] button`);
+      if (!card) return;
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || typeof card.animate !== 'function') {
+        playSound('snap');
+        return;
+      }
+      const end = card.getBoundingClientRect();
+      const flight = card.animate(
+        [
+          {
+            transformOrigin: 'top left',
+            transform: `translate(${source.left - end.left}px, ${source.top - end.top}px) scale(${source.width / end.width}) rotate(-6deg)`,
+          },
+          { transformOrigin: 'top left', transform: 'none' },
+        ],
+        { duration: 340, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1.1)' },
+      );
+      flight.onfinish = () => playSound('snap');
+    });
+  };
+
   const handleSubmit = () => {
+    playSound('lockIn');
     submitProgram();
     onCardsLocked?.(); // Safe optional call
   };
 
   return (
-    <div ref={root} className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_240px] bg-factory-bg text-white">
-      <div className="relative min-h-0 min-w-0 overflow-hidden" aria-label="Board area">
-        <h2 className="pointer-events-none absolute left-4 top-4 z-20 text-[10px] uppercase tracking-wide text-metal-light">
+    <div
+      ref={root}
+      // The console grows with the window, and every card in it is sized from its height.
+      className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_var(--console-h)] text-white [--console-h:clamp(232px,27vh,320px)]"
+    >
+      <div className="game-floor relative min-h-0 min-w-0 overflow-clip" aria-label="Board area">
+        <GameHeading className="pointer-events-none absolute left-4 top-4 z-20 rounded-full bg-slate-950/70 px-3 py-1.5 ring-1 ring-white/5 backdrop-blur-sm">
           Factory floor
-        </h2>
+        </GameHeading>
         {board}
       </div>
       <footer
         aria-label="Programming controls"
-        className="grid min-h-0 min-w-0 grid-cols-[336px_minmax(0,1fr)] gap-3 bg-[#161d23] p-3 xl:grid-cols-[376px_minmax(0,1fr)]"
+        className="game-console relative z-10 grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-clip p-3"
       >
         <section
           aria-label="Program registers"
-          className="flex min-h-0 min-w-0 flex-col rounded-lg border border-hazard/40 bg-hazard/5 p-3"
+          className={cn(
+            'game-panel lobby-fade-in flex min-h-0 min-w-0 flex-col gap-2 p-3 ring-1 transition-[box-shadow] duration-300',
+            isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-transparent',
+          )}
         >
           <div className="flex items-center gap-3 text-xs font-bold">
-            <h2 className="uppercase text-hazard">Program registers</h2>
+            <GameHeading>Program registers</GameHeading>
             <span className="tabular-nums text-text-muted">{selectedCount} / 5</span>
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center">
             <ProgramRegisters
               cards={registers}
               disabled={isDisabled}
+              waitingIndex={isDisabled ? undefined : registers.indexOf(null)}
+              activeIndex={activeRegister === undefined ? undefined : activeRegister - 1}
               onRemoveCard={(index, keyboard) => restoreFocus(() => returnCardToHand(index), keyboard)}
             />
           </div>
@@ -95,18 +140,20 @@ export function ProgrammingPhase({
         {pendingAction ?? (
           <section
             aria-label="Your hand and piles"
-            className="flex min-h-0 min-w-0 flex-col rounded-lg border border-cyan-300/30 bg-cyan-300/5 p-3"
+            className="game-panel lobby-fade-in grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-3 [animation-delay:80ms]"
           >
             <div className="flex min-w-0 items-center gap-3 text-xs">
-              <h2 className="shrink-0 font-bold uppercase text-cyan-300">Your hand</h2>
+              <GameHeading className="shrink-0">Your hand</GameHeading>
               <span className="truncate text-text-muted">{hand.filter(Boolean).length} cards · Select to fill a register</span>
             </div>
             <DrawRegister
               cards={hand}
               disabled={isDisabled}
-              onSelectCard={(index, keyboard) => restoreFocus(() => placeCardInRegister(index), keyboard)}
+              onSelectCard={(index, keyboard) => restoreFocus(() => flyIntoRegister(index), keyboard)}
             />
-            <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
+            <div className="col-start-2 row-span-2 row-start-1 flex">
+              <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
+            </div>
           </section>
         )}
       </footer>

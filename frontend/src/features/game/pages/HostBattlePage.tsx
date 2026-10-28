@@ -4,7 +4,7 @@ import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
-import { StartCountdown } from '../components/room/start-countdown/StartCountdown';
+import { ReadyHold, StartCountdown } from '../components/room/start-countdown/StartCountdown';
 import { useStartCountdown } from '../hooks/useStartCountdown';
 import type { CreatedRoom, JoinedRoom } from '../api/roomApi';
 
@@ -32,7 +32,13 @@ export function HostBattlePage({ username, room, error, onCreate, onBack, onRoom
   }, [room, onCreate]);
 
   if (countdown.enterGame) {
-    return <Navigate to="/game" replace />;
+    // The countdown's last frame stays up until the game screen takes over, so nothing flickers between.
+    return (
+      <>
+        <ReadyHold />
+        <Navigate to="/game" replace />
+      </>
+    );
   }
 
   return (

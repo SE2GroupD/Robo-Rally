@@ -1,3 +1,5 @@
+import { cn } from '../../../../../utils/cn';
+
 interface RegisterButtonsProps {
   completed?: boolean;
   onSubmit: () => void;
@@ -21,7 +23,7 @@ export function RegisterButtons({
   return (
     <fieldset
       aria-label="Program actions"
-      className="grid min-w-0 grid-cols-[100px_64px_minmax(0,1fr)] items-center gap-2 border-0 p-0"
+      className="grid min-w-0 grid-cols-[112px_72px_minmax(0,1fr)] items-center gap-2 border-0 p-0"
     >
       <button
         data-ready
@@ -29,7 +31,14 @@ export function RegisterButtons({
         onClick={onSubmit}
         disabled={isSubmitDisabled}
         aria-busy={isSubmitting}
-        className="pointer-events-auto min-h-11 cursor-pointer rounded-lg border border-emerald-400/60 bg-emerald-500 px-3 text-sm font-bold text-slate-950 shadow-sm transition-colors enabled:hover:bg-emerald-400 enabled:active:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-400 disabled:shadow-none motion-reduce:transition-none"
+        className={cn(
+          'pointer-events-auto min-h-11 cursor-pointer rounded-lg border border-robot-orange bg-robot-orange px-3 text-sm font-black uppercase tracking-[0.2em] text-text-light',
+          'transition-[translate,background-color] duration-150 enabled:hover:-translate-y-0.5 enabled:hover:bg-[#f2833f] enabled:active:translate-y-0 enabled:active:bg-[#c95d1f] motion-reduce:transition-none',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
+          'disabled:cursor-not-allowed disabled:border-robot-orange/35 disabled:bg-robot-orange/15 disabled:text-orange-200/60',
+          isLockedIn && 'disabled:border-emerald-400/50 disabled:bg-emerald-500/10 disabled:text-emerald-300',
+          !isSubmitDisabled && 'game-ready-pulse',
+        )}
       >
         {completed ? 'Match complete' : isSubmitting ? 'Submitting…' : isLockedIn ? 'Ready ✓' : 'Ready'}
       </button>
@@ -37,11 +46,11 @@ export function RegisterButtons({
         type="button"
         onClick={onClear}
         disabled={isClearDisabled}
-        className="pointer-events-auto min-h-11 cursor-pointer rounded-lg border border-slate-600 bg-slate-800 px-3 text-sm font-semibold text-slate-100 transition-colors enabled:hover:border-slate-400 enabled:hover:bg-slate-700 enabled:active:bg-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-900 disabled:text-slate-500 motion-reduce:transition-none"
+        className="pointer-events-auto min-h-11 cursor-pointer rounded-lg border border-white/15 bg-transparent px-3 text-sm font-bold text-metal-light transition-[translate,background-color,border-color] duration-150 enabled:hover:-translate-y-0.5 enabled:hover:border-metal-light enabled:hover:bg-metal-ghost enabled:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard disabled:cursor-not-allowed disabled:border-white/5 disabled:text-slate-600 motion-reduce:transition-none"
       >
         Clear
       </button>
-      <span aria-live="polite" className="text-[10px] text-text-muted">
+      <span aria-live="polite" className="text-[10px] uppercase tracking-wider text-text-muted">
         {completed
           ? 'Final program'
           : isSubmitting

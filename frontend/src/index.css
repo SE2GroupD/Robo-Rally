@@ -229,45 +229,77 @@ body {
 @keyframes countdown-pop {
   0% {
     opacity: 0;
-    transform: scale(2.2);
+    transform: scale(1.9);
+    filter: blur(6px);
   }
-  35% {
+  40% {
     opacity: 1;
-    transform: scale(0.95);
+    transform: scale(0.92);
+    filter: none;
   }
-  50% {
-    transform: scale(1);
+  65% {
+    transform: scale(1.04);
   }
   100% {
-    opacity: 0.85;
-    transform: scale(0.9);
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The beat that just ended sinks away beneath the next one. */
+@keyframes countdown-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+    filter: blur(6px);
   }
 }
 
 .countdown-pop {
-  animation: countdown-pop 700ms ease-out both;
+  animation: countdown-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* "Go!" bursts toward the player and fades while the screen dips to black. */
-@keyframes countdown-go {
-  0% {
-    opacity: 0;
-    transform: scale(0.6);
+/* A later number waits for the one before it to be gone, so only one is ever readable at a time. */
+.countdown-pop + .countdown-pop,
+.countdown-leave + .countdown-pop {
+  animation-delay: 140ms;
+}
+
+.countdown-leave {
+  animation: countdown-leave 150ms ease-in both;
+}
+
+/* The dial drains as the number's time runs out... */
+@keyframes countdown-arc {
+  from {
+    stroke-dashoffset: 0;
   }
-  30% {
-    opacity: 1;
-    transform: scale(1.05);
-  }
-  55% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(3.2);
+  to {
+    stroke-dashoffset: 100;
   }
 }
 
+.countdown-arc {
+  animation: countdown-arc linear both;
+}
+
+/* ...and a faint shockwave rolls out as each number lands. */
+@keyframes countdown-tick {
+  from {
+    opacity: 0.7;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+.countdown-tick {
+  animation: countdown-tick 650ms cubic-bezier(0.1, 0.7, 0.3, 1) 120ms both;
+}
+
+/* The screen dips to black as the countdown asks if the pilots are ready. */
 @keyframes countdown-exit {
   0%,
   45% {
@@ -278,20 +310,28 @@ body {
   }
 }
 
-.countdown-go {
-  animation: countdown-go 700ms cubic-bezier(0.5, 0, 0.75, 0) both;
-}
-
 .countdown-exit {
   animation: countdown-exit 700ms ease-in both;
 }
 
-/* The board rises out of the dark when the game opens. */
-@keyframes game-enter {
+/* The countdown fades in over the lobby rather than snapping on. */
+@keyframes countdown-enter {
   from {
     opacity: 0;
-    transform: scale(1.04);
-    filter: blur(6px) brightness(0.4);
+  }
+}
+
+.countdown-enter {
+  animation: countdown-enter 350ms ease-out both;
+}
+
+/* The countdown ends on a question that rises out of the dark and waits there. */
+@keyframes countdown-ask {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+    filter: blur(8px);
+    letter-spacing: 0.25em;
   }
   to {
     opacity: 1;
@@ -300,15 +340,394 @@ body {
   }
 }
 
+.countdown-ask {
+  animation: countdown-ask 650ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+}
+
+/* Answered: the question collapses into a point... */
+@keyframes intro-ask-out {
+  to {
+    opacity: 0;
+    transform: scale(0.35);
+    filter: blur(10px);
+    letter-spacing: -0.15em;
+  }
+}
+
+.intro-ask-out {
+  animation: intro-ask-out 420ms cubic-bezier(0.55, 0, 0.45, 1) both;
+}
+
+/* ...and "GO!" slams out of it, */
+@keyframes intro-go-in {
+  0% {
+    opacity: 0;
+    transform: scale(2.4);
+    filter: blur(14px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.95);
+    filter: none;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.intro-go-in {
+  animation: intro-go-in 620ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+}
+
+/* with a shockwave and a hazard-yellow flash as it lands. */
+@keyframes intro-shockwave {
+  from {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(5);
+  }
+}
+
+.intro-shockwave {
+  animation: intro-shockwave 800ms cubic-bezier(0.1, 0.7, 0.3, 1) 380ms both;
+}
+
+@keyframes intro-flash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+.intro-flash {
+  background: radial-gradient(circle at 50% 50%, rgb(246 201 69 / 0.35), transparent 60%);
+  animation: intro-flash 700ms ease-out 360ms both;
+}
+
+/* Then "GO!" flies at the player as the game appears. */
+@keyframes intro-go-out {
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+    filter: blur(10px);
+  }
+}
+
+.intro-go-out {
+  animation: intro-go-out 900ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Once the board is drawn, the dark lifts while "Go!" bursts away. */
+@keyframes go-release {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.go-release {
+  animation: go-release 1000ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* The board rises out of the dark when the game opens. */
+@keyframes game-enter {
+  from {
+    opacity: 0;
+    transform: scale(1.035);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Only opacity and scale move, so the reveal stays at full frame rate even over the 3D board. */
 .game-enter {
-  animation: game-enter 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: game-enter 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+/* The factory floor: a soft spotlight over a faint blueprint grid. */
+.game-floor {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgb(56 72 88 / 0.45), transparent 70%),
+    linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 32px 32px,
+    rgb(9 11 15 / 0.35);
+}
+
+/* The Battle Room artwork, dimmed far back behind the whole game screen. */
+.game-backdrop {
+  background-image: linear-gradient(180deg, rgb(9 11 15 / 0.55), rgb(9 11 15 / 0.85)), var(--game-backdrop-image);
+  background-position: center;
+  background-size: cover;
+  filter: blur(3px) saturate(1.1);
+  transform: scale(1.03);
+}
+
+/* Freshly dealt cards slide up into the hand one after another. */
+@keyframes game-card-deal {
+  from {
+    opacity: 0;
+    transform: translateY(18px) rotate(-4deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.game-card-deal {
+  animation: game-card-deal 380ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--deal-delay, 0ms) both;
+}
+
+/* The next empty register waits for a card. */
+@keyframes game-slot-waiting {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgb(246 201 69 / 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgb(246 201 69 / 0.7),
+      0 0 14px rgb(246 201 69 / 0.45);
+  }
+}
+
+.game-slot-waiting {
+  animation: game-slot-waiting 1.6s ease-in-out infinite;
+}
+
+/* Ready glows like Start Battle once all five registers are filled. */
+@keyframes game-ready-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 12px rgb(231 111 40 / 0.4);
+  }
+  50% {
+    box-shadow: 0 0 28px rgb(231 111 40 / 0.8);
+  }
+}
+
+.game-ready-pulse {
+  animation: game-ready-pulse 1.4s ease-in-out infinite;
+}
+
+/* The board pans by dragging, so its scrollbars stay out of sight. */
+.game-no-scrollbar {
+  scrollbar-width: none;
+}
+
+.game-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The bottom console: brushed dark metal with a lit top edge. */
+.game-console {
+  background:
+    linear-gradient(90deg, transparent, rgb(246 201 69 / 0.45), transparent) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgb(24 31 40 / 0.92), rgb(8 11 16 / 0.96));
+  box-shadow: 0 -16px 40px rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(12px);
+}
+
+/* A beveled panel inside the console. */
+.game-panel {
+  border-radius: 0.875rem;
+  background:
+    linear-gradient(90deg, transparent, rgb(255 255 255 / 0.14), transparent) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgb(36 45 56 / 0.7), rgb(14 19 26 / 0.85));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    inset 0 -2px 0 rgb(0 0 0 / 0.35),
+    0 10px 30px rgb(0 0 0 / 0.4);
+}
+
+/* A streak of light sweeps across a card under the pointer. */
+.game-card-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%);
+  translate: -130% 0;
+  pointer-events: none;
+}
+
+.game-card-sheen:enabled:hover::after,
+.game-card-sheen:enabled:focus-visible::after {
+  translate: 130% 0;
+  transition: translate 650ms ease-out;
+}
+
+/* The header title: brushed metal with a slow glint passing over it. */
+.game-title-shine {
+  background-image: linear-gradient(110deg, #94a3b8 0%, #e2e8f0 30%, #ffffff 45%, #e2e8f0 52%, #94a3b8 75%, #cbd5e1 100%);
+  background-size: 250% 100%;
+  animation: game-title-shine 7s ease-in-out infinite;
+}
+
+@keyframes game-title-shine {
+  0%,
+  55% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+/* The hazard tape under the header creeps along like a conveyor belt. */
+.game-tape-march {
+  animation: game-tape-march 2.4s linear infinite;
+}
+
+@keyframes game-tape-march {
+  to {
+    background-position: 28.28px 0;
+  }
+}
+
+/* Your own portrait breathes while you choose cards. */
+.game-portrait-glow {
+  animation: game-portrait-glow 2.2s ease-in-out infinite;
+}
+
+@keyframes game-portrait-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 6px rgb(246 201 69 / 0.25);
+  }
+  50% {
+    box-shadow: 0 0 16px rgb(246 201 69 / 0.6);
+  }
+}
+
+/* Conveyors light up while the belts move robots: all of them in the belt phase, express ones in theirs. */
+@keyframes game-conveyor-pulse {
+  50% {
+    filter: brightness(1.45) drop-shadow(0 0 6px rgb(103 232 249 / 0.8));
+  }
+}
+
+[data-phase='BELT'] .game-conveyor,
+[data-phase='EXPRESS_BELT'] .game-conveyor[data-express='true'] {
+  animation: game-conveyor-pulse 350ms ease-in-out infinite;
+}
+
+/* A ring bursts out of a robot that reaches a checkpoint. */
+@keyframes game-checkpoint-burst {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+    box-shadow: 0 0 24px rgb(246 201 69 / 0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+    box-shadow: 0 0 48px rgb(246 201 69 / 0);
+  }
+}
+
+.game-checkpoint-burst {
+  animation: game-checkpoint-burst 900ms ease-out 2 both;
+}
+
+/* The card a robot plays pops up above it. */
+@keyframes game-played-card {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.game-played-card {
+  animation: game-played-card 220ms ease-out both;
+}
+
+/* The register being run flips its card over. */
+@keyframes game-card-flip {
+  0% {
+    transform: perspective(500px) rotateY(0);
+  }
+  50% {
+    transform: perspective(500px) rotateY(90deg);
+    filter: brightness(1.8);
+  }
+  100% {
+    transform: perspective(500px) rotateY(0);
+  }
+}
+
+.game-card-flip {
+  animation: game-card-flip 450ms ease-in-out both;
+}
+
+/* Light rays turn slowly behind the winner. */
+@keyframes game-victory-rays {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.game-victory-rays {
+  background: repeating-conic-gradient(rgb(246 201 69 / 0.28) 0deg 10deg, transparent 10deg 30deg);
+  mask-image: radial-gradient(circle, black 20%, transparent 70%);
+  animation: game-victory-rays 24s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  [data-phase] .game-conveyor,
+  .game-checkpoint-burst,
+  .game-played-card,
+  .game-card-flip,
+  .game-victory-rays,
+  .game-title-shine,
+  .game-tape-march,
+  .game-portrait-glow {
+    animation: none;
+  }
+
+  .game-card-sheen::after,
+  .countdown-tick,
+  .intro-shockwave,
+  .intro-flash {
+    display: none;
+  }
+
+  .intro-ask-out {
+    visibility: hidden;
+  }
+
+  .game-card-deal,
+  .game-slot-waiting,
+  .game-ready-pulse,
   .lobby-fade-in,
   .start-tile-lit,
   .countdown-pop,
-  .countdown-go,
+  .countdown-leave,
+  .countdown-enter,
+  .countdown-arc,
+  .countdown-ask,
+  .intro-ask-out,
+  .intro-go-in,
+  .intro-shockwave,
+  .intro-flash,
+  .intro-go-out,
+  .go-release,
   .countdown-exit,
   .game-enter,
   .robot-nameplate-saved,

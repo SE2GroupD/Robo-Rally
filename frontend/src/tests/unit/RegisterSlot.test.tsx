@@ -23,4 +23,11 @@ describe('RegisterSlot', () => {
 
     expect(screen.getByText('Move 1')).toBeInTheDocument();
   });
+
+  it('shows an empty socket with its placeholder instead of a card back', () => {
+    const { container } = render(<RegisterSlot placeholder={3} />);
+    const slot = container.firstElementChild!;
+    expect(slot).not.toHaveStyle({ backgroundImage: `url(${registerBackground})` });
+    expect(slot).toHaveTextContent('3');
+  });
 });

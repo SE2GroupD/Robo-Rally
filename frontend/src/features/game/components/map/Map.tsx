@@ -6,8 +6,16 @@ import { cn } from '../../../../utils/cn';
 import { MapLayout } from './MapLayout';
 import type { MapLayoutData } from '../../types/MapLayout';
 import { TileGrid } from './boards/TileGrid';
-import { TILE_PITCH } from '../../data/boardGeometry';
+import { TILE_PITCH, validateMapLayout } from '../../data/boardGeometry';
+import { gridBoard, layoutBoard } from '../../data/board3d';
+import { useWebGLSupport } from '../../hooks/useWebGLSupport';
+import { Component, lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import type { AvatarId, Direction, TileData } from '../../types/Board';
+import type { CardType } from '../../types/CardType';
+import type { ResolutionPhase } from '../../types/GameStateDto';
+
+// three.js is large, so it loads only when a game is near (see board-3d/preload).
+const Board3D = lazy(() => import('./board-3d/Board3D').then((module) => ({ default: module.Board3D })));
 
 export interface MapRobot {
   playerId: string;
@@ -17,6 +25,10 @@ export interface MapRobot {
   avatarId: AvatarId;
   hue: number;
   isCurrentPlayer?: boolean;
+  /** The card this robot is playing in the register being replayed. */
+  playedCard?: CardType;
+  /** Set briefly when the robot reaches a checkpoint. */
+  celebrating?: boolean;
 }
 
 interface MapProps {
@@ -26,6 +38,14 @@ interface MapProps {
   tiles: TileData[];
   robots: MapRobot[];
   currentPlayerId?: string;
+  /** The replay phase being shown, so moving conveyors can light up. */
+  phase?: ResolutionPhase;
+  /** The checkpoint the player must reach next. */
+  nextCheckpoint?: number;
+  /** Called once the board is on screen, so the game can be revealed only when it is complete. */
+  onShown?: () => void;
+  /** Whether the game screen is showing yet, so the 3D camera can settle in as it appears. */
+  revealed?: boolean;
 }
 
 const CELL_PX = TILE_PITCH;
@@ -48,7 +68,66 @@ function withRobots(tiles: TileData[], robots: MapRobot[], currentPlayerId?: str
   return layout;
 }
 
-export function Map({ width, height, tiles, robots, layout, currentPlayerId }: MapProps) {
+/** The 3D board where the browser can draw it, otherwise the flat one. */
+export function Map(props: MapProps) {
+  const webgl = useWebGLSupport();
+  const { layout, width, height, tiles, robots, currentPlayerId, phase, nextCheckpoint, onShown, revealed } = props;
+  const board = useMemo(() => {
+    if (!webgl) return null;
+    if (!layout) return gridBoard(width, height, tiles);
+    return validateMapLayout(layout).length ? null : layoutBoard(layout);
+  }, [webgl, layout, width, height, tiles]);
+
+  const flat = (
+    <>
+      <FlatMap {...props} />
+      <Shown onShown={onShown} />
+    </>
+  );
+  if (!webgl) return flat;
+  if (!board)
+    return (
+      <>
+        <p role="alert">Map layout is invalid</p>
+        <Shown onShown={onShown} />
+      </>
+    );
+  return (
+    <Without3D fallback={flat}>
+      <Suspense>
+        <Board3D
+          board={board}
+          robots={robots.map((robot) => ({ ...robot, isCurrentPlayer: robot.playerId === currentPlayerId }))}
+          phase={phase}
+          nextCheckpoint={nextCheckpoint}
+          onShown={onShown}
+          revealed={revealed}
+        />
+      </Suspense>
+    </Without3D>
+  );
+}
+
+/** Reports that a board drawn straight away is on screen. */
+function Shown({ onShown }: { onShown?: () => void }) {
+  useEffect(() => onShown?.(), [onShown]);
+  return null;
+}
+
+/** Falls back to the flat board if the browser refuses to start 3D drawing after all. */
+class Without3D extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function FlatMap({ width, height, tiles, robots, layout, currentPlayerId, phase }: MapProps) {
   const {
     viewportRef,
     scale,
@@ -77,9 +156,10 @@ export function Map({ width, height, tiles, robots, layout, currentPlayerId }: M
       <section
         ref={viewportRef}
         aria-label="Game map"
+        data-phase={phase}
         tabIndex={0}
         className={cn(
-          '@container-size absolute inset-x-0 bottom-0 top-0 touch-none overflow-auto bg-factory-bg focus-visible:outline-2 focus-visible:outline-cyan-300',
+          'game-no-scrollbar @container-size absolute inset-x-0 bottom-0 top-0 touch-none select-none overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hazard',
           isDragging ? 'cursor-grabbing' : 'cursor-grab',
         )}
         onKeyDown={onKeyDown}

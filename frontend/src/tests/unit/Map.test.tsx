@@ -36,6 +36,11 @@ describe('Map', () => {
     expect(within(map).getAllByAltText('Spawn point').length).toBeGreaterThan(0);
     expect(within(map).getByAltText('Robot Player 5')).toBeInTheDocument();
   });
+
+  it('never selects the tiles while the board is dragged', () => {
+    render(<Map width={2} height={2} tiles={[]} robots={[]} />);
+    expect(screen.getByRole('region', { name: 'Game map' })).toHaveClass('select-none');
+  });
 });
 
 describe('Tile', () => {
