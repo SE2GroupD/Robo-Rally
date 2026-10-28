@@ -13,6 +13,9 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 2;
 const ZOOM_STEP = 0.1;
 const WHEEL_ZOOM_SENSITIVITY = 0.0008;
+// Room left around the fitted board for its frame and the overlays at the viewport's edges.
+const FIT_MARGIN_X = 140;
+const FIT_MARGIN_Y = 124;
 
 interface DragPosition {
   pointerId: number;
@@ -63,7 +66,11 @@ export function useMapViewport(boardSize?: { width: number; height: number }) {
       if (!element.clientWidth || !element.clientHeight) return;
       const fit = Math.max(
         MIN_SCALE,
-        Math.min(MAX_SCALE, (element.clientWidth - 32) / board.width, element.clientHeight / board.height),
+        Math.min(
+          MAX_SCALE,
+          (element.clientWidth - FIT_MARGIN_X) / board.width,
+          (element.clientHeight - FIT_MARGIN_Y) / board.height,
+        ),
       );
       scaleRef.current = fit;
       setScale(fit);

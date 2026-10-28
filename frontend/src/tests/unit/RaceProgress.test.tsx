@@ -24,8 +24,10 @@ it('sorts with stable shared ranks, missing progress defaults and room-order rob
 it('keeps the current player ranked and exposes full details on keyboard focus', () => {
   render(<RaceProgress {...props} />);
   const widgets = screen.getAllByRole('button');
-  expect(widgets[0]).toHaveAccessibleName('Leader, place 1, 2 of 4 checkpoints completed, Not ready');
-  expect(widgets[2]).toHaveAccessibleName(`${players[0].playerName} (You), place 3, 0 of 4 checkpoints completed, Not ready`);
+  expect(widgets[0]).toHaveAccessibleName('Leader, place 1, 2 of 4 checkpoints completed, next checkpoint 3, Not ready');
+  expect(widgets[2]).toHaveAccessibleName(
+    `${players[0].playerName} (You), place 3, 0 of 4 checkpoints completed, next checkpoint 1, Not ready`,
+  );
   expect(widgets[2]).toHaveClass('border-hazard');
   expect(widgets[0]).not.toHaveClass('border-hazard');
   act(() => widgets[2].focus());
@@ -38,7 +40,9 @@ it('updates readiness from polling and socket notifications', () => {
   const { rerender } = render(<RaceProgress {...props} />);
   rerender(<RaceProgress {...props} lockedInPlayerIds={['a']} readinessState={{ b: true }} />);
   expect(screen.getAllByTitle('Ready')).toHaveLength(2);
-  expect(screen.getByRole('button', { name: 'Leader, place 1, 2 of 4 checkpoints completed, Ready' })).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Leader, place 1, 2 of 4 checkpoints completed, next checkpoint 3, Ready' }),
+  ).toBeInTheDocument();
   rerender(<RaceProgress {...props} />);
   expect(screen.queryByTitle('Ready')).not.toBeInTheDocument();
 });

@@ -15,15 +15,22 @@ jobs:
       - name: Create environment configuration
         run: |
           cat << 'EOF' > .env
-          DB_HOST=${{ secrets.DB_HOST }}
-          DB_NAME=${{ secrets.DB_NAME }}
-          DB_USER=${{ secrets.DB_USER }}
-          DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+          AUTH_DB_NAME=${{ secrets.AUTH_DB_NAME }}
+          AUTH_DB_USER=${{ secrets.AUTH_DB_USER }}
+          AUTH_DB_PASSWORD=${{ secrets.AUTH_DB_PASSWORD }}
+          SPRING_DATASOURCE_AUTH_URL=${{ secrets.SPRING_DATASOURCE_AUTH_URL }}
+
           SPRING_JWT_ISSUER=${{ secrets.SPRING_JWT_ISSUER }}
           SPRING_JWK_SET_URI=${{ secrets.SPRING_JWK_SET_URI }}
           VITE_NEON_AUTH_URL=${{ secrets.VITE_NEON_AUTH_URL }}
+          
+          GAME_DB_USER=${{ secrets.GAME_DB_USER }}
+          GAME_DB_PASSWORD=${{ secrets.GAME_DB_PASSWORD }}
+          SPRING_DATASOURCE_GAME_URL=${{ secrets.SPRING_DATASOURCE_GAME_URL }}
+          
+          APP_CORS_ALLOWED_ORIGINS=${{ secrets.APP_CORS_ALLOWED_ORIGINS }}
+          VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
           EOF
-
       - name: Build and deploy containers
         run: |
           docker-compose down

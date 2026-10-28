@@ -15,6 +15,8 @@ import { RegisterForm } from './features/auth/components/RegisterForm';
 import roboRallyImage from './assets/hero.png';
 import { neon } from './features/auth/lib/neon';
 import { useRoomManager } from './features/game/hooks/useRoomManager';
+import { preloadBoard3D } from './features/game/components/map/board-3d/preload';
+import { useEffect } from 'react';
 
 function App() {
   const { navigate } = useAppNavigation();
@@ -29,6 +31,12 @@ function App() {
   const loginRedirect = <Navigate to="/login" replace />;
 
   const roomManager = useRoomManager({ username: playerInfo?.username, pathname: location.pathname, navigate });
+
+  // A signed-in pilot is a game away, so the 3D board gets ready in the background.
+  const signedIn = Boolean(user);
+  useEffect(() => {
+    if (signedIn) preloadBoard3D();
+  }, [signedIn]);
 
   if (isPending) {
     return <div className="flex min-h-screen items-center justify-center bg-slate-950 text-white">Loading...</div>;
