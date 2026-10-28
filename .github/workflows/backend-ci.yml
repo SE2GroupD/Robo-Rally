@@ -4,8 +4,6 @@ on:
   pull_request:
     branches:
       - dev
-    branches-ignore:
-      - main
 
 permissions:
   contents: read
