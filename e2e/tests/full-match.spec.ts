@@ -12,8 +12,12 @@ function watchServer(page: Page) {
   page.on('response', async (response) => {
     if (!response.ok()) return;
     const path = new URL(response.url()).pathname;
-    if (path.endsWith('/state')) seen.state = await response.json();
-    if (path.endsWith('/hand')) seen.hand = (await response.json()).cards;
+    try {
+      if (path.endsWith('/state')) seen.state = await response.json();
+      if (path.endsWith('/hand')) seen.hand = (await response.json()).cards;
+    } catch {
+      // The game keeps polling, so a reply can still arrive while the test closes the page; it is no longer needed.
+    }
   });
   return seen;
 }
