@@ -145,3 +145,27 @@ To run the tests for the frontend, navigate to the `frontend` directory and exec
 ```bash
 npm run check
 ```
+
+## Accessing the DTU Server 🖥️
+
+To access the DTU server, you will need to use SSH. The server details are as follows:
+
+1. Connect to the DTU VPN
+
+2. Use the following command to SSH into the server:
+```bash
+ssh your_username@dtu_server_address
+```
+
+## Accessing the website on the DTU Server 🌐
+
+To access the website on the DTU Server, navigate to the following URL in your browser (DTU VPN on):
+```
+https://se2-d.compute.dtu.dk
+```
+
+Check if server side is up and running on:
+```
+https://se2-d.compute.dtu.dk/api
+```
+
