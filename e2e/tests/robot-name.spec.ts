@@ -44,8 +44,10 @@ test('pilots name their robots in the lobby and see the names in the game', asyn
     await expect(guestInput).not.toHaveValue('Rusty');
     const offeredToGuest = await guestInput.inputValue();
     for (let i = 0; i < 5; i++) {
+      // Wait for each suggestion to arrive, so every one is checked and none lands after the next step.
+      const previous = await hostInput.inputValue();
       await host.page.getByRole('button', { name: 'Random name' }).click();
-      await expect(hostInput).not.toHaveValue('Smash Bot');
+      await expect(hostInput).not.toHaveValue(previous);
       expect((await hostInput.inputValue()).toLowerCase()).not.toBe(offeredToGuest.toLowerCase());
     }
     // The host sees the guest's offered name as taken straight away, over the WebSocket.
