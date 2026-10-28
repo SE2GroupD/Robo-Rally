@@ -131,3 +131,17 @@ npm run dev
 ```
 
 *The frontend will run on `http://localhost:5173`.*
+
+## 🧪 Running Tests
+
+To run the tests for the backend, navigate to the `backend` directory and execute:
+
+```bash
+./mvnw cleantest
+```
+
+To run the tests for the frontend, navigate to the `frontend` directory and execute:
+
+```bash
+npm run check
+```
