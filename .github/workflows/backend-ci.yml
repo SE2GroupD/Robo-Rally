@@ -1,10 +1,6 @@
 name: Backend CI
 
 on:
-  push:
-    branches-ignore:
-      - dev
-      - main
   pull_request:
     branches:
       - dev
@@ -37,12 +33,17 @@ jobs:
 
       - name: Run Maven Tests & Checks
         env:
-          DB_HOST: ${{ secrets.DB_HOST }}
-          DB_NAME: ${{ secrets.DB_NAME }}
-          DB_USER: ${{ secrets.DB_USER }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          SPRING_JPA_HIBERNATE_DDL_AUTO: update 
+          SPRING_DATASOURCE_AUTH_URL: ${{ secrets.SPRING_DATASOURCE_AUTH_URL }}
+          AUTH_DB_USER: ${{ secrets.AUTH_DB_USER }}
+          AUTH_DB_PASSWORD: ${{ secrets.AUTH_DB_PASSWORD }}
+          
+          SPRING_DATASOURCE_GAME_URL: ${{ secrets.SPRING_DATASOURCE_GAME_URL_LOCAL }}
+          
+          GAME_DB_USER: ${{ secrets.GAME_DB_USER }}
+          GAME_DB_PASSWORD: ${{ secrets.GAME_DB_PASSWORD }}
+
+          SPRING_JPA_HIBERNATE_DDL_AUTO: ${{ secrets.SPRING_JPA_HIBERNATE_DDL_AUTO }} 
           SPRING_JWT_ISSUER: ${{ secrets.SPRING_JWT_ISSUER }}
           SPRING_JWK_SET_URI: ${{ secrets.SPRING_JWK_SET_URI }}
-          APP_CORS_ALLOWED_ORIGINS: http://localhost:5173
+          APP_CORS_ALLOWED_ORIGINS: ${{ secrets.APP_CORS_ALLOWED_ORIGINS }}
         run: ./mvnw clean test
