@@ -28,5 +28,7 @@ public record BoardStateDto(
         TurnResolutionDto lastResolution,
         List<PendingChoiceDto> pendingChoices,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        MapLayout layout) {
+        MapLayout layout,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        AntennaDto antenna) {
 }

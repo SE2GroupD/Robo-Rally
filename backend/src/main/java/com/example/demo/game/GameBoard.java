@@ -4,15 +4,19 @@ import com.example.demo.model.Conveyor;
 import com.example.demo.model.Direction;
 import com.example.demo.model.GearRotation;
 import com.example.demo.model.Position;
+import com.example.demo.model.PriorityAntenna;
 import com.example.demo.model.PushPanel;
 import com.example.demo.model.Tile;
 import com.example.demo.model.Walls;
+import com.example.demo.model.layout.BoardKind;
 import com.example.demo.model.layout.MapLayout;
+import com.example.demo.model.layout.PlacedBoard;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** The grid a game is played on. */
 public class GameBoard {
@@ -25,12 +29,23 @@ public class GameBoard {
     private final int height;
     private final Map<Position, Tile> specialTiles;
     private final List<Position> spawnPositions;
+    private final PriorityAntenna antenna;
 
+    //constructor for testing
     public GameBoard(int width, int height, List<Tile> seedTiles, List<Position> spawnPositions) {
-        this(width, height, seedTiles, spawnPositions, null);
+        this(width, height, seedTiles, spawnPositions, null, Direction.EAST);
     }
 
-    private GameBoard(int width, int height, List<Tile> seedTiles, List<Position> spawnPositions, MapLayout layout) {
+    //constructor for testing
+    public GameBoard(int width, int height, List<Tile> seedTiles) {
+        this(width, height, seedTiles, seedTiles.stream()
+                .filter(Tile::isSpawnPoint)
+                .map(t -> new Position(t.x(), t.y()))
+                .toList());
+    }
+
+    //used in production
+    private GameBoard(int width, int height, List<Tile> seedTiles, List<Position> spawnPositions, MapLayout layout, Direction antennaFacing) {
         this.layout = layout;
 
         if (width <= 0 || height <= 0) {
@@ -43,13 +58,17 @@ public class GameBoard {
             this.specialTiles.put(new Position(tile.x(), tile.y()), tile);
         }
         this.spawnPositions = List.copyOf(spawnPositions);
+        this.antenna = findAntenna(seedTiles, antennaFacing);
     }
 
-    public GameBoard(int width, int height, List<Tile> seedTiles) {
-        this(width, height, seedTiles, seedTiles.stream()
-                .filter(Tile::isSpawnPoint)
-                .map(t -> new Position(t.x(), t.y()))
-                .toList());
+    private static PriorityAntenna findAntenna(List<Tile> tiles, Direction facing) {
+        List<Tile> antennas = tiles.stream().filter(Tile::hasAntenna).toList();
+        if (antennas.size() > 1) {
+            throw new IllegalArgumentException("A board can only have one priority antenna.");
+        }
+        return antennas.isEmpty()
+                ? null
+                : new PriorityAntenna(new Position(antennas.getFirst().x(), antennas.getFirst().y()), facing);
     }
 
     public int getWidth() { return width; }
@@ -65,6 +84,10 @@ public class GameBoard {
         return spawnPositions;
     }
 
+    public Optional<PriorityAntenna> getAntenna() {
+        return Optional.ofNullable(antenna);
+    }
+
     /**
      * Whether a robot (or anything else) can step one tile from {@code from}
      * in {@code direction}. The board edge counts as a wall for now.
@@ -74,6 +97,11 @@ public class GameBoard {
 
         // Prevent movement outside the board
         if (to.x() < 0 || to.x() >= width || to.y() < 0 || to.y() >= height) {
+            return false;
+        }
+
+        // Nothing can enter the antenna's space; it acts as a wall on all sides.
+        if (antenna != null && antenna.position().equals(to)) {
             return false;
         }
 
@@ -134,6 +162,12 @@ public class GameBoard {
     /** Compiles the unrotated rectangular training definition into gameplay coordinates. */
     public static GameBoard training(MapLayout layout) {
         MapLayoutValidator.requireValid(layout);
+
+        PlacedBoard startBoard = layout.boards().stream()
+                    .filter(board -> board.kind() == BoardKind.START)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("A layout needs a start board."));
+
         List<Tile> tiles = new ArrayList<>();
         List<Position> spawns = new ArrayList<>();
         int width = 0;
@@ -165,6 +199,10 @@ public class GameBoard {
             throw new IllegalArgumentException("Training requires a filled rectangle and a spawn point.");
         }
 
-        return new GameBoard(width, height, tiles, spawns, layout);
+        if (tiles.stream().noneMatch(Tile::hasAntenna)) {
+            throw new IllegalArgumentException("A playable map needs a priority antenna.");
+        }
+
+        return new GameBoard(width, height, tiles, spawns, layout, startBoard.courseDirection());
     }
 }

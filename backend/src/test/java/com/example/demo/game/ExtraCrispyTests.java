@@ -18,16 +18,17 @@ class ExtraCrispyTests {
         var tiles = new MapLayoutService().getDefaultLayout().boards().getFirst().tiles();
         var spawns = tiles.stream().filter(Tile::isSpawnPoint).map(t -> new Position(t.x(), t.y())).toList();
 
+        assertTrue(at(tiles, 0, 4).hasAntenna());
         assertEquals(List.of(new Position(1, 1), new Position(0, 3), new Position(1, 4),
                 new Position(1, 5), new Position(0, 6), new Position(1, 8)), spawns);
-        assertEquals(12, tiles.size());
+        assertEquals(13, tiles.size());
         assertEquals(new Conveyor(Direction.EAST, false), at(tiles, 2, 0).conveyor());
         assertEquals(new Conveyor(Direction.EAST, false), at(tiles, 2, 9).conveyor());
         assertEquals(new Walls(true, false, false, false), at(tiles, 1, 2).walls());
         assertEquals(new Walls(false, true, false, false), at(tiles, 2, 4).walls());
         assertEquals(new Walls(false, true, false, false), at(tiles, 2, 5).walls());
         assertEquals(new Walls(false, false, true, false), at(tiles, 1, 7).walls());
-        assertTrue(tiles.stream().noneMatch(t -> t.hasPit() || t.hasAntenna() || t.gear() != null
+        assertTrue(tiles.stream().noneMatch(t -> t.hasPit() || t.gear() != null
                 || t.pushPanel() != null || t.checkpointNumber() != null));
     }
 

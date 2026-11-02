@@ -6,12 +6,12 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * One activation phase that can stop at a robot's turn while its player makes
  * an interactive choice (Weasel or Sandbox Routine), then carry on where it left off.
- * Robots take their turns in the game's priority order (the order of the map
- * passed in). MovementResolver drives it; this class only remembers how far it got.
+ * Robots take their turns in the game's priority order (according to antenna). MovementResolver drives it; this class only remembers how far it got.
  */
 public class RoundResolution {
 
@@ -73,6 +73,31 @@ public class RoundResolution {
         if (index >= 0 && index < nextRobot) nextRobot--; // keep pointing at the same next robot
         programmed.remove(robot);
         choices.remove(robot);
+    }
+
+    // True before anyone has played a card in the current register.
+    boolean atRegisterStart() {
+        return nextRobot == 0;
+    }
+
+    //Checks for robot order validity and assigns played cards to the robots in the new order.
+    void setTurnOrder(List<Robot> order) {
+        //In the middle of a register?
+        if (!atRegisterStart()) {
+            throw new IllegalStateException("Turn order can only change between registers.");
+        }
+        //Missing, duplicate, random robots?
+        if (order.size() != programmed.size() || !Set.copyOf(order).equals(programmed.keySet())) {
+            throw new IllegalArgumentException("The new order must contain exactly the robots in this round.");
+        }
+
+        //Taking antenna ordered robots and rebuilding the map with their cards
+        Map<Robot, List<CardType>> reordered = new LinkedHashMap<>();
+        for (Robot robot : order) {
+            reordered.put(robot, programmed.get(robot));
+        }
+        programmed.clear();
+        programmed.putAll(reordered);
     }
 
     /** Whose card plays next in the current register; null once everyone has played. */

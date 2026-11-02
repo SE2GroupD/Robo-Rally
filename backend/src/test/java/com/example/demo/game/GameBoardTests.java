@@ -102,7 +102,7 @@ class GameBoardTests {
     @Test
     void trainingCompilesARectangularLayout() {
         MapLayout layout = new MapLayout("course", "Course", List.of(
-                start(0, 0, 0, Tile.spawnPoint(1, 4)),
+                start(0, 0, 0, Tile.spawnPoint(1, 4), Tile.antenna(0, 4)),
                 game(3, 0, 0, Tile.checkpoint(2, 3, 1), Tile.pit(5, 5))));
 
         GameBoard board = GameBoard.training(layout);
@@ -112,7 +112,7 @@ class GameBoardTests {
         assertEquals(10, board.getHeight());
         assertEquals(List.of(new Position(1, 4)), board.getSpawnPositions());
         assertEquals(1, board.checkpointAt(new Position(5, 3)));
-        assertEquals(3, board.getSpecialTiles().size());
+        assertEquals(4, board.getSpecialTiles().size());
     }
 
     @Test

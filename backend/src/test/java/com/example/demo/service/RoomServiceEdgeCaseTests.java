@@ -139,7 +139,7 @@ class RoomServiceEdgeCaseTests {
     @Test
     void mapWithTooFewStartTilesIsRejected() {
         MapLayout oneSpawn = new MapLayout("tiny", "Tiny", List.of(
-                new PlacedBoard("start", BoardKind.START, 0, 0, 0, List.of(Tile.spawnPoint(1, 1))),
+                new PlacedBoard("start", BoardKind.START, 0, 0, 0, List.of(Tile.spawnPoint(1, 1), Tile.antenna(0, 4))),
                 new PlacedBoard("game", BoardKind.GAME, 3, 0, 0, List.of(Tile.checkpoint(1, 1, 1)))));
         var catalog = new MapLayoutService() {
             @Override

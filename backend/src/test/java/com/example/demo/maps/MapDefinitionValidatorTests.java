@@ -30,7 +30,7 @@ class MapDefinitionValidatorTests {
     private static final String COURSE = "course.json";
 
     private static final BoardTemplate START_TEMPLATE =
-            new BoardTemplate("start", "Start", BoardKind.START, 3, 10, List.of(Tile.spawnPoint(1, 1)));
+            new BoardTemplate("start", "Start", BoardKind.START, 3, 10, List.of(Tile.spawnPoint(1, 1), Tile.antenna(0, 4)));
     private static final BoardTemplate GAME_TEMPLATE =
             new BoardTemplate("game", "Game", BoardKind.GAME, 10, 10,
                     List.of(Tile.pit(5, 5), Tile.blank(1, 1), Tile.pit(1, 2)));
