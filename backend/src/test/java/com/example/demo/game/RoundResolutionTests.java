@@ -3,6 +3,7 @@ package com.example.demo.game;
 import com.example.demo.model.CardType;
 import com.example.demo.model.Direction;
 import com.example.demo.model.Position;
+import com.example.demo.model.Tile;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -218,5 +219,63 @@ class RoundResolutionTests {
         assertTrue(round.isFinished());
         assertTrue(round.waitingFor().isEmpty());
         assertNull(round.cardAt(other, 2));
+    }
+
+    // ---- turn order (priority antenna) ----
+
+    @Test
+    void theTurnOrderCanBeChangedBeforeAnyoneHasPlayed() {
+        RoundResolution round = round(program(CardType.MOVE_1), program(CardType.MOVE_2));
+        assertEquals(weasel, round.currentRobot());
+
+        round.setTurnOrder(List.of(other, weasel));
+
+        assertEquals(other, round.currentRobot());
+        assertEquals(program(CardType.MOVE_2), round.getProgrammed().get(other)); // cards stay with their robot
+    }
+
+    @Test
+    void theTurnOrderCannotChangeOnceSomeoneHasPlayedThisRegister() {
+        RoundResolution round = round(program(CardType.MOVE_1), program(CardType.MOVE_1));
+        round.robotDone();
+
+        assertFalse(round.atRegisterStart());
+        assertThrows(IllegalStateException.class, () -> round.setTurnOrder(List.of(other, weasel)));
+    }
+
+    @Test
+    void theNewOrderMustHoldExactlyTheRobotsInTheRound() {
+        RoundResolution round = round(program(CardType.MOVE_1), program(CardType.MOVE_1));
+        Robot stranger = new Robot("stranger", new Position(0, 0), Direction.EAST);
+
+        assertThrows(IllegalArgumentException.class, () -> round.setTurnOrder(List.of(weasel)));
+        assertThrows(IllegalArgumentException.class, () -> round.setTurnOrder(List.of(weasel, weasel)));
+        assertThrows(IllegalArgumentException.class, () -> round.setTurnOrder(List.of(weasel, stranger)));
+    }
+
+    @Test
+    void aRegisterThatWaitsForAChoiceKeepsItsTurnOrderWhenItCarriesOn() {
+        // Antenna at (0, 2). "near" is 1 space away and plays first; "chooser" is 3 away and plays Weasel.
+        GameBoard board = new GameBoard(8, 6, List.of(Tile.antenna(0, 2)), List.of());
+        Robot near = new Robot("near", new Position(1, 2), Direction.EAST);
+        Robot chooser = new Robot("chooser", new Position(2, 3), Direction.EAST);
+        Map<Robot, List<CardType>> programmed = new LinkedHashMap<>();
+        programmed.put(chooser, program(CardType.WEASEL_ROUTINE));
+        programmed.put(near, program(CardType.MOVE_3));
+        RoundResolution round = new RoundResolution(programmed);
+
+        resolver.advance(board, round, null, () -> true);
+
+        // near has played and is now 4 spaces away, further than chooser (3).
+        assertEquals(List.of(chooser), round.waitingFor());
+        assertEquals(new Position(4, 2), near.getPosition());
+
+        round.choose(chooser, CardType.TURN_RIGHT);
+        resolver.advance(board, round, null, () -> true);
+
+        // Re-sorting on resume would have handed the turn back to near (moving it again) and skipped chooser.
+        assertTrue(round.isFinished());
+        assertEquals(new Position(4, 2), near.getPosition());
+        assertEquals(Direction.SOUTH, chooser.getDirection());
     }
 }

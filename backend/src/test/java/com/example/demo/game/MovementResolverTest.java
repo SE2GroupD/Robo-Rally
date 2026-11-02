@@ -319,4 +319,84 @@ class MovementResolverTest {
         assertEquals(pos(1, 0), a.getPosition());
         assertEquals(pos(0, 0), b.getPosition());
     }
+
+    // ---- priority antenna ----
+
+    /** The robots' ids in the order they played their cards, per register. */
+    private Map<Integer, List<String>> turnOrder(GameBoard b, Map<Robot, List<CardType>> programs) {
+        Map<Integer, List<String>> order = new HashMap<>();
+        resolver.resolveRound(b, programs, (register, phase, cards) -> {
+            if (phase == ResolutionPhase.CARD) {
+                order.put(register, cards.keySet().stream().map(Robot::getPlayerId).toList());
+            }
+        });
+        return order;
+    }
+
+    @Test
+    void turnOrderIsDecidedAgainAtTheStartOfEveryRegister() {
+        // Antenna at (0, 2); hand-built boards face it east.
+        GameBoard b = board(6, 6, Tile.antenna(0, 2));
+        Robot near = robot("near", 1, 2, Direction.EAST);   // 1 space away
+        Robot far = robot("far", 2, 5, Direction.NORTH);    // 2 + 3 = 5 spaces away
+
+        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
+        p.put(far, program(CardType.MOVE_2));   // listed first on purpose; ends on (2, 3), 3 spaces away
+        p.put(near, program(CardType.MOVE_3));  // ends on (4, 2), 4 spaces away
+
+        Map<Integer, List<String>> order = turnOrder(b, p);
+
+        assertEquals(List.of("near", "far"), order.get(1));
+        assertEquals(List.of("far", "near"), order.get(2));
+    }
+
+    @Test
+    void withoutAnAntennaRobotsKeepTheOrderTheyWereGivenIn() {
+        Robot near = robot("near", 1, 2, Direction.EAST);
+        Robot far = robot("far", 2, 5, Direction.NORTH);
+
+        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
+        p.put(far, program(CardType.MOVE_2));
+        p.put(near, program(CardType.MOVE_3));
+
+        Map<Integer, List<String>> order = turnOrder(board(6, 6), p);
+
+        assertEquals(List.of("far", "near"), order.get(1));
+        assertEquals(List.of("far", "near"), order.get(2));
+    }
+
+    @Test
+    void aMoveStopsInFrontOfTheAntenna() {
+        Robot a = robot("A", 0, 0, Direction.EAST);
+        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
+        p.put(a, program(CardType.MOVE_3));
+
+        run(board(5, 1, Tile.antenna(3, 0)), p);
+
+        assertEquals(pos(2, 0), a.getPosition());
+    }
+
+    @Test
+    void aRobotCannotBePushedIntoTheAntenna() {
+        Robot pusher = robot("pusher", 1, 0, Direction.EAST);
+        Robot pushed = robot("pushed", 2, 0, Direction.EAST);
+        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
+        p.put(pusher, program(CardType.MOVE_1));
+        p.put(pushed, program());
+
+        run(board(5, 1, Tile.antenna(3, 0)), p);
+
+        // Like pushing into a wall: neither robot moves.
+        assertEquals(pos(1, 0), pusher.getPosition());
+        assertEquals(pos(2, 0), pushed.getPosition());
+    }
+
+    @Test
+    void aBeltCannotCarryARobotIntoTheAntenna() {
+        Robot a = robot("A", 1, 0, Direction.NORTH);
+
+        run(board(4, 1, belt(1, 0, Direction.EAST), Tile.antenna(2, 0)), programs(a));
+
+        assertEquals(pos(1, 0), a.getPosition());
+    }
 }

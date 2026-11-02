@@ -174,4 +174,32 @@ class MapDefinitionValidatorTests {
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> service.getLayout(null)).getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> service.getLayout("nope")).getStatusCode().value());
     }
+
+    // ---- priority antenna ----
+
+    @Test
+    void aStartTemplateNeedsExactlyOnePriorityAntenna() {
+        assertInvalid(withStart(new BoardTemplate("start", "Start", BoardKind.START, 3, 10,
+                List.of(Tile.spawnPoint(1, 1)))), START, "exactly one priority antenna");
+        assertInvalid(withStart(new BoardTemplate("start", "Start", BoardKind.START, 3, 10,
+                List.of(Tile.spawnPoint(1, 1), Tile.antenna(0, 4), Tile.antenna(0, 5)))), START, "exactly one priority antenna");
+    }
+
+    @Test
+    void thePriorityAntennaBelongsOnTheStartBoard() {
+        assertInvalid(withGame(new BoardTemplate("game", "Game", BoardKind.GAME, 10, 10,
+                List.of(Tile.antenna(5, 5)))), GAME, "belongs on the start board");
+    }
+
+    @Test
+    void thePriorityAntennaCannotShareATileWithASpawnOrAPit() {
+        // Full Tile constructor: (x, y, hasPit, walls, hasAntenna, isSpawnPoint, gear, conveyor, checkpoint, pushPanel)
+        Tile antennaOnSpawn = new Tile(1, 1, false, null, true, true, null, null, null, null);
+        Tile antennaOnPit = new Tile(0, 4, true, null, true, false, null, null, null, null);
+
+        assertInvalid(withStart(new BoardTemplate("start", "Start", BoardKind.START, 3, 10,
+                List.of(antennaOnSpawn))), START, "cannot share a tile");
+        assertInvalid(withStart(new BoardTemplate("start", "Start", BoardKind.START, 3, 10,
+                List.of(Tile.spawnPoint(1, 1), antennaOnPit))), START, "cannot share a tile");
+    }
 }

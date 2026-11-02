@@ -1,9 +1,11 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.AntennaDto;
 import com.example.demo.dto.BoardStateDto;
 import com.example.demo.dto.PlayerHandDto;
 import com.example.demo.dto.ProgramRegisterDto;
 import com.example.demo.model.CardType;
+import com.example.demo.model.Direction;
 import com.example.demo.service.GameService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,12 +88,16 @@ class GameControllerEndpointTests {
     @Test
     void boardStateIsReturnedForTheAuthenticatedPlayer() throws Exception {
         when(service.getBoardState(roomId, "player-1")).thenReturn(new BoardStateDto(
-                roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, null, List.of(), null, null));
+                roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, null, List.of(), null,
+                new AntennaDto(0, 4, Direction.EAST)));
 
         mvc.perform(get("/api/game/" + roomId + "/state"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.width").value(12))
-                .andExpect(jsonPath("$.round").value(3));
+                .andExpect(jsonPath("$.round").value(3))
+                .andExpect(jsonPath("$.antenna.x").value(0))
+                .andExpect(jsonPath("$.antenna.y").value(4))
+                .andExpect(jsonPath("$.antenna.facing").value("EAST"));
     }
 
     @Test
