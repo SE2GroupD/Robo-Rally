@@ -32,7 +32,8 @@ configuration remain unchanged; no persistent entities were introduced.
 | Rules and state | GameSession, GameMap, RoundResolution, MovementResolver, PriorityResolver, PlayerMat and Robot |
 | Maps | MapLayoutService plus ClasspathMapCatalogRepository, MapDefinitionValidator, MapLayoutAssembler and MapLayoutValidator |
 | WebSocket transport | WebSocketConfig and GameWebSocketController |
-| Ready notifications | GameEventPublisher port implemented by StompGameEventPublisher |
+| Game notifications | GameEventPublisher / StompGameEventPublisher: legacy readiness plus revisioned public state |
+| WebSocket access | StompInboundInterceptor, StompRoomAccessRegistry and RoomAccessRevoker; subscription receipts confirm broker registration |
 | Other notifications | RoomEventPublisher port implemented by StompRoomEventPublisher |
 | Storage | RoomRepository and GameSessionRepository have in-memory adapters; public-listing metadata and name/kick bookkeeping remain transient application state |
 | Queries | GameSnapshotFactory captures immutable application result DTOs; GameStateMapper and RoundReplayMapper own API conversion |
@@ -47,7 +48,7 @@ GameSession stores immutable RoundReplay domain values. RoundReplayMapper create
 the existing RoundReplayResponse at the API boundary. Domain packages no longer
 import Spring, Jackson or API classes. Room application services still contain
 transport-specific room errors for compatibility. These require a separate error-boundary cleanup; game use cases no longer import API types.
-The frontend still uses REST reads/polling; full state streaming is a future step.
+The backend now publishes full public game snapshots. The frontend still uses REST reads/polling; consuming revisioned snapshots and removing polling remain step 7.
 
 ### Changes delivered so far
 
@@ -72,11 +73,11 @@ The frontend still uses REST reads/polling; full state streaming is a future ste
 
 Publication is currently best effort, not atomic with the state update. Failure
 does not roll back accepted state. Concurrent notifications may arrive out of
-order; revision-based reconciliation below is a target, not a delivered feature.
+order. Revisioned game snapshots now support reconciliation; frontend adoption remains step 7.
 Step 5 captures immutable notification data during the operation and publishes only
 after the outermost successful operation releases its lock. Publisher failures are
 logged individually and do not fail accepted commands or prevent later notifications.
-There is no retry queue or rollback of state; revision-based recovery remains step 6.
+There is no retry queue or rollback of state. An authenticated recovery snapshot supplies current public state and only the caller's private hand.
 
 ## Naming conventions and standards
 
@@ -258,6 +259,7 @@ com.groupd.roborally
 │   ├── mapper              # MapLayoutAssembler
 │   └── validation          # Definition and layout validators
 ├── security
+│   └── messaging           # STOMP identity, access revocation and subscription receipts
 └── config
 ~~~
 
@@ -413,12 +415,13 @@ Keep these existing routes and messages during structural refactoring:
 | Room query/start/leave/kick | GET /api/games/{gameId}; POST suffixes /start, /leave, /kick |
 | Public rooms | GET /api/games/public; POST /api/games/public/{gameId}/join |
 | Lobby configuration | PUT suffixes /visibility, /max-players, /robot-name; POST suffixes /robot, /robot-name/suggestion, /map, /start-tile |
-| Gameplay queries | GET /api/game/{roomId}/hand and /state |
+| Gameplay queries | GET /api/game/{roomId}/hand and /state; additive /snapshot for reconnect recovery |
 | Gameplay commands | POST /api/game/{roomId}/registers and /choice |
 | Map catalog | GET /api/maps |
 | SockJS/STOMP connection | /api/ws-roborally |
 | Ready command | /app/game/{roomId}/player-ready |
 | Ready broadcast | /topic/game/{roomId}/ready-status with playerId and isReady |
+| Public game state | /topic/game/{roomId}/state-update with GameStateResponse, revision and readyPlayers |
 | Room broadcasts | /topic/game/{roomId}/kicked and /robot-names |
 
 The singular /api/game and plural /api/games are intentional existing contracts.
@@ -428,26 +431,72 @@ Identity comes from JWT/Principal, never a payload playerId. Controllers delegat
 use-case authorization to application services. Translate domain/application
 failures at transport boundaries; do not introduce HTTP exceptions into the domain.
 
-Current WebSocket configuration authenticates CONNECT. Membership-based
-SUBSCRIBE authorization is additional future work: validate destination access,
-reject unauthorized SEND/SUBSCRIBE destinations, and revoke access after
-leave/kick. Authentication alone does not authorize a room subscription.
+WebSocket CONNECT validates the JWT and records the authenticated connection.
+StompInboundInterceptor permits SEND only to the existing player-ready application
+route, and SUBSCRIBE only to explicit ready-status, robot-names, kicked and
+state-update topics for a current room member. Wildcards, unknown destinations,
+private-hand topics and client SEND to broker topics are denied. The WebSocket
+endpoint uses the configured HTTP CORS origin allowlist.
 
-Shared topics contain only information every authorized room member may see.
-Hands and private choices require authenticated player-specific responses or
-destinations. Do not broadcast a complete private snapshot.
+StompRoomAccessRegistry checks token expiry and membership again immediately before
+outbound handling. Leave/kick/close revoke subscriptions under the room coordinator;
+rejoining does not reactivate old subscriptions. A kicked player can receive their
+own one terminal kicked notification through an already authorized subscription.
+Disconnect removes connection bookkeeping. Messages already handed to the socket
+before revocation cannot be recalled; network I/O never runs under a room lock.
+RoomAccessRevoker is the application port; the STOMP registry implements it without
+network I/O. GameController returns 403 for kicked players, including snapshot reads.
 
-### Future live-state and reconnect migration
+Shared topics contain only the public game representation. Current hands and
+unrevealed programmed registers are never included. Pending choices concern cards
+already revealed during activation. Private hands remain authenticated REST responses;
+there is no private-hand WebSocket destination in this step.
 
-Retain REST commands and snapshots. Extend responses and live updates additively
-with a monotonically increasing revision per room. Capture the revision with
-the state under the same coordinator. A client ignores older revisions and
-refetches on a detected gap.
+### Revisioned game state and reconnect recovery
 
-On reconnect, subscribe and buffer updates, fetch the authorized REST snapshot,
-then apply only newer updates. This closes the subscribe/snapshot race.
-WebSockets are best-effort delivery, not a persistent event log. Keep polling
-until frontend recovery and private-data handling are verified.
+Each started room's GameSession owns a monotonically increasing revision, beginning
+at 1. Accepted game changes advance it under RoomCoordinator: dealing a new hand,
+register submission, a choice, readiness and player removal. Repeated read-only
+snapshots do not advance it. Revisions describe game state, not lobby configuration.
+A room ID is not reused after closure; restart still loses all in-memory state.
+
+GameStateResponse adds revision and readyPlayers to the existing fields. The
+state-update topic publishes that same public representation, captured with its
+revision before unlocking. readyPlayers maps player IDs to booleans; a missing ID
+means not ready. Round completion clears readiness, and leaving removes that player.
+The existing ready-status JSON and all existing destinations remain compatible.
+Legacy readiness events are unrevisioned; new clients should use state-update.
+
+GET /api/game/{roomId}/snapshot returns GameRecoveryResponse with state and hand.
+Both are captured within one authorized room operation; hand belongs only to the
+JWT subject, including their own locked registers when applicable. If necessary,
+this query deals that player's hand through the same rules as /hand. It also works
+while waiting for an interactive choice or after the match stops.
+
+Register, choice and ready commands accept an optional expectedRound. A supplied
+round must match the session before mutation, otherwise the command is rejected
+without publishing or advancing the revision. Existing clients may omit it for
+compatibility and therefore do not gain stale-round protection until step 7.
+This is not general command deduplication or same-round optimistic concurrency.
+
+Reconnect protocol for step 7:
+1. Connect with a valid token; subscribe to state-update with a unique STOMP receipt
+   header and buffer received state messages.
+2. Wait for the matching RECEIPT. StompSubscriptionReceiptInterceptor emits it only
+   after the simple broker has processed the authorized SUBSCRIBE. Merely sending
+   SUBSCRIBE is insufficient to close the subscribe/snapshot race.
+3. Fetch the authenticated /snapshot, install its state and private hand, then apply
+   buffered state updates with strictly newer revisions. Ignore duplicates and older
+   revisions. Refetch /snapshot on a revision gap to recover the private hand too.
+4. Repeat after disconnect or token renewal. Treat 403/404 as loss of room access.
+
+Spring preserves broker publication order per connection, but concurrent application
+operations may publish in a different order after unlocking. Revisions, not arrival
+order, decide which snapshot is current. WebSockets remain best-effort delivery;
+keep polling until the frontend recovery flow is verified end to end.
+
+The transport wiring follows Spring's [token authentication guidance](https://docs.spring.io/spring-framework/reference/web/websocket/stomp/authentication-token-based.html)
+and [message ordering guidance](https://docs.spring.io/spring-framework/reference/web/websocket/stomp/ordered-messages.html).
 
 ## Ordered implementation checklist
 
@@ -458,15 +507,13 @@ until frontend recovery and private-data handling are verified.
 | 3 — complete | Remove domain transport dependencies | Domain results replace RoundReplayResponse; mappers preserve JSON; domain has no transport imports |
 | 4 — complete | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
 | 5 — complete | Introduce shared per-room coordination | Start/leave/kick/submit and lazy-creation/close races tested; no publication under locks; publisher failures cannot interrupt cleanup; public metadata removed on close |
-| 6 | Add authorized revisioned live updates | Subscription denial/revocation, ordering, private data and snapshot recovery verified |
+| 6 — complete (backend) | Add authorized revisioned live updates | Destination authorization, revocation/expiry, delayed revisions, private snapshots and receipt-confirmed reconnect tested |
 | 7 | Migrate frontend away from polling | Reconnect and gap recovery pass end to end before polling removal |
 
-The initial fixes, steps 2–5 and the naming standardization pass are delivered. The Spring layer package organization is also complete. Steps 6–7 remain future work. Keep each later step independently reviewable and
+The initial fixes, steps 2–6 and the naming standardization pass are delivered. The Spring layer package organization is also complete. Step 7 remains future work. Keep each later step independently reviewable and
 preserve compatibility until an explicitly coordinated contract migration.
 
 Additional follow-up criteria from the backend audit:
-- Step 6 must define readiness in reconnect snapshots and rejection of stale-round
-  commands; the current ready payload and snapshot JSON remain unchanged in step 5.
 - Replace HTTP-specific service exceptions with application exceptions mapped at
   REST/STOMP boundaries, preserving public error contracts.
 - Resolve the game/map definition dependency cycle through a focused domain
@@ -498,9 +545,13 @@ and submit/kick conflicts, simultaneous submissions resolving one round, indepen
 rooms, nested publication outside locks, publisher failures and public metadata cleanup.
 Ready-first initialization and rejection after membership removal are also covered.
 
-For subsequent steps, cover unauthorized subscriptions and commands, private-data
-isolation, duplicate/out-of-order updates and reconnect
-during a round or pending choice. Preserve existing checkpoint, priority,
+Step 6 tests allowed/denied destinations, wildcard and broker-SEND rejection,
+revocation across rejoin (including fresh subscriptions on the same connection),
+token expiry, terminal kick delivery, private-hand isolation,
+stale-round rejection, delayed publication revisions, and snapshots during pending
+choices. Real SockJS/STOMP tests verify subscription receipts, kick revocation and
+reconnect snapshots. Step 7 must verify client duplicate/out-of-order handling and
+recovery end to end before removing polling. Preserve existing checkpoint, priority,
 movement, training and interactive-card regression tests.
 
 Review this document alongside code: update class mappings and clearly mark

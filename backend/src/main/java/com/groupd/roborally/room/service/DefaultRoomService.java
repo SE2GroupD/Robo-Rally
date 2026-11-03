@@ -1,6 +1,7 @@
 package com.groupd.roborally.room.service;
 
 import com.groupd.roborally.room.messaging.RoomEventPublisher;
+import com.groupd.roborally.room.messaging.RoomAccessRevoker;
 import com.groupd.roborally.room.repository.RoomRepository;
 import com.groupd.roborally.maps.service.MapLayoutService;
 
@@ -49,12 +50,14 @@ public class DefaultRoomService implements RoomService {
     private final MapLayoutService mapLayoutService;
     private final RoomEventPublisher roomEventPublisher;
     private final RoomCoordinator coordinator;
+    private final RoomAccessRevoker accessRevoker;
 
-    public DefaultRoomService(MapLayoutService mapLayoutService, RoomRepository roomRepository, RoomEventPublisher roomEventPublisher, RoomCoordinator coordinator) {
+    public DefaultRoomService(MapLayoutService mapLayoutService, RoomRepository roomRepository, RoomEventPublisher roomEventPublisher, RoomCoordinator coordinator, RoomAccessRevoker accessRevoker) {
         this.mapLayoutService = mapLayoutService;
         this.roomRepository = roomRepository;
         this.roomEventPublisher = roomEventPublisher;
         this.coordinator = coordinator;
+        this.accessRevoker = accessRevoker;
     }
 
     public GameMap createGameMap(GameRoom room) {
@@ -224,11 +227,13 @@ public class DefaultRoomService implements RoomService {
             GameRoom room = getRoom(gameId, playerId);
             if (room.hostPlayerId().equals(playerId)) {
                 roomRepository.remove(room.roomCode());
+                accessRevoker.revokeRoom(gameId);
                 suggestionsByGame.remove(gameId);
                 offeredByGame.remove(gameId);
                 kickedByGame.remove(gameId);
             } else {
                 removePlayer(room, playerId);
+                accessRevoker.revokePlayer(gameId, playerId, false);
             }
         });
     }
@@ -250,6 +255,7 @@ public class DefaultRoomService implements RoomService {
 
             getKickedPlayers(gameId).put(playerId, reason);
             GameRoom updated = removePlayer(room, playerId);
+            accessRevoker.revokePlayer(gameId, playerId, true);
             coordinator.publishAfterSuccess(() -> roomEventPublisher.publishPlayerKicked(gameId, playerId, reason));
             return updated;
         });

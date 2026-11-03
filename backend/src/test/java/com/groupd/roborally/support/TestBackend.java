@@ -14,9 +14,9 @@ public final class TestBackend {
     private TestBackend() {}
     public static DefaultRoomService createRoomService() { return createRoomService(new MapLayoutService()); }
     public static DefaultRoomService createRoomService(MapLayoutService maps) {
-        return new DefaultRoomService(maps, new InMemoryRoomRepository(), mock(RoomEventPublisher.class), COORDINATOR);
+        return new DefaultRoomService(maps, new InMemoryRoomRepository(), mock(RoomEventPublisher.class), COORDINATOR, mock(com.groupd.roborally.room.messaging.RoomAccessRevoker.class));
     }
     public static DefaultRoomService createRoomService(MapLayoutService maps, SimpMessagingTemplate messaging) {
-        return new DefaultRoomService(maps, new InMemoryRoomRepository(), new StompRoomEventPublisher(messaging), COORDINATOR);
+        return new DefaultRoomService(maps, new InMemoryRoomRepository(), new StompRoomEventPublisher(messaging), COORDINATOR, mock(com.groupd.roborally.room.messaging.RoomAccessRevoker.class));
     }
 }

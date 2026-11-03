@@ -1,5 +1,6 @@
 package com.groupd.roborally.game.service;
 
+import com.groupd.roborally.game.dto.response.GameRecoveryResultResponse;
 import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.model.CardType;
@@ -17,6 +18,8 @@ public interface GameService {
     /** The player's pick for the interactive card the round is waiting on. */
     void chooseAction(UUID gameId, String playerId, CardType choice);
 
+    void chooseAction(UUID gameId, String playerId, CardType choice, Integer expectedRound);
+
     /** Board, robots, lock-in status and the last round's replay. */
     GameStateResultResponse getGameState(UUID gameId, String playerId);
 
@@ -28,4 +31,8 @@ public interface GameService {
 
     /** Marks a player as ready or not ready. */
     void markPlayerReady(String gameId, String playerId, boolean isReady);
+
+    void markPlayerReady(String gameId, String playerId, boolean isReady, Integer expectedRound);
+
+    GameRecoveryResultResponse getRecoverySnapshot(UUID gameId, String playerId);
 }

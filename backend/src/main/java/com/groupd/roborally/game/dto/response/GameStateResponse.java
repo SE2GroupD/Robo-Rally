@@ -5,6 +5,7 @@ import com.groupd.roborally.maps.model.MapLayout;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -32,5 +33,7 @@ public record GameStateResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL)
         MapLayout layout,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        AntennaResponse antenna) {
+        AntennaResponse antenna,
+        long revision,
+        Map<String, Boolean> readyPlayers) {
 }

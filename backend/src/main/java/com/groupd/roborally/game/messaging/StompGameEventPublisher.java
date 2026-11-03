@@ -1,5 +1,7 @@
 package com.groupd.roborally.game.messaging;
 
+import com.groupd.roborally.game.mapper.GameStateMapper;
+import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.dto.response.PlayerReadyEventResponse;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
@@ -10,6 +12,12 @@ public class StompGameEventPublisher implements GameEventPublisher {
 
     public StompGameEventPublisher(SimpMessagingTemplate messagingTemplate) {
         this.messagingTemplate = messagingTemplate;
+    }
+
+    @Override
+    public void publishGameState(GameStateResultResponse state) {
+        messagingTemplate.convertAndSend("/topic/game/" + state.gameId() + "/state-update",
+                GameStateMapper.mapToGameStateResponse(state));
     }
 
     @Override

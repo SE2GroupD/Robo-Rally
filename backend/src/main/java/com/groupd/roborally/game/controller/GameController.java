@@ -1,5 +1,9 @@
 package com.groupd.roborally.game.controller;
 
+import java.util.HashMap;
+import java.util.Map;
+import com.groupd.roborally.room.exception.PlayerKickedException;
+import com.groupd.roborally.game.dto.response.GameRecoveryResponse;
 import com.groupd.roborally.game.mapper.GameStateMapper;
 import com.groupd.roborally.game.dto.response.GameStateResponse;
 import com.groupd.roborally.game.dto.request.ChooseActionRequest;
@@ -42,7 +46,7 @@ public class GameController {
         if (request.registers() == null || request.registers().size() != 5) {
             return ResponseEntity.badRequest().body("Must submit exactly 5 cards.");
         }
-        gameService.submitPlayerRegisters(roomId, jwt.getSubject(), new ProgramSubmission(request.registers()));
+        gameService.submitPlayerRegisters(roomId, jwt.getSubject(), new ProgramSubmission(request.registers(), request.expectedRound()));
         return ResponseEntity.ok("Registers locked in successfully.");
     }
 
@@ -52,7 +56,11 @@ public class GameController {
             @PathVariable UUID roomId,
             @RequestBody ChooseActionRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        gameService.chooseAction(roomId, jwt.getSubject(), request.choice());
+        if (request.expectedRound() == null) {
+            gameService.chooseAction(roomId, jwt.getSubject(), request.choice());
+        } else {
+            gameService.chooseAction(roomId, jwt.getSubject(), request.choice(), request.expectedRound());
+        }
         return ResponseEntity.noContent().build();
     }
 
@@ -61,6 +69,25 @@ public class GameController {
             @PathVariable UUID roomId,
             @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(GameStateMapper.mapToGameStateResponse(gameService.getGameState(roomId, jwt.getSubject())));
+    }
+
+    @GetMapping("/{roomId}/snapshot")
+    public GameRecoveryResponse getRecoverySnapshot(
+            @PathVariable UUID roomId, @AuthenticationPrincipal Jwt jwt) {
+        var snapshot = gameService.getRecoverySnapshot(roomId, jwt.getSubject());
+        return new GameRecoveryResponse(
+                GameStateMapper.mapToGameStateResponse(snapshot.state()),
+                GameStateMapper.mapToPlayerHandResponse(snapshot.hand()));
+    }
+
+    @ExceptionHandler(PlayerKickedException.class)
+    public ResponseEntity<Map<String, Object>> handlePlayerKicked(
+            PlayerKickedException exception) {
+        var body = new HashMap<String, Object>();
+        body.put("error", "KICKED");
+        body.put("message", exception.getMessage());
+        body.put("reason", exception.getKickReason());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
 
     // --- Exception Handlers ---

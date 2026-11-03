@@ -28,7 +28,11 @@ public class GameWebSocketController {
         String authenticatedPlayerId = principal.getName();
 
         // Update the backend game state using the secured ID
-        gameService.markPlayerReady(roomId, authenticatedPlayerId, request.isReady());
+        if (request.expectedRound() == null) {
+            gameService.markPlayerReady(roomId, authenticatedPlayerId, request.isReady());
+        } else {
+            gameService.markPlayerReady(roomId, authenticatedPlayerId, request.isReady(), request.expectedRound());
+        }
 
     }
 }

@@ -1,6 +1,7 @@
 package com.groupd.roborally.game.service;
 
 import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
+import com.groupd.roborally.game.dto.response.GameRecoveryResultResponse;
 import com.groupd.roborally.game.repository.GameSessionRepository;
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.messaging.GameEventPublisher;
@@ -71,7 +72,9 @@ public class GameApplicationService implements GameService {
     public PlayerHandResultResponse getPlayerHand(UUID gameId, String playerId) {
         return coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
+            boolean needsHand = !session.getPlayerMat(playerId).isLockedIn() && session.getPlayerMat(playerId).getCurrentHand().isEmpty();
             var hand = gameEngine.dealHand(session, playerId);
+            if (needsHand) publishChangedState(gameId, session);
             return GameSnapshotFactory.createPlayerHandResult(playerId, session.getPlayerMat(playerId), hand);
         });
     }
@@ -80,15 +83,24 @@ public class GameApplicationService implements GameService {
     public void submitPlayerRegisters(UUID gameId, String playerId, ProgramSubmission request) {
         coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
+            requireCurrentRound(session, request.expectedRound());
             gameEngine.submitRegisters(session, playerId, request.registers());
+            publishChangedState(gameId, session);
         });
     }
 
     @Override
     public void chooseAction(UUID gameId, String playerId, CardType choice) {
+        chooseAction(gameId, playerId, choice, null);
+    }
+
+    @Override
+    public void chooseAction(UUID gameId, String playerId, CardType choice, Integer expectedRound) {
         coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
+            requireCurrentRound(session, expectedRound);
             gameEngine.chooseAction(session, playerId, choice);
+            publishChangedState(gameId, session);
         });
     }
 
@@ -108,7 +120,10 @@ public class GameApplicationService implements GameService {
                 stopIfTooFewPlayers(gameId);
                 return;
             }
-            gameEngine.removePlayer(session, playerId);
+            if (session.getRobots().containsKey(playerId)) {
+                gameEngine.removePlayer(session, playerId);
+                publishChangedState(gameId, session);
+            }
         });
     }
 
@@ -120,6 +135,7 @@ public class GameApplicationService implements GameService {
             GameSession session = createSession(room);
             session.stop();
             sessionRepository.save(gameId, session);
+            publishChangedState(gameId, session);
         }
     }
 
@@ -132,12 +148,46 @@ public class GameApplicationService implements GameService {
 
     @Override
     public void markPlayerReady(String gameId, String playerId, boolean isReady) {
+        markPlayerReady(gameId, playerId, isReady, null);
+    }
+
+    @Override
+    public void markPlayerReady(String gameId, String playerId, boolean isReady, Integer expectedRound) {
         UUID roomId = UUID.fromString(gameId);
         coordinator.execute(roomId, () -> {
             GameSession session = getOrCreateSession(roomId, playerId);
+            requireCurrentRound(session, expectedRound);
             session.setPlayerReady(playerId, isReady);
+            publishChangedState(roomId, session);
             coordinator.publishAfterSuccess(() -> eventPublisher.publishPlayerReady(gameId, playerId, isReady));
         });
+    }
+
+    @Override
+    public GameRecoveryResultResponse getRecoverySnapshot(UUID gameId, String playerId) {
+        return coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            var playerMat = session.getPlayerMat(playerId);
+            if (!session.isOver() && !playerMat.isLockedIn() && playerMat.getCurrentHand().isEmpty()) {
+                gameEngine.dealHand(session, playerId);
+                publishChangedState(gameId, session);
+            }
+            var hand = GameSnapshotFactory.createPlayerHandResult(playerId, playerMat,
+                    playerMat.isLockedIn() ? List.of() : playerMat.getCurrentHand());
+            return new GameRecoveryResultResponse(GameSnapshotFactory.createGameStateResult(gameId, session), hand);
+        });
+    }
+
+    private void publishChangedState(UUID gameId, GameSession session) {
+        session.advanceRevision();
+        var snapshot = GameSnapshotFactory.createGameStateResult(gameId, session);
+        coordinator.publishAfterSuccess(() -> eventPublisher.publishGameState(snapshot));
+    }
+
+    private void requireCurrentRound(GameSession session, Integer expectedRound) {
+        if (expectedRound != null && expectedRound != session.getRound()) {
+            throw new IllegalStateException("The round changed. Refresh the game snapshot before retrying.");
+        }
     }
 
 }

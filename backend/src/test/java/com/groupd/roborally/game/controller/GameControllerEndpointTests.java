@@ -93,7 +93,7 @@ class GameControllerEndpointTests {
     void verifyBoardStateIsReturnedForTheAuthenticatedPlayer() throws Exception {
         when(service.getGameState(roomId, "player-1")).thenReturn(new GameStateResultResponse(
                 roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, false, null, List.of(), null,
-                new AntennaResultResponse(0, 4, Direction.EAST)));
+                new AntennaResultResponse(0, 4, Direction.EAST), 1, java.util.Map.of()));
 
         mvc.perform(get("/api/game/" + roomId + "/state"))
                 .andExpect(status().isOk())
@@ -141,4 +141,16 @@ class GameControllerEndpointTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Robo Rally Backend is up and running!")));
     }
+    @Test
+    void passesExpectedRoundForRegisterAndChoiceCommands() throws Exception {
+        mvc.perform(post("/api/game/" + roomId + "/registers").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"registers\":[\"MOVE_1\",\"MOVE_2\",\"TURN_LEFT\",\"MOVE_3\",\"U_TURN\"],\"expectedRound\":4}"))
+                .andExpect(status().isOk());
+        verify(service).submitPlayerRegisters(roomId, "player-1", new ProgramSubmission(program, 4));
+        mvc.perform(post("/api/game/" + roomId + "/choice").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"choice\":\"U_TURN\",\"expectedRound\":4}"))
+                .andExpect(status().isNoContent());
+        verify(service).chooseAction(roomId, "player-1", CardType.U_TURN, 4);
+    }
+
 }

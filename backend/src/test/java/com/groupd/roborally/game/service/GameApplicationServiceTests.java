@@ -74,6 +74,7 @@ class GameApplicationServiceTests {
                 () -> games.markPlayerReady(gameId.toString(), "outsider", true));
         assertThrows(IllegalStateException.class,
                 () -> games.markPlayerReady(missingId.toString(), "player", true));
+        org.mockito.Mockito.verify(publisher, org.mockito.Mockito.times(2)).publishGameState(org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.verifyNoMoreInteractions(publisher);
     }
 

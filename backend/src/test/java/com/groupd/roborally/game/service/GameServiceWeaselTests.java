@@ -150,4 +150,24 @@ class GameServiceWeaselTests {
         assertTrue(state.pendingChoices().isEmpty());
         assertThrows(IllegalStateException.class, () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT));
     }
+    @Test
+    void recoveryPreservesPendingChoiceAndOnlyReturnsTheCallersLockedProgram() {
+        games.submitPlayerRegisters(gameId, "a", weaselSecond);
+        games.submitPlayerRegisters(gameId, "b", plain);
+        var first = games.getRecoverySnapshot(gameId, "a");
+        var second = games.getRecoverySnapshot(gameId, "b");
+        assertEquals(first.state(), second.state());
+        assertEquals("a", first.state().pendingChoices().getFirst().playerId());
+        assertEquals(weaselSecond.registers(), first.hand().lockedRegisters());
+        assertEquals(plain.registers(), second.hand().lockedRegisters());
+        assertEquals("a", first.hand().playerId());
+        assertEquals("b", second.hand().playerId());
+        games.chooseAction(gameId, "a", CardType.TURN_RIGHT, first.state().round());
+        var done = games.getGameState(gameId, "a");
+        assertTrue(done.revision() > first.state().revision());
+        assertTrue(done.pendingChoices().isEmpty());
+        assertEquals(2, done.round());
+        assertEquals("a", first.state().pendingChoices().getFirst().playerId());
+    }
+
 }

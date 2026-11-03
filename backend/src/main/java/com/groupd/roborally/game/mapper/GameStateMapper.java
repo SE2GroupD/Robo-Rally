@@ -9,7 +9,7 @@ import com.groupd.roborally.game.dto.response.PlayerHandResponse;
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
 
-/** Transport conversion only; input snapshots have already been captured under the session lock. */
+/** Transport conversion only; input snapshots have already been captured under the room coordination lock. */
 public final class GameStateMapper {
     private GameStateMapper() {}
 
@@ -29,6 +29,6 @@ public final class GameStateMapper {
                 view.pendingChoices().stream().map(choice -> new PendingChoiceResponse(choice.playerId(),
                         choice.registerNumber(), choice.card(), choice.options())).toList(),
                 view.layout(), view.antenna() == null ? null : new AntennaResponse(view.antenna().x(),
-                        view.antenna().y(), view.antenna().facing()));
+                        view.antenna().y(), view.antenna().facing()), view.revision(), view.readyPlayers());
     }
 }

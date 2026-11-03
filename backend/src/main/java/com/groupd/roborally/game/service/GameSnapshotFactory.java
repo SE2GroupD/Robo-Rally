@@ -14,7 +14,7 @@ import com.groupd.roborally.game.model.GameSession;
 import com.groupd.roborally.game.model.RoundResolution;
 import java.util.*;
 
-/** Captures responses while the application holds the session lock. */
+/** Captures responses while the application holds the room coordination lock. */
 public final class GameSnapshotFactory {
     private GameSnapshotFactory() {}
 
@@ -44,7 +44,8 @@ public final class GameSnapshotFactory {
                 session.getLastResolution(),
                 getPendingChoices(session),
                 gameMap.getLayout(),
-                gameMap.getAntenna().map(AntennaResultResponse::mapToAntennaResultResponse).orElse(null));
+                gameMap.getAntenna().map(AntennaResultResponse::mapToAntennaResultResponse).orElse(null),
+                session.getRevision(), session.getReadyPlayers());
     }
 
     private static List<PendingChoiceResultResponse> getPendingChoices(GameSession session) {

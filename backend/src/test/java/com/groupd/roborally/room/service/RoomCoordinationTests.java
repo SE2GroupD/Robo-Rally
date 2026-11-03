@@ -33,7 +33,7 @@ class RoomCoordinationTests {
     private final RoomEventPublisher roomPublisher = mock(RoomEventPublisher.class);
     private final GameEventPublisher gamePublisher = mock(GameEventPublisher.class);
     private final GameEngine engine = spy(new GameEngine());
-    private final DefaultRoomService rooms = new DefaultRoomService(new MapLayoutService(), roomRepository, roomPublisher, coordinator);
+    private final DefaultRoomService rooms = new DefaultRoomService(new MapLayoutService(), roomRepository, roomPublisher, coordinator, mock(com.groupd.roborally.room.messaging.RoomAccessRevoker.class));
     private final DefaultPublicRoomService publicRooms = new DefaultPublicRoomService(rooms, coordinator);
     private final GameApplicationService games = new GameApplicationService(rooms, gamePublisher, sessions, engine, coordinator);
     private final RoomLifecycleService lifecycle = new RoomLifecycleService(rooms, games, publicRooms, coordinator);
@@ -59,6 +59,7 @@ class RoomCoordinationTests {
         verify(gamePublisher).publishPlayerReady(room.gameId().toString(), "guest", true);
         lifecycle.kick(room.gameId(), "host", "guest", null);
         assertThrows(PlayerKickedException.class, () -> games.markPlayerReady(room.gameId().toString(), "guest", false));
+        verify(gamePublisher, times(2)).publishGameState(any());
         verifyNoMoreInteractions(gamePublisher);
     }
 
@@ -234,6 +235,76 @@ class RoomCoordinationTests {
         return new ProgramSubmission(games.getPlayerHand(room.gameId(), playerId).cards().stream()
                 .filter(card -> card != CardType.WEASEL_ROUTINE && card != CardType.SANDBOX_ROUTINE)
                 .limit(5).toList());
+    }
+
+    @Test
+    void recoverySnapshotContainsOnlyCallersHandAndMatchesLiveRevision() {
+        GameRoom room = createBattleRoom();
+        rooms.startRoom(room.gameId(), "host");
+        var initial = games.getRecoverySnapshot(room.gameId(), "host");
+        assertEquals("host", initial.hand().playerId());
+        assertEquals(9, initial.hand().cards().size());
+        assertEquals(initial, games.getRecoverySnapshot(room.gameId(), "host"));
+        games.markPlayerReady(room.gameId().toString(), "guest", true, initial.state().round());
+        var recovered = games.getRecoverySnapshot(room.gameId(), "host");
+        assertEquals(initial.hand(), recovered.hand());
+        assertEquals(initial.state().revision() + 1, recovered.state().revision());
+        assertEquals(java.util.Map.of("guest", true), recovered.state().readyPlayers());
+        var published = org.mockito.ArgumentCaptor.forClass(com.groupd.roborally.game.dto.response.GameStateResultResponse.class);
+        verify(gamePublisher, times(2)).publishGameState(published.capture());
+        assertEquals(recovered.state(), published.getValue());
+        assertTrue(initial.state().readyPlayers().isEmpty(), "Captured snapshots must not change later");
+        assertThrows(ResponseStatusException.class, () -> games.getRecoverySnapshot(room.gameId(), "outsider"));
+    }
+
+    @Test
+    void staleRoundCommandsDoNotMutateOrPublish() {
+        GameRoom room = createBattleRoom();
+        rooms.startRoom(room.gameId(), "host");
+        var initial = games.getRecoverySnapshot(room.gameId(), "host");
+        clearInvocations(gamePublisher);
+        int staleRound = initial.state().round() - 1;
+        assertThrows(IllegalStateException.class, () -> games.markPlayerReady(room.gameId().toString(), "host", true, staleRound));
+        assertThrows(IllegalStateException.class, () -> games.submitPlayerRegisters(room.gameId(), "host",
+                new ProgramSubmission(initial.hand().cards().subList(0, 5), staleRound)));
+        assertThrows(IllegalStateException.class, () -> games.chooseAction(room.gameId(), "host", CardType.MOVE_1, staleRound));
+        assertEquals(initial, games.getRecoverySnapshot(room.gameId(), "host"));
+        verifyNoInteractions(gamePublisher);
+    }
+
+    @Test
+    void delayedPublicationRetainsItsOriginalRevisionAndCanBeReconciledWithSnapshot() throws Exception {
+        GameRoom room = createBattleRoom();
+        rooms.startRoom(room.gameId(), "host");
+        long initialRevision = games.getGameState(room.gameId(), "host").revision();
+        CountDownLatch firstPublishing = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        var received = new java.util.concurrent.CopyOnWriteArrayList<com.groupd.roborally.game.dto.response.GameStateResultResponse>();
+        doAnswer(invocation -> {
+            com.groupd.roborally.game.dto.response.GameStateResultResponse snapshot = invocation.getArgument(0);
+            if (snapshot.revision() == initialRevision + 1) {
+                firstPublishing.countDown();
+                await(release);
+            }
+            received.add(snapshot);
+            return null;
+        }).when(gamePublisher).publishGameState(any());
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var first = executor.submit(() -> games.markPlayerReady(room.gameId().toString(), "host", true));
+            try {
+                await(firstPublishing);
+                games.markPlayerReady(room.gameId().toString(), "host", false);
+                var latest = games.getGameState(room.gameId(), "host");
+                assertEquals(initialRevision + 2, latest.revision());
+                release.countDown();
+                first.get(5, TimeUnit.SECONDS);
+                assertEquals(java.util.List.of(initialRevision + 2, initialRevision + 1), received.stream().map(snapshot -> snapshot.revision()).toList());
+                assertEquals(latest, received.stream().max(java.util.Comparator.comparingLong(snapshot -> snapshot.revision())).orElseThrow());
+                assertFalse(latest.readyPlayers().get("host"));
+            } finally {
+                release.countDown();
+            }
+        }
     }
 
 }

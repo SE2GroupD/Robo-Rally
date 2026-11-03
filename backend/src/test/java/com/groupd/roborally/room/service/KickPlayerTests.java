@@ -53,7 +53,7 @@ class KickPlayerTests {
         service.selectStart(room.gameId(), hostId, start, room.mapId());
 
         String topic = "/topic/game/" + room.gameId();
-        verify(messaging).convertAndSend(topic + "/kicked", new PlayerKickedEventResponse(guestId, KickReason.INACTIVE));
+        verify(messaging).convertAndSend(eq(topic + "/kicked"), eq(new PlayerKickedEventResponse(guestId, KickReason.INACTIVE)), org.mockito.ArgumentMatchers.anyMap());
         // Join and kick each send the room's robot names.
         verify(messaging, times(2)).convertAndSend(eq(topic + "/robot-names"), anyList());
     }
@@ -74,7 +74,7 @@ class KickPlayerTests {
         service.kickPlayer(room.gameId(), hostId, guestId, null);
 
         assertNull(assertThrows(PlayerKickedException.class, () -> service.getRoom(room.gameId(), guestId)).getKickReason());
-        verify(messaging).convertAndSend("/topic/game/" + room.gameId() + "/kicked", new PlayerKickedEventResponse(guestId, null));
+        verify(messaging).convertAndSend(eq("/topic/game/" + room.gameId() + "/kicked"), eq(new PlayerKickedEventResponse(guestId, null)), org.mockito.ArgumentMatchers.anyMap());
     }
 
     @Test

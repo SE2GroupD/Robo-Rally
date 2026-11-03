@@ -6,6 +6,7 @@ import com.groupd.roborally.maps.model.MapLayout;
 import com.groupd.roborally.game.model.RobotSnapshot;
 import com.groupd.roborally.game.model.RoundReplay;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -31,8 +32,11 @@ public record GameStateResultResponse(
         RoundReplay lastResolution,
         List<PendingChoiceResultResponse> pendingChoices,
         MapLayout layout,
-        AntennaResultResponse antenna) {
+        AntennaResultResponse antenna,
+        long revision,
+        Map<String, Boolean> readyPlayers) {
     public GameStateResultResponse {
+        readyPlayers = Map.copyOf(readyPlayers);
         robots = List.copyOf(robots);
         tiles = List.copyOf(tiles);
         lockedInPlayerIds = List.copyOf(lockedInPlayerIds);

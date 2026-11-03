@@ -10,8 +10,7 @@ import java.util.stream.IntStream;
 /**
  * Live state of one started room: gameMap, robots, each player's playerMat, the
  * registers submitted this round, and the last round's replay.
- * NOT thread-safe on its own: GameApplicationService synchronizes on the session
- * for every read/write, so there is one lock per game.
+ * NOT thread-safe on its own: application operations use shared per-room coordination.
  */
 public class GameSession {
 
@@ -22,6 +21,7 @@ public class GameSession {
     private final Map<String, Integer> nextCheckpointByPlayer = new HashMap<>();
     private final Map<String, Boolean> readyPlayers = new HashMap<>();  
     private int round = 1;
+    private long revision = 1;
     private RoundReplay lastResolution;
     private RoundResolution activeRound; // set while registers are being resolved
     private String winnerPlayerId;
@@ -33,6 +33,9 @@ public class GameSession {
 
     public GameMap getGameMap() { return gameMap; }
     public int getRound() { return round; }
+    public long getRevision() { return revision; }
+    public void advanceRevision() { revision++; }
+    public Map<String, Boolean> getReadyPlayers() { return Map.copyOf(readyPlayers); }
     public RoundReplay getLastResolution() { return lastResolution; }
     public RoundResolution getActiveRound() { return activeRound; }
     public String getWinnerPlayerId() { return winnerPlayerId; }

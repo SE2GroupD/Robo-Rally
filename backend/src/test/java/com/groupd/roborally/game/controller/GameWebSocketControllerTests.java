@@ -38,4 +38,10 @@ class GameWebSocketControllerTests {
         assertThrows(IllegalStateException.class,
                 () -> controller.handlePlayerReady("game-1", new PlayerReadyRequest(null, true), principal));
     }
+    @Test
+    void passesExpectedRoundAlongWithAuthenticatedIdentity() {
+        controller.handlePlayerReady("game-1", new PlayerReadyRequest("spoofed", true, 4), principal);
+        verify(gameService).markPlayerReady("game-1", "player-1", true, 4);
+    }
+
 }

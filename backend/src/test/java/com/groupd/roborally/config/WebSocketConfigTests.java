@@ -35,10 +35,12 @@ class WebSocketConfigTests {
     @BeforeEach
     void captureInterceptor() {
         ChannelRegistration registration = mock(ChannelRegistration.class);
-        new WebSocketConfig(decoder).configureClientInboundChannel(registration);
+        new WebSocketConfig(decoder, new com.groupd.roborally.security.messaging.StompRoomAccessRegistry(
+                new com.groupd.roborally.room.repository.InMemoryRoomRepository(),
+                new com.groupd.roborally.room.service.RoomCoordinator()), mock(org.springframework.beans.factory.ObjectProvider.class)).configureClientInboundChannel(registration);
 
         ArgumentCaptor<ChannelInterceptor> captor = ArgumentCaptor.forClass(ChannelInterceptor.class);
-        verify(registration).interceptors(captor.capture());
+        verify(registration).interceptors(captor.capture(), org.mockito.ArgumentMatchers.any(com.groupd.roborally.security.messaging.StompSubscriptionReceiptInterceptor.class));
         interceptor = captor.getValue();
     }
 
@@ -47,6 +49,7 @@ class WebSocketConfigTests {
         if (authorization != null) {
             accessor.addNativeHeader("Authorization", authorization);
         }
+        accessor.setSessionId("test-session");
         accessor.setLeaveMutable(true);
         return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
     }
@@ -94,11 +97,10 @@ class WebSocketConfigTests {
     }
 
     @Test
-    void verifyFramesOtherThanConnectPassThroughWithoutAuthentication() {
+    void rejectsCommandsWithoutAnAuthenticatedConnection() {
         Message<byte[]> message = stomp(StompCommand.SEND, null);
 
-        assertSame(message, interceptor.preSend(message, channel));
-        assertNull(accessorOf(message).getUser());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> interceptor.preSend(message, channel));
         verifyNoInteractions(decoder);
     }
 }
