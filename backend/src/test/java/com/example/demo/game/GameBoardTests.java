@@ -4,6 +4,7 @@ import com.example.demo.model.Conveyor;
 import com.example.demo.model.Direction;
 import com.example.demo.model.GearRotation;
 import com.example.demo.model.Position;
+import com.example.demo.model.PriorityAntenna;
 import com.example.demo.model.PushPanel;
 import com.example.demo.model.Tile;
 import com.example.demo.model.Walls;
@@ -102,7 +103,7 @@ class GameBoardTests {
     @Test
     void trainingCompilesARectangularLayout() {
         MapLayout layout = new MapLayout("course", "Course", List.of(
-                start(0, 0, 0, Tile.spawnPoint(1, 4)),
+                start(0, 0, 0, Tile.spawnPoint(1, 4), Tile.antenna(0, 4)),
                 game(3, 0, 0, Tile.checkpoint(2, 3, 1), Tile.pit(5, 5))));
 
         GameBoard board = GameBoard.training(layout);
@@ -112,7 +113,7 @@ class GameBoardTests {
         assertEquals(10, board.getHeight());
         assertEquals(List.of(new Position(1, 4)), board.getSpawnPositions());
         assertEquals(1, board.checkpointAt(new Position(5, 3)));
-        assertEquals(3, board.getSpecialTiles().size());
+        assertEquals(4, board.getSpecialTiles().size());
     }
 
     @Test
@@ -133,4 +134,65 @@ class GameBoardTests {
                 () -> GameBoard.training(new MapLayout(List.of(game(0, 0, 0)))));
     }
 
+    // ---- priority antenna ----
+
+    @Test
+    void theAntennaIsFoundOnItsTile() {
+        GameBoard board = new GameBoard(5, 5, List.of(Tile.antenna(2, 3)), List.of());
+
+        // Hand-built boards have no start board to ask, so the antenna faces east.
+        assertEquals(new PriorityAntenna(new Position(2, 3), Direction.EAST), board.getAntenna().orElseThrow());
+    }
+
+    @Test
+    void aBoardWithoutAnAntennaHasNone() {
+        assertTrue(new GameBoard(5, 5, List.of(), List.of()).getAntenna().isEmpty());
+    }
+
+    @Test
+    void aBoardCannotHaveTwoAntennas() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new GameBoard(5, 5, List.of(Tile.antenna(0, 0), Tile.antenna(1, 1)), List.of()));
+    }
+
+    @Test
+    void nothingCanEnterTheAntennaFromAnySide() {
+        Position antenna = new Position(2, 2);
+        GameBoard board = new GameBoard(5, 5, List.of(Tile.antenna(2, 2)), List.of());
+
+        for (Direction direction : Direction.values()) {
+            Position neighbour = antenna.moveIn(direction.opposite(), 1);
+            assertFalse(board.canMove(neighbour, direction), "entered from " + neighbour);
+        }
+    }
+
+    @Test
+    void theAntennaOnlyBlocksItsOwnTile() {
+        GameBoard board = new GameBoard(5, 5, List.of(Tile.antenna(2, 2)), List.of());
+
+        // Driving past it, alongside it, is fine.
+        assertTrue(board.canMove(new Position(1, 1), Direction.EAST));
+        assertTrue(board.canMove(new Position(1, 2), Direction.NORTH));
+    }
+
+    @Test
+    void trainingPointsTheAntennaTowardsTheCourse() {
+        MapLayout layout = new MapLayout("course", "Course", List.of(
+                start(0, 0, 0, Tile.spawnPoint(1, 4), Tile.antenna(0, 4)),
+                game(3, 0, 0, Tile.checkpoint(2, 3, 1))));
+
+        GameBoard board = GameBoard.training(layout);
+
+        assertEquals(new PriorityAntenna(new Position(0, 4), Direction.EAST), board.getAntenna().orElseThrow());
+    }
+
+    @Test
+    void trainingRefusesAMapWithoutAnAntenna() {
+        MapLayout layout = new MapLayout("course", "Course", List.of(
+                start(0, 0, 0, Tile.spawnPoint(1, 4)),
+                game(3, 0, 0, Tile.checkpoint(2, 3, 1))));
+
+        var error = assertThrows(IllegalArgumentException.class, () -> GameBoard.training(layout));
+        assertTrue(error.getMessage().contains("priority antenna"), error.getMessage());
+    }
 }

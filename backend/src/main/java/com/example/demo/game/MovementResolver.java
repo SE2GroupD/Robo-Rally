@@ -50,6 +50,13 @@ public class MovementResolver {
                         RegisterCallback callback, BooleanSupplier shouldContinue) {
         while (!round.isFinished()) {
             int registerNumber = round.getNextRegister();
+
+            //making sure that order isnt recalculated during special interaction cards, calculating order according to antenna here
+            if (round.atRegisterStart()) {
+                board.getAntenna().ifPresent(antenna ->
+                        round.setTurnOrder(PriorityResolver.order(antenna, round.getProgrammed().keySet())));
+            }
+
             List<Robot> robots = List.copyOf(round.getProgrammed().keySet());
 
             // Activation order of one register:

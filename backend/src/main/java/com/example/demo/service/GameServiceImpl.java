@@ -22,6 +22,7 @@ import com.example.demo.model.GameRoom;
 import com.example.demo.model.Position;
 import com.example.demo.model.ResolutionPhase;
 import com.example.demo.model.RoomStatus;
+import com.example.demo.dto.AntennaDto;
 
 import org.springframework.stereotype.Service;
 
@@ -228,7 +229,8 @@ public class GameServiceImpl implements GameService {
                     session.isStopped(),
                     session.getLastResolution(),
                     pendingChoices(session),
-                    board.getLayout());
+                    board.getLayout(),
+                    board.getAntenna().map(AntennaDto::from).orElse(null));
         }
     }
 

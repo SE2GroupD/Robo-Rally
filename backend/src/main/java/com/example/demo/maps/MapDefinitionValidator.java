@@ -1,6 +1,7 @@
 package com.example.demo.maps;
 
 import com.example.demo.model.Position;
+import com.example.demo.model.Tile;
 import com.example.demo.model.layout.BoardKind;
 import com.example.demo.model.layout.definition.BoardPlacement;
 import com.example.demo.model.layout.definition.BoardTemplate;
@@ -23,6 +24,7 @@ public final class MapDefinitionValidator {
             require(templates.putIfAbsent(template.id(), template) == null, source, "Duplicate template ID: " + template.id());
             var expectedKind = loaded.catalog().startTemplates().contains(source) ? BoardKind.START : BoardKind.GAME;
             require(template.kind() == expectedKind, source, "Template " + template.id() + " has the wrong catalog kind.");
+            validateAntenna(source, template);
         });
 
         Set<String> courseIds = new HashSet<>();
@@ -100,6 +102,21 @@ public final class MapDefinitionValidator {
         for (int number = 1; number <= numbers.size(); number++) {
             require(numbers.contains(number), source, "Checkpoint numbers must be consecutive from 1.");
         }
+    }
+
+    private void validateAntenna(String source, BoardTemplate template) {
+        var antennas = template.tiles().stream().filter(Tile::hasAntenna).toList();
+
+        if (template.kind() == BoardKind.START) {
+            require(antennas.size() == 1, source,
+                    "Start template " + template.id() + " needs exactly one priority antenna.");
+        } else {
+            require(antennas.isEmpty(), source,
+                    "The priority antenna belongs on the start board, not on " + template.id() + ".");
+        }
+
+        require(antennas.stream().noneMatch(tile -> tile.isSpawnPoint() || tile.hasPit()), source,
+                "The priority antenna cannot share a tile with a spawn point or a pit.");
     }
 
     private boolean inBounds(int x, int y, BoardTemplate template) {
