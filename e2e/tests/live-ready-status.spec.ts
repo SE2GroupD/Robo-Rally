@@ -22,7 +22,7 @@ test('each pilot is told over WebSocket when the other one locks in', async ({ b
   const host = await signedInPilot(browser, 'Swift Host', recordSocketFrames(hostFrames));
   const guest = await signedInPilot(browser, 'Watching Guest', recordSocketFrames(guestFrames));
 
-  const roomCode = await hostBattleRoom(host);
+  const roomCode = await hostBattleRoom(host, 2);
   await joinBattleRoom(guest, roomCode);
   await chooseRobotAndStartTile(host.page, 1);
   await expect(guest.page.getByRole('button', { name: 'Robot 1' })).toBeDisabled();

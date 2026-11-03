@@ -50,7 +50,7 @@ class RoomServiceTests {
 
     @Test
     void repeatedStartIsSafeWhenReadyAndRejectsAlone() {
-        GameRoom room = service.createRoom("Host", hostId);
+        GameRoom room = service.createRoom("Host", hostId, false, 2);
         var soloError = assertThrows(ResponseStatusException.class,
                 () -> service.startRoom(room.gameId(), hostId));
         assertEquals(409, soloError.getStatusCode().value());
@@ -251,7 +251,7 @@ class RoomServiceTests {
 
     @Test
     void gameplayUsesTheReservedSpawnOnTheRoomMap() {
-        var room = service.createRoom("Host", hostId);
+        var room = service.createRoom("Host", hostId, false, 2);
         service.joinRoom(room.roomCode(), "Guest", guestId);
         service.selectRobot(room.gameId(), hostId, 1);
         service.selectRobot(room.gameId(), guestId, 2);
@@ -278,8 +278,26 @@ class RoomServiceTests {
     }
 
     @Test
+    void startRoomRejectsUntilEverySeatTheHostOpenedIsFilled() {
+        GameRoom room = service.createRoom("Host", hostId, false, 3);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+        service.selectRobot(room.gameId(), hostId, 1);
+        service.selectRobot(room.gameId(), guestId, 2);
+        service.selectStart(room.gameId(), hostId, new com.example.demo.model.Position(1, 1), room.mapId());
+        service.selectStart(room.gameId(), guestId, new com.example.demo.model.Position(0, 3), room.mapId());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.startRoom(room.gameId(), hostId));
+        assertEquals(409, ex.getStatusCode().value());
+        assertEquals("The room is set for 3 players, only 2 have joined.", ex.getReason());
+
+        service.setMaxPlayers(room.gameId(), hostId, 2);
+        assertEquals(com.example.demo.model.RoomStatus.STARTED, service.startRoom(room.gameId(), hostId).status());
+    }
+
+    @Test
     void startRoomRejectsWhenSetupIsIncomplete() {
-        GameRoom room = service.createRoom("Host", hostId);
+        GameRoom room = service.createRoom("Host", hostId, false, 2);
         service.joinRoom(room.roomCode(), "Guest", guestId);
 
         assertEquals(409, assertThrows(ResponseStatusException.class,
@@ -482,7 +500,7 @@ class RoomServiceTests {
 
     @Test
     void robotNamesSurviveSetupAndLockWhenTheGameStarts() {
-        GameRoom room = service.createRoom("Host", hostId);
+        GameRoom room = service.createRoom("Host", hostId, false, 2);
         service.joinRoom(room.roomCode(), "Guest", guestId);
         service.setRobotName(room.gameId(), guestId, "Rusty");
         service.selectMap(room.gameId(), hostId, "burnout");

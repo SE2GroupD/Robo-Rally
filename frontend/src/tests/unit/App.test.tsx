@@ -116,6 +116,8 @@ beforeEach(() => {
       playerId: 'host-id',
       hostPlayerId: 'host-id',
       status: roomStatus,
+      // Both seats the host opened are filled, so the battle can start.
+      maxPlayers: 2,
       startBoardConfig: [
         { x: 0, y: 1, isSpawnPoint: true },
         { x: 0, y: 2, isSpawnPoint: true },

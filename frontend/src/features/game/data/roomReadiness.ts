@@ -1,7 +1,12 @@
 import type { JoinedRoom } from '../api/roomApi';
 
-export function roomStartBlockReason(players: JoinedRoom['players']): string | null {
-  if (players.length < 2) return 'Waiting for at least 2 players to join.';
+/** Why the host cannot start yet, or null when every seat the host opened is filled and every pilot is ready. */
+export function roomStartBlockReason(players: JoinedRoom['players'], maxPlayers = 2): string | null {
+  const seats = Math.max(maxPlayers, 2);
+  if (players.length < seats) {
+    const missing = seats - players.length;
+    return `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'} to join (${players.length}/${seats} players).`;
+  }
   const unready = players.filter((player) => player.avatarId == null || player.startPosition == null);
   if (!unready.length) return null;
   const details = unready.map((player) => {

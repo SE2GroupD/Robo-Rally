@@ -31,7 +31,7 @@ class TrainingMapTests {
         assertEquals(1, state.robots().getFirst().y());
         assertTrue(state.tiles().stream().anyMatch(tile -> tile.x() == 10 && tile.y() == 2 && Integer.valueOf(1).equals(tile.checkpointNumber())));
 
-        var multiplayer = rooms.createRoom("Host", "host");
+        var multiplayer = rooms.createRoom("Host", "host", false, 2);
         rooms.joinRoom(multiplayer.roomCode(), "Guest", "guest");
         rooms.selectRobot(multiplayer.gameId(), "host", 1);
         rooms.selectRobot(multiplayer.gameId(), "guest", 2);

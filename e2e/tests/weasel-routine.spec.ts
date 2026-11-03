@@ -18,10 +18,12 @@ test('the round stops at a Weasel Routine until its pilot picks a turn', async (
   const guest = await signedInPilot(browser, 'Patient Guest');
   const server: { state: ReplayState | null } = { state: null };
   host.page.on('response', async (response) => {
-    if (response.ok() && new URL(response.url()).pathname.endsWith('/state')) server.state = await response.json();
+    if (!response.ok() || !new URL(response.url()).pathname.endsWith('/state')) return;
+    // The game keeps polling, so a reply can still arrive while the test closes the page; it is no longer needed.
+    server.state = await response.json().catch(() => server.state);
   });
 
-  const roomCode = await hostBattleRoom(host);
+  const roomCode = await hostBattleRoom(host, 2);
   await joinBattleRoom(guest, roomCode);
   await chooseRobotAndStartTile(host.page, 1);
   await chooseRobotAndStartTile(guest.page, 2);

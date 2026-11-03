@@ -2,6 +2,7 @@ import type { JoinedRoom } from '../../../api/roomApi';
 import type { CheckpointProgressDto } from '../../../types/GameStateDto';
 import { rankRacePlayers } from '../../../data/raceStandings';
 import { RacePlayerWidget } from './RacePlayerWidget';
+import { KickIcon } from '../../room/lobby/LobbyIcons';
 
 interface RaceProgressProps {
   players: JoinedRoom['players'];
@@ -11,6 +12,8 @@ interface RaceProgressProps {
   winnerId?: string;
   lockedInPlayerIds: string[];
   readinessState: Record<string, boolean>;
+  /** Given to the host while the race is on: every other player gets a Kick button. */
+  onKick?: (playerId: string) => void;
 }
 
 export function RaceProgress({
@@ -21,19 +24,31 @@ export function RaceProgress({
   winnerId,
   lockedInPlayerIds,
   readinessState,
+  onKick,
 }: RaceProgressProps) {
   const standings = rankRacePlayers(players, progress, winnerId);
   return (
     <section aria-label="Race positions" className="min-h-0 w-full min-w-0 flex-1">
       <ol className="m-0 flex h-full list-none flex-col gap-2.5 p-0.5 pt-2.5">
         {standings.map((player) => (
-          <li key={player.playerId} className="lobby-row-enter flex max-h-[104px] min-h-0 min-w-0 flex-1 basis-0">
+          <li key={player.playerId} className="lobby-row-enter relative flex max-h-[104px] min-h-0 min-w-0 flex-1 basis-0">
             <RacePlayerWidget
               player={player}
               totalCheckpoints={totalCheckpoints}
               isCurrentPlayer={player.playerId === currentPlayerId}
               ready={lockedInPlayerIds.includes(player.playerId) || Boolean(readinessState[player.playerId])}
             />
+            {onKick && player.playerId !== currentPlayerId && (
+              <button
+                type="button"
+                aria-label={`Kick ${player.playerName}`}
+                onClick={() => onKick(player.playerId)}
+                className="absolute -top-2 right-3 flex cursor-pointer items-center gap-1 rounded-full bg-slate-900 px-1.5 text-[9px] font-black leading-4 tracking-wider text-metal-light ring-1 ring-white/15 transition-[background-color,color,box-shadow] duration-200 hover:bg-robot-orange/20 hover:text-robot-orange hover:ring-robot-orange/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard"
+              >
+                <KickIcon />
+                KICK
+              </button>
+            )}
           </li>
         ))}
       </ol>

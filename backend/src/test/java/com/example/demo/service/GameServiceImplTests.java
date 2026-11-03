@@ -208,15 +208,64 @@ class GameServiceImplTests {
 
     @Test
     void leavingPlayerWhoWasBeingWaitedOnTriggersResolution() {
-        startedWith("a", "b");
-        games.getPlayerHand(gameId, "b"); // session exists with both players
+        startedWith("a", "b", "c");
+        games.getPlayerHand(gameId, "b"); // session exists with every player
         games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        games.submitPlayerRegisters(gameId, "c", programFromHand("c"));
 
         games.removePlayer(gameId, "b");
 
         BoardStateDto state = games.getBoardState(gameId, "a");
         assertEquals(2, state.round());
-        assertEquals(List.of("a"), state.robots().stream().map(r -> r.playerId()).toList());
+        assertFalse(state.stopped());
+        assertEquals(List.of("a", "c"), state.robots().stream().map(r -> r.playerId()).toList());
+    }
+
+    @Test
+    void theRaceStopsWhenFewerThanTwoPlayersAreLeft() {
+        startedWith("a", "b");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+
+        games.removePlayer(gameId, "b");
+
+        BoardStateDto state = games.getBoardState(gameId, "a");
+        assertTrue(state.stopped());
+        assertNull(state.winner());
+        assertEquals(1, state.round());
+        assertThrows(IllegalStateException.class, () -> games.getPlayerHand(gameId, "a"));
+        assertThrows(IllegalStateException.class, () -> games.submitPlayerRegisters(gameId, "a", new ProgramRegisterDto(
+                List.of(CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1))));
+        // A stopped race stays stopped.
+        games.removePlayer(gameId, "a");
+        assertTrue(games.getBoardState(gameId, "a").stopped());
+    }
+
+    @Test
+    void aRaceNobodyOpenedYetIsStoppedWhenTooFewPlayersAreLeft() {
+        RoomPlayer a = new RoomPlayer("a", "a", 1);
+        GameRoom alone = new GameRoom(gameId, "ABCDEF", "a", List.of(a), RoomStatus.STARTED);
+        when(rooms.getRoom(gameId, "a")).thenReturn(alone);
+        when(rooms.getRoomByGameId(gameId)).thenReturn(alone);
+
+        games.removePlayer(gameId, "b");
+
+        assertTrue(games.getBoardState(gameId, "a").stopped());
+    }
+
+    @Test
+    void removingWithoutASessionLeavesRoomsThatCanStillRaceAlone() {
+        RoomPlayer a = new RoomPlayer("a", "a", 1);
+        RoomPlayer b = new RoomPlayer("b", "b", 2);
+        for (GameRoom room : List.of(
+                new GameRoom(gameId, "ABCDEF", "a", List.of(a), RoomStatus.WAITING),
+                new GameRoom(gameId, "ABCDEF", "a", List.of(a), RoomStatus.STARTED, true),
+                new GameRoom(gameId, "ABCDEF", "a", List.of(a, b), RoomStatus.STARTED))) {
+            when(rooms.getRoomByGameId(gameId)).thenReturn(room);
+            games.removePlayer(gameId, "c");
+        }
+        startedWith("a");
+
+        assertFalse(games.getBoardState(gameId, "a").stopped());
     }
 
     @Test

@@ -78,7 +78,7 @@ public class GameServiceImpl implements GameService {
     public PlayerHandDto getPlayerHand(UUID gameId, String playerId) {
         GameSession session = sessionFor(gameId, playerId);
         synchronized (session) {
-            if (session.hasWinner()) {
+            if (session.isOver()) {
                 throw new IllegalStateException("The match is already complete.");
             }
             ProgrammingDeck deck = session.getDeck(playerId);
@@ -108,7 +108,7 @@ public class GameServiceImpl implements GameService {
             throw new IllegalArgumentException("Exactly 5 non-null registers are required.");
         }
         synchronized (session) {
-            if (session.hasWinner()) {
+            if (session.isOver()) {
                 throw new IllegalStateException("The match is already complete.");
             }
             ProgrammingDeck deck = session.getDeck(playerId);
@@ -226,6 +226,7 @@ public class GameServiceImpl implements GameService {
                     checkpointProgress(session),
                     totalCheckpoints(board),
                     winner(session),
+                    session.isStopped(),
                     session.getLastResolution(),
                     pendingChoices(session),
                     board.getLayout(),
@@ -236,15 +237,34 @@ public class GameServiceImpl implements GameService {
     @Override
     public void removePlayer(UUID gameId, String playerId) {
         GameSession session = sessions.get(gameId);
-        if (session == null) return;
+        if (session == null) {
+            stopIfTooFewPlayers(gameId);
+            return;
+        }
         synchronized (session) {
             session.removePlayer(playerId);
-            // The leaver may have been the only one we were waiting for.
-            if (session.getActiveRound() != null) {
+            // A race needs at least 2 robots; otherwise the leaver may have been the only one we were waiting for.
+            if (session.isOver()) {
+                return;
+            }
+            if (session.getRobots().size() < GameRoom.MIN_PLAYERS) {
+                session.stop();
+            } else if (session.getActiveRound() != null) {
                 continueRound(session);
             } else if (session.allPlayersHaveSubmitted()) {
                 startRound(session);
             }
+        }
+    }
+
+    /** Nobody has opened the game yet: remember now that the race cannot go on with the players left. */
+    private void stopIfTooFewPlayers(UUID gameId) {
+        GameRoom room = roomService.getRoomByGameId(gameId);
+        if (room != null && room.status() == RoomStatus.STARTED && !room.training()
+                && room.players().size() < GameRoom.MIN_PLAYERS) {
+            GameSession session = createSession(room);
+            session.stop();
+            sessions.put(gameId, session);
         }
     }
 

@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.game.GameBoard;
 import com.example.demo.model.GameRoom;
+import com.example.demo.model.KickReason;
 import com.example.demo.model.Position;
 import com.example.demo.model.ReservedRobotName;
 import com.example.demo.model.Tile;
@@ -28,6 +29,8 @@ public interface RoomService {
     GameRoom startRoom(UUID gameId, String playerId);
 
     void leaveRoom(UUID gameId, String playerId);
+
+    GameRoom kickPlayer(UUID gameId, String hostId, String playerId, KickReason reason);
 
     GameRoom selectRobot(UUID gameId, String playerId, int avatarId);
 
