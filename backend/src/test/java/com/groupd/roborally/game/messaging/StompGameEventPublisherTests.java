@@ -1,6 +1,6 @@
 package com.groupd.roborally.game.messaging;
 
-import com.groupd.roborally.game.dto.PlayerReadyEventDto;
+import com.groupd.roborally.game.dto.event.PlayerReadyEventDto;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.messaging.simp.SimpMessagingTemplate;

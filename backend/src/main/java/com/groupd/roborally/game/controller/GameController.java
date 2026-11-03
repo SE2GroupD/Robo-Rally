@@ -1,10 +1,10 @@
 package com.groupd.roborally.game.controller;
 
 import com.groupd.roborally.game.mapper.GameStateMapper;
-import com.groupd.roborally.game.dto.GameStateResponse;
-import com.groupd.roborally.game.dto.ChooseActionRequest;
-import com.groupd.roborally.game.dto.SubmitProgramRequest;
-import com.groupd.roborally.game.dto.PlayerHandDto;
+import com.groupd.roborally.game.dto.response.GameStateResponse;
+import com.groupd.roborally.game.dto.requests.ChooseActionRequest;
+import com.groupd.roborally.game.dto.requests.SubmitProgramRequest;
+import com.groupd.roborally.game.dto.response.PlayerHandDto;
 import com.groupd.roborally.game.service.GameService;
 import com.groupd.roborally.game.service.ProgramSubmission;
 import org.springframework.http.HttpStatus;

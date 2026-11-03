@@ -1,6 +1,6 @@
 package com.groupd.roborally.game.messaging;
 
-import com.groupd.roborally.game.dto.PlayerReadyEventDto;
+import com.groupd.roborally.game.dto.event.PlayerReadyEventDto;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 

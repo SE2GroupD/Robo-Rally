@@ -1,5 +1,5 @@
 package com.groupd.roborally.room.messaging;
-import com.groupd.roborally.room.dto.PlayerKickedEventDto;
+import com.groupd.roborally.room.dto.event.PlayerKickedEventDto;
 import com.groupd.roborally.room.model.KickReason;
 import com.groupd.roborally.room.model.ReservedRobotName;
 import org.springframework.messaging.simp.SimpMessagingTemplate;

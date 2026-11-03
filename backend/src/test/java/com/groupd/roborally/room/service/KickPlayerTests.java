@@ -4,7 +4,7 @@ import com.groupd.roborally.support.TestBackend;
 
 import com.groupd.roborally.maps.service.MapLayoutService;
 
-import com.groupd.roborally.room.dto.PlayerKickedEventDto;
+import com.groupd.roborally.room.dto.event.PlayerKickedEventDto;
 import com.groupd.roborally.room.exception.PlayerKickedException;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.model.KickReason;

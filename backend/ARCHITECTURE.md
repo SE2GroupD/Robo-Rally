@@ -230,7 +230,10 @@ com.groupd.roborally
 │   │   └── engine          # Pure Java GameEngine and movement/priority resolvers
 │   ├── repository          # GameSessionRepository and its in-memory implementation
 │   ├── model               # GameSession, RoundResolution, Robot, PlayerMat, values
-│   ├── dto                 # API requests, responses and event DTOs
+│   ├── dto
+│   │   ├── requests        # Incoming REST and WebSocket commands
+│   │   ├── response        # HTTP responses and nested representations
+│   │   ├── event           # Outbound WebSocket notifications
 │   │   └── result          # Serialization-independent service result DTOs
 │   ├── mapper              # GameStateMapper and RoundReplayMapper
 │   └── messaging           # GameEventPublisher and StompGameEventPublisher
@@ -239,7 +242,10 @@ com.groupd.roborally
 │   ├── service             # Room services, discovery and lifecycle coordination
 │   ├── repository          # RoomRepository and InMemoryRoomRepository
 │   ├── model               # GameRoom, RoomPlayer, room values
-│   ├── dto                 # Room requests, responses and event DTOs
+│   ├── dto
+│   │   ├── requests        # Incoming room commands
+│   │   ├── response        # Room HTTP responses
+│   │   └── event           # Outbound room notifications
 │   ├── exception           # RoomNotFoundException, RoomFullException, PlayerKickedException
 │   └── messaging           # RoomEventPublisher and StompRoomEventPublisher
 ├── maps
@@ -264,9 +270,20 @@ transport. RoundResolution exposes its existing activation operations publicly
 so the engine can operate on the model across package boundaries; their behavior
 and validation are unchanged. Model access still requires application coordination.
 
-Wire DTOs live in dto; service query results live in dto.result. Services may use
-dto.result but must not depend on controllers or wire DTOs. Mappers handle that
-conversion. Messaging contains both publisher contracts and STOMP adapters:
+DTOs are separated by responsibility within each feature:
+
+- dto.requests contains all *Request types, including incoming STOMP commands.
+- dto.response contains HTTP responses and their nested representations, such as
+  robot state, replay steps, checkpoint progress and pending choices.
+- dto.event contains outbound WebSocket notifications: PlayerReadyEventDto and
+  PlayerKickedEventDto in their respective features.
+- dto.result contains internal service query results where applicable.
+
+Services may use dto.result but must not depend on controllers or transport DTOs.
+Mappers convert service results into dto.response types; messaging adapters
+construct dto.event types. Keep descriptive filenames and do not create empty
+DTO subpackages for features that do not need them. This package split preserves
+JSON fields, REST routes, STOMP destinations and gameplay. Messaging contains both publisher contracts and STOMP adapters:
 services depend on the contract, never SimpMessagingTemplate or the STOMP class.
 
 Filenames describe responsibilities: controllers end in Controller, services in

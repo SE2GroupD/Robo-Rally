@@ -1,6 +1,6 @@
 package com.groupd.roborally.game.controller;
 
-import com.groupd.roborally.game.dto.SubmitProgramRequest;
+import com.groupd.roborally.game.dto.requests.SubmitProgramRequest;
 import com.groupd.roborally.security.JwtMockFactory;
 
 import com.groupd.roborally.game.model.CardType;

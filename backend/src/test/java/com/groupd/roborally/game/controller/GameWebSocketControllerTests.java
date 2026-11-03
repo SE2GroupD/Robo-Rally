@@ -1,6 +1,6 @@
 package com.groupd.roborally.game.controller;
 
-import com.groupd.roborally.game.dto.PlayerReadyRequest;
+import com.groupd.roborally.game.dto.requests.PlayerReadyRequest;
 import com.groupd.roborally.game.service.GameService;
 import org.junit.jupiter.api.Test;
 

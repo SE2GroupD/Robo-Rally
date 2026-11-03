@@ -1,11 +1,11 @@
 package com.groupd.roborally.game.mapper;
 
-import com.groupd.roborally.game.dto.PendingChoiceDto;
-import com.groupd.roborally.game.dto.WinnerDto;
-import com.groupd.roborally.game.dto.GameStateResponse;
-import com.groupd.roborally.game.dto.AntennaDto;
-import com.groupd.roborally.game.dto.CheckpointProgressDto;
-import com.groupd.roborally.game.dto.PlayerHandDto;
+import com.groupd.roborally.game.dto.response.PendingChoiceDto;
+import com.groupd.roborally.game.dto.response.WinnerDto;
+import com.groupd.roborally.game.dto.response.GameStateResponse;
+import com.groupd.roborally.game.dto.response.AntennaDto;
+import com.groupd.roborally.game.dto.response.CheckpointProgressDto;
+import com.groupd.roborally.game.dto.response.PlayerHandDto;
 import com.groupd.roborally.game.dto.result.GameStateResultDto;
 import com.groupd.roborally.game.dto.result.PlayerHandResultDto;
 

@@ -1,10 +1,10 @@
 package com.groupd.roborally.game.mapper;
 
-import com.groupd.roborally.game.dto.PhaseStepDto;
-import com.groupd.roborally.game.dto.RobotStateDto;
-import com.groupd.roborally.game.dto.RegisterStepDto;
-import com.groupd.roborally.game.dto.RobotStepDto;
-import com.groupd.roborally.game.dto.RoundReplayDto;
+import com.groupd.roborally.game.dto.response.PhaseStepDto;
+import com.groupd.roborally.game.dto.response.RobotStateDto;
+import com.groupd.roborally.game.dto.response.RegisterStepDto;
+import com.groupd.roborally.game.dto.response.RobotStepDto;
+import com.groupd.roborally.game.dto.response.RoundReplayDto;
 import com.groupd.roborally.game.model.RoundReplay;
 import com.groupd.roborally.game.model.RobotSnapshot;
 
