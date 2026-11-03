@@ -48,7 +48,7 @@ class GameServicePriorityTests {
         session.getDeck("host").getCurrentHand().addAll(moveOne.registers());
         session.getDeck("guest").getCurrentHand().addAll(moveOne.registers());
 
-        games = new GameServiceImpl(rooms);
+        games = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class));
         ReflectionTestUtils.setField(games, "sessions", new ConcurrentHashMap<>(Map.of(gameId, session)));
     }
 

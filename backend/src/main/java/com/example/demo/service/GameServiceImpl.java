@@ -43,8 +43,11 @@ public class GameServiceImpl implements GameService {
     private final MovementResolver movementResolver = new MovementResolver();
     private final Map<UUID, GameSession> sessions = new ConcurrentHashMap<>();
 
-    public GameServiceImpl(RoomService roomService) {
+    private final GameEventPublisher eventPublisher;
+
+    public GameServiceImpl(RoomService roomService, GameEventPublisher eventPublisher) {
         this.roomService = roomService;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -297,6 +300,7 @@ public class GameServiceImpl implements GameService {
         synchronized (session) {
             session.setPlayerReady(playerId, isReady);
         }
+        eventPublisher.publishPlayerReady(gameId, playerId, isReady);
     }
 
     private int totalCheckpoints(GameBoard board) {

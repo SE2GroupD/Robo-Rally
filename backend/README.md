@@ -1,3 +1,7 @@
+# Backend documentation
+
+See [Backend Architecture and Refactoring Guide](ARCHITECTURE.md) for responsibilities, package structure and the migration checklist.
+
 # Backend map layout preview
 
 `GET /api/maps/default` returns a static board layout compatible with the frontend's `MapLayoutData`. It requires the existing bearer-token authentication. It does not require a room, create a game session, or change any live game.

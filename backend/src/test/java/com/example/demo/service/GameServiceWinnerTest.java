@@ -42,7 +42,7 @@ class GameServiceWinnerTest {
         GameSession session = new GameSession(board);
         session.addPlayer(playerId, new Position(0, 0), Direction.EAST);
         session.getDeck(playerId).getCurrentHand().addAll(program.registers());
-        GameServiceImpl games = new GameServiceImpl(rooms);
+        GameServiceImpl games = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class));
         ReflectionTestUtils.setField(games, "sessions", new ConcurrentHashMap<>(Map.of(gameId, session)));
         return games;
     }

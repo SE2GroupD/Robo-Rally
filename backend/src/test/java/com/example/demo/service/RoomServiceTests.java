@@ -260,7 +260,7 @@ class RoomServiceTests {
         service.selectStart(room.gameId(), guestId, new com.example.demo.model.Position(1, 1), room.mapId());
         service.startRoom(room.gameId(), hostId);
 
-        var state = new GameServiceImpl(service).getBoardState(room.gameId(), hostId);
+        var state = new GameServiceImpl(service, org.mockito.Mockito.mock(GameEventPublisher.class)).getBoardState(room.gameId(), hostId);
         assertEquals(room.mapId(), state.layout().id());
         assertEquals(spawn.x(), state.robots().getFirst().x());
         assertEquals(spawn.y(), state.robots().getFirst().y());

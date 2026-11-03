@@ -66,6 +66,7 @@ public class GameSession {
         Robot robot = robots.remove(playerId);
         if (activeRound != null) activeRound.removeRobot(robot);
         decks.remove(playerId);
+        readyPlayers.remove(playerId);
         submittedRegisters.remove(playerId);
         nextCheckpointByPlayer.remove(playerId);
     }
@@ -82,7 +83,7 @@ public class GameSession {
         if (!robots.containsKey(playerId)) {
             throw new IllegalStateException("Player " + playerId + " has no robot in this session.");
         }
-        submittedRegisters.put(playerId, registers);
+        submittedRegisters.put(playerId, List.copyOf(registers));
     }
 
     public boolean allPlayersHaveSubmitted() {

@@ -51,7 +51,7 @@ class GameServiceWeaselTests {
         session.addPlayer("b", new Position(0, 5), Direction.EAST);
         session.getDeck("a").getCurrentHand().addAll(weaselSecond.registers());
         session.getDeck("b").getCurrentHand().addAll(plain.registers());
-        games = new GameServiceImpl(rooms);
+        games = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class));
         ReflectionTestUtils.setField(games, "sessions", new ConcurrentHashMap<>(Map.of(gameId, session)));
     }
 

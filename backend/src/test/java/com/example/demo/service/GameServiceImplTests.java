@@ -34,7 +34,33 @@ class GameServiceImplTests {
 
     private final UUID gameId = UUID.randomUUID();
     private final RoomService rooms = mock(RoomService.class);
-    private final GameServiceImpl games = new GameServiceImpl(rooms);
+    private final GameEventPublisher publisher = mock(GameEventPublisher.class);
+    private final GameServiceImpl games = new GameServiceImpl(rooms, publisher);
+
+    @Test
+    void readyPublishesOnlyAfterSuccessfulUpdateOutsideSessionLock() {
+        var session = new com.example.demo.game.GameSession(new GameBoard(5, 5, List.of(), List.of()));
+        session.addPlayer("player", new Position(0, 0), Direction.EAST);
+        @SuppressWarnings("unchecked")
+        var sessions = (java.util.Map<UUID, com.example.demo.game.GameSession>)
+                org.springframework.test.util.ReflectionTestUtils.getField(games, "sessions");
+        sessions.put(gameId, session);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            assertFalse(Thread.holdsLock(session));
+            return null;
+        }).when(publisher).publishPlayerReady(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyBoolean());
+
+        games.markPlayerReady(gameId.toString(), "player", true);
+        games.markPlayerReady(gameId.toString(), "player", false);
+        org.mockito.Mockito.verify(publisher).publishPlayerReady(gameId.toString(), "player", true);
+        org.mockito.Mockito.verify(publisher).publishPlayerReady(gameId.toString(), "player", false);
+        assertThrows(IllegalStateException.class,
+                () -> games.markPlayerReady(gameId.toString(), "outsider", true));
+        assertThrows(IllegalStateException.class,
+                () -> games.markPlayerReady(UUID.randomUUID().toString(), "player", true));
+        org.mockito.Mockito.verifyNoMoreInteractions(publisher);
+    }
 
     private final GameBoard board = walledOffCheckpoints();
 

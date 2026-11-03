@@ -14,7 +14,7 @@ class TrainingMapTests {
     void trainingAndNewMultiplayerRoomsUseDefaultLayout() {
         var rooms = new RoomServiceImpl();
         var layouts = new MapLayoutService();
-        var games = new GameServiceImpl(rooms);
+        var games = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class));
         var training = rooms.createRoom("Pilot", "pilot", true);
 
         assertThrows(ResponseStatusException.class, () -> rooms.joinRoom(training.roomCode(), "Guest", "guest"));

@@ -23,6 +23,25 @@ class GameSessionTests {
     private final GameSession session = new GameSession(new GameBoard(5, 5, List.of(), List.of()));
 
     @Test
+    void submittedRegistersCannotBeChangedThroughTheCallerList() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+        var input = new java.util.ArrayList<>(PROGRAM);
+        session.submitRegisters("a", input);
+        input.clear();
+        assertEquals(PROGRAM, session.buildResolutionInput().values().iterator().next());
+    }
+
+    @Test
+    void removingPlayerClearsReadiness() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+        session.setPlayerReady("a", true);
+        session.removePlayer("a");
+        var readiness = (java.util.Map<?, ?>)
+                org.springframework.test.util.ReflectionTestUtils.getField(session, "readyPlayers");
+        assertFalse(readiness.containsKey("a"));
+    }
+
+    @Test
     void newSessionStartsInRoundOneWithoutPlayers() {
         assertEquals(1, session.getRound());
         assertNull(session.getLastResolution());
