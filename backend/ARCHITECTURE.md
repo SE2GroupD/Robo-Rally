@@ -37,9 +37,11 @@ configuration remain unchanged; no persistent entities were introduced.
 | Storage | RoomRepository and GameSessionRepository have in-memory adapters; public-listing metadata and name/kick bookkeeping remain transient application state |
 | Queries | GameSnapshotFactory captures immutable application result DTOs; GameStateMapper and RoundReplayMapper own API conversion |
 
-GameApplicationService synchronizes game operations on sessions. DefaultRoomService uses
-synchronized methods. These are separate synchronization boundaries, not yet
-one atomic boundary for room and game changes.
+RoomCoordinator is the shared per-room boundary for room, public-listing and game
+operations. Membership checks, lazy session creation, engine execution and snapshot
+capture run under the same room lock. RoomLifecycleService joins room/session cleanup
+into one operation. Only new room-code allocation retains a short service monitor;
+existing rooms can execute independently.
 
 GameSession stores immutable RoundReplay domain values. RoundReplayMapper creates
 the existing RoundReplayResponse at the API boundary. Domain packages no longer
@@ -50,7 +52,7 @@ The frontend still uses REST reads/polling; full state streaming is a future ste
 ### Changes delivered so far
 
 - Ready commands delegate from the controller to GameApplicationService, which updates
-  the session and then invokes GameEventPublisher outside the session lock.
+  the session and then invokes GameEventPublisher outside the room coordination lock.
 - The STOMP adapter preserves the ready-status topic and PlayerReadyEventResponse payload.
 - Removing a player also clears readiness.
 - Submitted register lists are defensively copied.
@@ -65,14 +67,16 @@ The frontend still uses REST reads/polling; full state streaming is a future ste
 - Step 4 extracts GameEngine, injected room/session repositories, room event
   publication and RoomLifecycleService. GameApplicationService and DefaultRoomService
   provide the game and room service implementations.
-- GameSnapshotFactory captures application result DTOs while holding the session lock.
+- GameSnapshotFactory captures application result DTOs while holding the room coordination lock.
   Controllers map them to transport DTOs only after the application returns.
 
 Publication is currently best effort, not atomic with the state update. Failure
 does not roll back accepted state. Concurrent notifications may arrive out of
 order; revision-based reconciliation below is a target, not a delivered feature.
-Room notifications still execute inside the manager's synchronized operations;
-step 5 must move them outside the new shared per-room coordination boundary.
+Step 5 captures immutable notification data during the operation and publishes only
+after the outermost successful operation releases its lock. Publisher failures are
+logged individually and do not fail accepted commands or prevent later notifications.
+There is no retry queue or rollback of state; revision-based recovery remains step 6.
 
 ## Naming conventions and standards
 
@@ -297,7 +301,7 @@ No empty package is created solely to satisfy the tree.
 
 | Responsibility | Current classes / package |
 | --- | --- |
-| Room operations | DefaultRoomService, DefaultPublicRoomService, RoomLifecycleService in room.service |
+| Room operations | DefaultRoomService, DefaultPublicRoomService, RoomLifecycleService and RoomCoordinator in room.service |
 | Game use cases | GameApplicationService and GameSnapshotFactory in game.service |
 | Game rules | GameEngine, MovementResolver, PriorityResolver in game.service.engine |
 | Game state | GameSession, RoundResolution, Robot, PlayerMat in game.model |
@@ -349,10 +353,19 @@ The room owns membership, host, map selection and spawn reservations. The sessio
 owns robots, decks, programs, round progress, pending choices and outcome.
 The application boundary coordinates changes that affect both.
 
-Target one shared per-room coordinator for start, game commands, leave and kick.
-Revalidate membership inside that boundary. Use a thread-safe room index for
-discovery and avoid nested room/session locks. Independent rooms must not block
-each other's rule execution.
+RoomCoordinator provides one shared boundary for start, game commands, leave and
+kick. Commands revalidate membership inside that boundary. Nested service calls for
+the same room join the outer operation; cross-room nesting is rejected to prevent
+lock-order deadlocks. Repository indexes and outer bookkeeping maps are thread-safe,
+and independent rooms can execute concurrently. Lock entries count active and waiting
+callers and are removed when neither remains, including after rejected operations.
+
+Session creation remains lazy after start, but ready commands now initialize the
+session through the same authorized path as REST commands. Closing a room removes
+its session, public-listing metadata, name suggestions and kick history. Leave/kick
+finish both membership and game cleanup before notifications are attempted.
+The coordinator does not provide transactional rollback if application code throws
+after mutation; commands must validate first.
 
 Validate commands before mutation, update state and construct immutable results
 under coordination, then release it before network publication. Do not expose
@@ -444,12 +457,22 @@ until frontend recovery and private-data handling are verified.
 | 2 — complete | Move code into feature packages | Imports, scanning and clean-build tests work; no behavior or wire changes |
 | 3 — complete | Remove domain transport dependencies | Domain results replace RoundReplayResponse; mappers preserve JSON; domain has no transport imports |
 | 4 — complete | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
-| 5 | Introduce shared per-room coordination | Start/leave/kick/submit races tested; no network calls under locks |
+| 5 — complete | Introduce shared per-room coordination | Start/leave/kick/submit and lazy-creation/close races tested; no publication under locks; publisher failures cannot interrupt cleanup; public metadata removed on close |
 | 6 | Add authorized revisioned live updates | Subscription denial/revocation, ordering, private data and snapshot recovery verified |
 | 7 | Migrate frontend away from polling | Reconnect and gap recovery pass end to end before polling removal |
 
-The initial fixes, steps 2–4 and the naming standardization pass are delivered. The Spring layer package organization is also complete. Steps 5–7 remain future work. Keep each later step independently reviewable and
+The initial fixes, steps 2–5 and the naming standardization pass are delivered. The Spring layer package organization is also complete. Steps 6–7 remain future work. Keep each later step independently reviewable and
 preserve compatibility until an explicitly coordinated contract migration.
+
+Additional follow-up criteria from the backend audit:
+- Step 6 must define readiness in reconnect snapshots and rejection of stale-round
+  commands; the current ready payload and snapshot JSON remain unchanged in step 5.
+- Replace HTTP-specific service exceptions with application exceptions mapped at
+  REST/STOMP boundaries, preserving public error contracts.
+- Resolve the game/map definition dependency cycle through a focused domain
+  extraction, keeping the domain compilable without Spring or transport libraries.
+- Review identical internal/public response shapes individually; retain mappings
+  where public serialization differs from domain snapshots.
 
 ## Validation
 
@@ -461,7 +484,7 @@ mvn -q -f backend/pom.xml test
 
 Current targeted regression coverage checks authenticated ready delegation,
 ready/not-ready publication, no publication after rejection, publication outside
-the session lock, the unchanged STOMP payload/destination, readiness cleanup and
+the room coordination lock, the unchanged STOMP payload/destination, readiness cleanup and
 defensive register copying. Existing integration tests exercise the STOMP wire
 contract. Step 3 also tests replay JSON equivalence, immutable replay capture,
 legacy map aliases and the full application's board serialization configuration.
@@ -470,9 +493,13 @@ library. Step 4 adds direct engine tests for per-player hands, five-register
 lock-in, activation and rejected submissions; repository tests cover concurrent
 first access; lifecycle tests cover host/guest leave and rejected kicks.
 
-For subsequent steps, cover pure engine behavior without Spring, simultaneous
-register submissions, start/leave/kick conflicts, unauthorized subscriptions and
-commands, private-data isolation, duplicate/out-of-order updates and reconnect
+Step 5 adds deterministic latch-based tests for start/leave, lazy session creation/close,
+and submit/kick conflicts, simultaneous submissions resolving one round, independent
+rooms, nested publication outside locks, publisher failures and public metadata cleanup.
+Ready-first initialization and rejection after membership removal are also covered.
+
+For subsequent steps, cover unauthorized subscriptions and commands, private-data
+isolation, duplicate/out-of-order updates and reconnect
 during a round or pending choice. Preserve existing checkpoint, priority,
 movement, training and interactive-card regression tests.
 

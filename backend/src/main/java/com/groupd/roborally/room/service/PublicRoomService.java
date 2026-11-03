@@ -13,6 +13,8 @@ public interface PublicRoomService {
 
     boolean isPublic(UUID gameId);
 
+    void removeRoom(UUID gameId);
+
     List<PublicRoom> listPublicRooms();
 
     GameRoom joinPublicRoom(UUID gameId, String playerName, String playerId);

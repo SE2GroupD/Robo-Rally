@@ -1,5 +1,7 @@
 package com.groupd.roborally.game.service;
 
+import static com.groupd.roborally.support.TestBackend.COORDINATOR;
+
 import com.groupd.roborally.game.repository.GameSessionRepository;
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.game.repository.InMemoryGameSessionRepository;
@@ -47,7 +49,7 @@ class GameServiceWinnerTest {
         GameSession session = new GameSession(board);
         session.addPlayer(playerId, new Position(0, 0), Direction.EAST);
         session.getPlayerMat(playerId).getCurrentHand().addAll(program.registers());
-        GameApplicationService games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine());
+        GameApplicationService games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR);
         ((GameSessionRepository) ReflectionTestUtils.getField(games, "sessionRepository")).save(gameId, session);
         return games;
     }

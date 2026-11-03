@@ -1,5 +1,7 @@
 package com.groupd.roborally.room.service;
 
+import static com.groupd.roborally.support.TestBackend.COORDINATOR;
+
 import com.groupd.roborally.room.exception.RoomFullException;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.model.RoomPlayer;
@@ -23,7 +25,7 @@ import static org.mockito.Mockito.when;
 class PublicRoomServiceTests {
 
     private final RoomService rooms = mock(RoomService.class);
-    private final DefaultPublicRoomService publicRooms = new DefaultPublicRoomService(rooms);
+    private final DefaultPublicRoomService publicRooms = new DefaultPublicRoomService(rooms, COORDINATOR);
 
     private static void assertStatus(int expected, Executable action) {
         assertEquals(expected, assertThrows(ResponseStatusException.class, action).getStatusCode().value());

@@ -1,5 +1,7 @@
 package com.groupd.roborally.room.controller;
 
+import static com.groupd.roborally.support.TestBackend.COORDINATOR;
+
 import com.groupd.roborally.support.TestBackend;
 
 import com.groupd.roborally.room.service.RoomLifecycleService;
@@ -56,7 +58,7 @@ class RoomControllerTests {
         void setUp() {
                 messagingTemplate = mock(SimpMessagingTemplate.class);
                 service = TestBackend.createRoomService(new MapLayoutService(), messagingTemplate);
-                publicRoomService = new DefaultPublicRoomService(service);
+                publicRoomService = new DefaultPublicRoomService(service, COORDINATOR);
                 gameService = mock(GameService.class);
 
                 HandlerMethodArgumentResolver principalResolver = new HandlerMethodArgumentResolver() {
@@ -72,7 +74,7 @@ class RoomControllerTests {
                         }
                 };
 
-                mvc = MockMvcBuilders.standaloneSetup(new RoomController(service, publicRoomService, new RoomLifecycleService(service, gameService)))
+                mvc = MockMvcBuilders.standaloneSetup(new RoomController(service, publicRoomService, new RoomLifecycleService(service, gameService, publicRoomService, COORDINATOR)))
                         .setCustomArgumentResolvers(principalResolver)
                         .build();
         }

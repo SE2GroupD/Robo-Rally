@@ -1,5 +1,7 @@
 package com.groupd.roborally.room.service;
 
+import static com.groupd.roborally.support.TestBackend.COORDINATOR;
+
 import com.groupd.roborally.game.service.GameService;
 import com.groupd.roborally.room.model.RoomStatus;
 import com.groupd.roborally.room.model.GameRoom;
@@ -12,7 +14,8 @@ import static org.mockito.Mockito.*;
 class RoomLifecycleServiceTests {
     private final RoomService rooms = mock(RoomService.class);
     private final GameService games = mock(GameService.class);
-    private final RoomLifecycleService lifecycle = new RoomLifecycleService(rooms, games);
+    private final PublicRoomService publicRooms = mock(PublicRoomService.class);
+    private final RoomLifecycleService lifecycle = new RoomLifecycleService(rooms, games, publicRooms, COORDINATOR);
     private final UUID id = UUID.randomUUID();
     private final GameRoom room = new GameRoom(id, "ABCDEF", "host", List.of(), RoomStatus.STARTED);
 
@@ -24,6 +27,7 @@ class RoomLifecycleServiceTests {
         order.verify(rooms).leaveRoom(id, "host");
         order.verify(games).endGame(id);
         verify(games, never()).removePlayer(any(), any());
+        verify(publicRooms).removeRoom(id);
     }
 
     @Test
@@ -33,6 +37,7 @@ class RoomLifecycleServiceTests {
         verify(rooms).leaveRoom(id, "guest");
         verify(games).removePlayer(id, "guest");
         verify(games, never()).endGame(any());
+        verifyNoInteractions(publicRooms);
     }
 
     @Test

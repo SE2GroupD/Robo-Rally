@@ -1,5 +1,7 @@
 package com.groupd.roborally.game.service;
 
+import static com.groupd.roborally.support.TestBackend.COORDINATOR;
+
 import com.groupd.roborally.game.repository.GameSessionRepository;
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.game.repository.InMemoryGameSessionRepository;
@@ -44,10 +46,14 @@ class GameApplicationServiceTests {
     private final UUID gameId = UUID.randomUUID();
     private final RoomService rooms = mock(RoomService.class);
     private final GameEventPublisher publisher = mock(GameEventPublisher.class);
-    private final GameApplicationService games = new GameApplicationService(rooms, publisher, new InMemoryGameSessionRepository(), new GameEngine());
+    private final GameApplicationService games = new GameApplicationService(rooms, publisher, new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR);
 
     @Test
     void readyPublishesOnlyAfterSuccessfulUpdateOutsideSessionLock() {
+        startedWith("player");
+        when(rooms.getRoom(gameId, "outsider")).thenThrow(new IllegalStateException("not a member"));
+        UUID missingId = UUID.randomUUID();
+        when(rooms.getRoom(missingId, "player")).thenThrow(new IllegalStateException("room missing"));
         var session = new GameSession(new GameMap(5, 5, List.of(), List.of()));
         session.addPlayer("player", new Position(0, 0), Direction.EAST);
         @SuppressWarnings("unchecked")
@@ -67,7 +73,7 @@ class GameApplicationServiceTests {
         assertThrows(IllegalStateException.class,
                 () -> games.markPlayerReady(gameId.toString(), "outsider", true));
         assertThrows(IllegalStateException.class,
-                () -> games.markPlayerReady(UUID.randomUUID().toString(), "player", true));
+                () -> games.markPlayerReady(missingId.toString(), "player", true));
         org.mockito.Mockito.verifyNoMoreInteractions(publisher);
     }
 
@@ -331,13 +337,10 @@ class GameApplicationServiceTests {
     }
 
     @Test
-    void readinessNeedsALiveSessionAndAKnownPlayer() {
+    void readinessInitializesTheSessionAndRequiresCurrentMembership() {
         startedWith("a");
+        when(rooms.getRoom(gameId, "ghost")).thenThrow(new IllegalStateException("not a member"));
 
-        var noSession = assertThrows(IllegalStateException.class, () -> games.markPlayerReady(gameId.toString(), "a", true));
-        assertTrue(noSession.getMessage().contains(gameId.toString()));
-
-        games.getGameState(gameId, "a");
         games.markPlayerReady(gameId.toString(), "a", true);
         assertThrows(IllegalStateException.class, () -> games.markPlayerReady(gameId.toString(), "ghost", true));
         assertThrows(IllegalArgumentException.class, () -> games.markPlayerReady("not-a-uuid", "a", true));

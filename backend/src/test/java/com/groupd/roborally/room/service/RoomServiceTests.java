@@ -1,5 +1,7 @@
 package com.groupd.roborally.room.service;
 
+import static com.groupd.roborally.support.TestBackend.COORDINATOR;
+
 import com.groupd.roborally.support.TestBackend;
 
 import com.groupd.roborally.room.model.RoomStatus;
@@ -51,7 +53,7 @@ class RoomServiceTests {
 
     @Test
     void verifyHostCanPublishAndHideTheSameRoom() {
-        PublicRoomService publicRooms = new DefaultPublicRoomService(service);
+        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR);
         GameRoom room = service.createRoom("Host", hostId);
         service.joinRoom(room.roomCode(), "Guest", guestId);
         assertFalse(publicRooms.isPublic(room.gameId()));
@@ -279,7 +281,7 @@ class RoomServiceTests {
         service.selectStart(room.gameId(), guestId, new Position(1, 1), room.mapId());
         service.startRoom(room.gameId(), hostId);
 
-        var state = new GameApplicationService(service, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine()).getGameState(room.gameId(), hostId);
+        var state = new GameApplicationService(service, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR).getGameState(room.gameId(), hostId);
         assertEquals(room.mapId(), state.layout().id());
         assertEquals(spawn.x(), state.robots().getFirst().x());
         assertEquals(spawn.y(), state.robots().getFirst().y());
@@ -344,7 +346,7 @@ class RoomServiceTests {
     }
     @Test
     void listsWaitingPublicRoomsIncludingFullOnes() {
-        PublicRoomService publicRooms = new DefaultPublicRoomService(service);
+        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR);
         GameRoom publicRoom = service.createRoom("Host", hostId);
         publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
         GameRoom privateRoom = service.createRoom("Private host", "private-host");
@@ -364,7 +366,7 @@ class RoomServiceTests {
 
     @Test
     void joiningPublicRoomsKeepsPrivateRoomsOnTheExistingJoinFlow() {
-        PublicRoomService publicRooms = new DefaultPublicRoomService(service);
+        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR);
         GameRoom publicRoom = service.createRoom("Host", hostId);
         publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
         GameRoom privateRoom = service.createRoom("Private host", "private-host");
@@ -377,7 +379,7 @@ class RoomServiceTests {
 
     @Test
     void verifyPublicRoomRemainsListedWhenAGuestLeavesAndClosesWhenTheHostLeaves() {
-        PublicRoomService publicRooms = new DefaultPublicRoomService(service);
+        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR);
         GameRoom publicRoom = service.createRoom("Host", hostId);
         publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
         publicRooms.joinPublicRoom(publicRoom.gameId(), "Guest", guestId);

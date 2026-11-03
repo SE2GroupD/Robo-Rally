@@ -5,6 +5,7 @@ import com.groupd.roborally.game.repository.GameSessionRepository;
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.room.service.RoomService;
+import com.groupd.roborally.room.service.RoomCoordinator;
 
 import com.groupd.roborally.game.service.engine.GameEngine;
 import com.groupd.roborally.game.model.GameMap;
@@ -28,13 +29,15 @@ public class GameApplicationService implements GameService {
     private final GameSessionRepository sessionRepository;
 
     private final GameEventPublisher eventPublisher;
+    private final RoomCoordinator coordinator;
 
     public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
-                                  GameSessionRepository sessionRepository, GameEngine gameEngine) {
+                                  GameSessionRepository sessionRepository, GameEngine gameEngine, RoomCoordinator coordinator) {
         this.roomService = roomService;
         this.eventPublisher = eventPublisher;
         this.sessionRepository = sessionRepository;
         this.gameEngine = gameEngine;
+        this.coordinator = coordinator;
     }
 
     /**
@@ -66,47 +69,47 @@ public class GameApplicationService implements GameService {
 
     @Override
     public PlayerHandResultResponse getPlayerHand(UUID gameId, String playerId) {
-        GameSession session = getOrCreateSession(gameId, playerId);
-        synchronized (session) {
+        return coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
             var hand = gameEngine.dealHand(session, playerId);
             return GameSnapshotFactory.createPlayerHandResult(playerId, session.getPlayerMat(playerId), hand);
-        }
+        });
     }
 
     @Override
     public void submitPlayerRegisters(UUID gameId, String playerId, ProgramSubmission request) {
-        GameSession session = getOrCreateSession(gameId, playerId);
-        synchronized (session) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
             gameEngine.submitRegisters(session, playerId, request.registers());
-        }
+        });
     }
 
     @Override
     public void chooseAction(UUID gameId, String playerId, CardType choice) {
-        GameSession session = getOrCreateSession(gameId, playerId);
-        synchronized (session) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
             gameEngine.chooseAction(session, playerId, choice);
-        }
+        });
     }
 
     @Override
     public GameStateResultResponse getGameState(UUID gameId, String playerId) {
-        GameSession session = getOrCreateSession(gameId, playerId);
-        synchronized (session) {
+        return coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
             return GameSnapshotFactory.createGameStateResult(gameId, session);
-        }
+        });
     }
 
     @Override
     public void removePlayer(UUID gameId, String playerId) {
-        GameSession session = sessionRepository.find(gameId);
-        if (session == null) {
-            stopIfTooFewPlayers(gameId);
-            return;
-        }
-        synchronized (session) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = sessionRepository.find(gameId);
+            if (session == null) {
+                stopIfTooFewPlayers(gameId);
+                return;
+            }
             gameEngine.removePlayer(session, playerId);
-        }
+        });
     }
 
     /** Nobody has opened the game yet: remember now that the race cannot go on with the players left. */
@@ -122,19 +125,19 @@ public class GameApplicationService implements GameService {
 
     @Override
     public void endGame(UUID gameId) {
-        sessionRepository.remove(gameId);
+        coordinator.execute(gameId, () -> {
+            sessionRepository.remove(gameId);
+        });
     }
 
     @Override
     public void markPlayerReady(String gameId, String playerId, boolean isReady) {
-        GameSession session = sessionRepository.find(UUID.fromString(gameId));
-        if (session == null) {
-            throw new IllegalStateException("Game session not found for gameId: " + gameId);
-        }
-        synchronized (session) {
+        UUID roomId = UUID.fromString(gameId);
+        coordinator.execute(roomId, () -> {
+            GameSession session = getOrCreateSession(roomId, playerId);
             session.setPlayerReady(playerId, isReady);
-        }
-        eventPublisher.publishPlayerReady(gameId, playerId, isReady);
+            coordinator.publishAfterSuccess(() -> eventPublisher.publishPlayerReady(gameId, playerId, isReady));
+        });
     }
 
 }

@@ -1,5 +1,7 @@
 package com.groupd.roborally.game.model;
 
+import static com.groupd.roborally.support.TestBackend.COORDINATOR;
+
 import com.groupd.roborally.game.service.engine.GameEngine;
 import com.groupd.roborally.support.TestBackend;
 
@@ -77,7 +79,7 @@ class RiskyCrossingTests {
         rooms.selectMap(room.gameId(), "pilot", "risky-crossing");
         rooms.startRoom(room.gameId(), "pilot");
 
-        var state = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine()).getGameState(room.gameId(), "pilot");
+        var state = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR).getGameState(room.gameId(), "pilot");
         assertEquals(new MapLayoutService().getLayout("risky-crossing"), state.layout());
         assertEquals(1, state.robots().getFirst().x());
         assertEquals(1, state.robots().getFirst().y());

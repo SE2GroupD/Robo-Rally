@@ -1,5 +1,7 @@
 package com.groupd.roborally.game.service;
 
+import static com.groupd.roborally.support.TestBackend.COORDINATOR;
+
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.support.TestBackend;
 
@@ -23,7 +25,7 @@ class TrainingMapTests {
     void verifyTrainingAndNewMultiplayerRoomsUseDefaultLayout() {
         var rooms = TestBackend.createRoomService();
         var layouts = new MapLayoutService();
-        var games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine());
+        var games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR);
         var training = rooms.createRoom("Pilot", "pilot", true);
 
         assertThrows(ResponseStatusException.class, () -> rooms.joinRoom(training.roomCode(), "Guest", "guest"));
