@@ -177,6 +177,8 @@ describe('active game', () => {
       ).toEqual([
         'Host (You), place 1, 1 of 4 checkpoints completed, next checkpoint 2, Not ready',
         'Friend, place 2, 0 of 4 checkpoints completed, next checkpoint 1, Not ready',
+        // The host can kick everyone else.
+        'Kick Friend',
       ]),
     );
   });

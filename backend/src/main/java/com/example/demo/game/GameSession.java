@@ -30,6 +30,7 @@ public class GameSession {
     private TurnResolutionDto lastResolution;
     private RoundResolution activeRound; // set while registers are being resolved
     private String winnerPlayerId;
+    private boolean stopped; // too few players left to race
 
     public GameSession(GameBoard board) {
         this.board = board;
@@ -41,6 +42,15 @@ public class GameSession {
     public RoundResolution getActiveRound() { return activeRound; }
     public String getWinnerPlayerId() { return winnerPlayerId; }
     public boolean hasWinner() { return winnerPlayerId != null; }
+    public boolean isStopped() { return stopped; }
+    /** The race cannot go on: it has a winner, or too few players are left. */
+    public boolean isOver() { return hasWinner() || stopped; }
+
+    /** Ends the race without a winner because fewer than 2 players are left. */
+    public void stop() {
+        stopped = true;
+        activeRound = null;
+    }
 
     public Map<String, Robot> getRobots() {
         return Collections.unmodifiableMap(robots);

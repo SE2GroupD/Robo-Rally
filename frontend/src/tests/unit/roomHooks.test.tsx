@@ -34,6 +34,7 @@ const room: JoinedRoom = {
   status: 'WAITING',
   mapId: 'm1',
   publicRoom: false,
+  maxPlayers: 2,
   players: [
     { playerId: 'host', playerName: 'Ada', avatarId: 1, startPosition: { x: 0, y: 0 } },
     { playerId: 'guest', playerName: 'Bob', avatarId: 2, startPosition: { x: 1, y: 0 } },

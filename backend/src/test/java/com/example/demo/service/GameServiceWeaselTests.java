@@ -37,6 +37,7 @@ class GameServiceWeaselTests {
     private final ProgramRegisterDto plain = new ProgramRegisterDto(List.of(
             CardType.MOVE_1, CardType.MOVE_1, CardType.POWER_UP, CardType.POWER_UP, CardType.POWER_UP));
     private GameServiceImpl games;
+    private GameSession session;
 
     @BeforeEach
     void setUp() {
@@ -45,7 +46,7 @@ class GameServiceWeaselTests {
                 List.of(new RoomPlayer("a", "A", 1), new RoomPlayer("b", "B", 2)), RoomStatus.STARTED);
         when(rooms.getRoom(gameId, "a")).thenReturn(room);
         when(rooms.getRoom(gameId, "b")).thenReturn(room);
-        GameSession session = new GameSession(new GameBoard(8, 8, List.of(), List.of()));
+        session = new GameSession(new GameBoard(8, 8, List.of(), List.of()));
         session.addPlayer("a", new Position(0, 1), Direction.EAST);
         session.addPlayer("b", new Position(0, 5), Direction.EAST);
         session.getDeck("a").getCurrentHand().addAll(weaselSecond.registers());
@@ -95,8 +96,17 @@ class GameServiceWeaselTests {
         assertEquals(1, games.getBoardState(gameId, "a").round());
     }
 
+    /** A third robot, so the race can go on when one of the others leaves. */
+    private void withThirdPlayerLockedIn() {
+        session.addPlayer("c", new Position(0, 3), Direction.EAST);
+        session.getDeck("c").getCurrentHand().addAll(plain.registers());
+        session.getDeck("c").discardRemainingHand(plain.registers());
+        session.submitRegisters("c", plain.registers());
+    }
+
     @Test
     void theRoundCarriesOnWhenTheChoosingPlayerLeaves() {
+        withThirdPlayerLockedIn();
         games.submitPlayerRegisters(gameId, "a", weaselSecond);
         games.submitPlayerRegisters(gameId, "b", plain);
 
@@ -104,12 +114,13 @@ class GameServiceWeaselTests {
 
         BoardStateDto state = games.getBoardState(gameId, "b");
         assertEquals(2, state.round());
-        assertEquals(1, state.robots().size());
+        assertEquals(2, state.robots().size());
         assertEquals(2, state.robots().getFirst().x());
     }
 
     @Test
     void theRoundKeepsWaitingWhenSomeoneElseLeaves() {
+        withThirdPlayerLockedIn();
         games.submitPlayerRegisters(gameId, "a", weaselSecond);
         games.submitPlayerRegisters(gameId, "b", plain);
 
@@ -118,5 +129,18 @@ class GameServiceWeaselTests {
         BoardStateDto state = games.getBoardState(gameId, "a");
         assertEquals(1, state.round());
         assertEquals("a", state.pendingChoices().getFirst().playerId());
+    }
+
+    @Test
+    void theRaceStopsWhenOnlyOnePlayerIsLeftMidRound() {
+        games.submitPlayerRegisters(gameId, "a", weaselSecond);
+        games.submitPlayerRegisters(gameId, "b", plain);
+
+        games.removePlayer(gameId, "b");
+
+        BoardStateDto state = games.getBoardState(gameId, "a");
+        assertTrue(state.stopped());
+        assertTrue(state.pendingChoices().isEmpty());
+        assertThrows(IllegalStateException.class, () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT));
     }
 }

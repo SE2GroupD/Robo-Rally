@@ -56,6 +56,7 @@ const host: JoinedRoom = {
   playerId: 'host-1',
   hostPlayerId: 'host-1',
   status: 'WAITING',
+  maxPlayers: 2,
   players: [{ playerId: 'host-1', playerName: 'Host', avatarId: null }],
 };
 
@@ -65,6 +66,7 @@ const readyRoom: JoinedRoom = {
   playerId: 'host-1',
   hostPlayerId: 'host-1',
   status: 'WAITING',
+  maxPlayers: 2,
   players: [
     { playerId: 'host-1', playerName: 'Host', avatarId: 1, startPosition: { x: 0, y: 1 } },
     { playerId: 'guest-1', playerName: 'Friend', avatarId: 2, startPosition: { x: 0, y: 2 } },
@@ -171,11 +173,19 @@ describe('room lifecycle', () => {
   it('disables Start Battle and explains when fewer than 2 players are present', async () => {
     render(<RoomSession initialRoom={host} onLeft={vi.fn()} />);
 
-    expect(screen.getByText('Waiting for at least 2 players to join.')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for 1 more player to join (1/2 players).')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
     expect(screen.getByText('No robot')).toBeInTheDocument();
     expect(screen.getByText('No tile')).toBeInTheDocument();
     expect(screen.getByText('Not ready')).toBeInTheDocument();
+  });
+
+  it('keeps Start Battle disabled until every seat the host opened is filled', async () => {
+    render(<RoomSession initialRoom={{ ...readyRoom, maxPlayers: 3 }} onLeft={vi.fn()} />);
+
+    expect(screen.getByText('Waiting for 1 more player to join (2/3 players).')).toBeInTheDocument();
+    expect(screen.queryByText('All pilots are ready. Start when you are.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
   });
 
   it('disables Start Battle and lists players missing robot or start tile', async () => {

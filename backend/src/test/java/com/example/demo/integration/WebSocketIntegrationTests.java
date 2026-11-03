@@ -90,7 +90,7 @@ class WebSocketIntegrationTests extends IntegrationTestBase {
     }
 
     private String startedTwoPlayerGame(String hostToken, String guestToken) {
-        JsonNode room = post("/api/games", hostToken, Map.of("playerName", "Host")).json();
+        JsonNode room = post("/api/games", hostToken, Map.of("playerName", "Host", "maxPlayers", 2)).json();
         String gameId = room.get("gameId").asString();
         String mapId = room.get("mapId").asString();
         post("/api/games/join", guestToken, Map.of("roomCode", room.get("roomCode").asString(), "playerName", "Guest"));

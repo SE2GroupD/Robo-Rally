@@ -50,3 +50,13 @@ export function DiceIcon() {
     </svg>
   );
 }
+
+export function KickIcon() {
+  return (
+    <svg {...iconProps} className="h-3.5 w-3.5 shrink-0">
+      <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+      <path d="M10 17l-5-5 5-5" />
+      <path d="M5 12h11" />
+    </svg>
+  );
+}

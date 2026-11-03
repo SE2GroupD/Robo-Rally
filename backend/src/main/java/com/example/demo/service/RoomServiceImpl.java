@@ -1,7 +1,10 @@
 package com.example.demo.service;
 
+import com.example.demo.dto.PlayerKickedEvent;
+import com.example.demo.exception.PlayerKickedException;
 import com.example.demo.exception.RoomFullException;
 import com.example.demo.model.GameRoom;
+import com.example.demo.model.KickReason;
 import com.example.demo.model.Position;
 import com.example.demo.model.ReservedRobotName;
 import com.example.demo.model.RobotNamePool;
@@ -33,6 +36,8 @@ public class RoomServiceImpl implements RoomService {
     private final Map<UUID, Map<String, String>> suggestionsByGame = new HashMap<>();
     // Names already offered to each player, so suggestions do not repeat until the whole pool has been offered.
     private final Map<UUID, Map<String, Set<String>>> offeredByGame = new HashMap<>();
+    // Players the host kicked, with the reason (null for none), so their next room request can tell them why.
+    private final Map<UUID, Map<String, KickReason>> kickedByGame = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
     private static final String CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     // The six robots from the rulebook, one per seat, so a free default always exists.
@@ -127,6 +132,9 @@ public class RoomServiceImpl implements RoomService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This room has already started.");
         }
 
+        // A kicked player may join again; they are no longer marked as kicked.
+        kickedFor(room.gameId()).remove(playerId);
+
         // Idempotent join: If the player is already in the room, just return it.
         if (room.players().stream().anyMatch(p -> p.playerId().equals(playerId))) {
             return room;
@@ -153,6 +161,10 @@ public class RoomServiceImpl implements RoomService {
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room closed or not found."));
         if (playerId == null || room.players().stream().noneMatch(player -> player.playerId().equals(playerId))) {
+            var kicked = kickedByGame.getOrDefault(gameId, Map.of());
+            if (playerId != null && kicked.containsKey(playerId)) {
+                throw new PlayerKickedException(kicked.get(playerId));
+            }
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Player is not in this room.");
         }
         return room;
@@ -183,6 +195,11 @@ public class RoomServiceImpl implements RoomService {
             if (room.players().size() < 2) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "At least 2 players are required to start the battle.");
             }
+            int seats = Math.min(room.maxPlayers(), spawnPositions(room).size());
+            if (room.players().size() < seats) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "The room is set for " + seats + " players, only " + room.players().size() + " have joined.");
+            }
             boolean unready = room.players().stream()
                     .anyMatch(player -> player.avatarId() == null || player.startPosition() == null);
             if (unready) {
@@ -204,14 +221,45 @@ public class RoomServiceImpl implements RoomService {
             roomsByCode.remove(room.roomCode());
             suggestionsByGame.remove(gameId);
             offeredByGame.remove(gameId);
+            kickedByGame.remove(gameId);
         } else {
-            suggestionsFor(gameId).remove(playerId);
-            offeredByGame.computeIfAbsent(gameId, id -> new HashMap<>()).remove(playerId);
-            var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
-            GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers());
-            roomsByCode.put(room.roomCode(), updated);
-            publishRobotNames(updated);
+            removePlayer(room, playerId);
         }
+    }
+
+    /** Only the host can kick, in the lobby or mid-game, and never themselves. */
+    public synchronized GameRoom kickPlayer(UUID gameId, String hostId, String playerId, KickReason reason) {
+        GameRoom room = getRoom(gameId, hostId);
+        if (!room.hostPlayerId().equals(hostId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can kick players.");
+        }
+        if (hostId.equals(playerId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The host cannot kick themselves.");
+        }
+        // The player may have left while the host was choosing; there is nothing left to do.
+        if (room.players().stream().noneMatch(player -> player.playerId().equals(playerId))) {
+            return room;
+        }
+
+        kickedFor(gameId).put(playerId, reason);
+        GameRoom updated = removePlayer(room, playerId);
+        messagingTemplate.convertAndSend("/topic/room/" + gameId + "/kicked", new PlayerKickedEvent(playerId, reason));
+        return updated;
+    }
+
+    /** Frees the player's seat, robot and start tile, and tells the lobby their robot name is free. */
+    private GameRoom removePlayer(GameRoom room, String playerId) {
+        suggestionsFor(room.gameId()).remove(playerId);
+        offeredByGame.computeIfAbsent(room.gameId(), id -> new HashMap<>()).remove(playerId);
+        var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
+        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers());
+        roomsByCode.put(room.roomCode(), updated);
+        publishRobotNames(updated);
+        return updated;
+    }
+
+    private Map<String, KickReason> kickedFor(UUID gameId) {
+        return kickedByGame.computeIfAbsent(gameId, id -> new HashMap<>());
     }
 
 

@@ -22,7 +22,7 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
     @Test
     void twoPlayersSetUpAMatchAndPlayARound() {
         // --- Lobby: create and join by room code ---
-        Response created = post("/api/games", host, Map.of("playerName", "Host"));
+        Response created = post("/api/games", host, Map.of("playerName", "Host", "maxPlayers", 2));
         assertThat(created.status()).isEqualTo(201);
         JsonNode room = created.json();
         String gameId = room.get("gameId").asString();

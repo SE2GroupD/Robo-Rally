@@ -70,6 +70,7 @@ describe('authentication', () => {
     'selectRobot',
     'setRobotName',
     'suggestRobotName',
+    'kickPlayer',
     'leaveRoom',
   ] as const)('%s reports the service as unavailable when no API address is configured', async (name) => {
     const api = await loadApi('');
@@ -270,6 +271,42 @@ describe('room lifecycle', () => {
     await api.leaveRoom(room, { keepalive: true });
     expect(lastCall().url).toBe('https://api.test/api/games/g1/leave');
     expect(lastCall().init).toMatchObject({ keepalive: true, signal: undefined });
+  });
+
+  it('kicks a player with or without a reason', async () => {
+    const api = await loadApi();
+    reply(200, room);
+    await expect(api.kickPlayer(joined, 'p2', 'INACTIVE')).rejects.toThrow('Unexpected room response.');
+    reply(200, room);
+    await expect(api.kickPlayer(room, 'p2', 'INACTIVE')).resolves.toEqual(room);
+    expect(lastCall().url).toBe('https://api.test/api/games/g1/kick');
+    expect(lastCall().init.method).toBe('POST');
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ playerId: 'p2', reason: 'INACTIVE' });
+
+    reply(200, room);
+    await api.kickPlayer(room, 'p2', null);
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ playerId: 'p2', reason: null });
+
+    reply(409);
+    await expect(api.kickPlayer(room, 'p2', null)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('tells a kicked player why, and anyone else refused only the status', async () => {
+    const api = await loadApi();
+    const signal = new AbortController().signal;
+    reply(403, { error: 'KICKED', reason: 'NOT_READY' });
+    await expect(api.fetchRoom(joined, signal)).rejects.toEqual(new api.KickedError('NOT_READY'));
+    reply(403, { error: 'KICKED', reason: null });
+    await expect(api.fetchRoom(joined, signal)).rejects.toMatchObject({ status: 403, reason: null });
+    reply(403, { error: 'KICKED', reason: 42 });
+    await expect(api.fetchRoom(joined, signal)).rejects.toMatchObject({ reason: null });
+
+    reply(403, { error: 'FORBIDDEN' });
+    const refused = await api.fetchRoom(joined, signal).catch((cause) => cause);
+    expect(refused).not.toBeInstanceOf(api.KickedError);
+    expect(refused).toMatchObject({ status: 403 });
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 403, json: async () => Promise.reject(new SyntaxError('empty')) });
+    await expect(api.fetchRoom(joined, signal)).rejects.not.toBeInstanceOf(api.KickedError);
   });
 
   it('reports the HTTP status of failed room requests', async () => {

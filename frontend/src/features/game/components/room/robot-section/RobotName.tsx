@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../../../../../foundation/components/button/Button';
 import { AVATAR_MAP } from '../../../data/avatars';
 import { cn } from '../../../../../utils/cn';
@@ -30,10 +30,13 @@ export function RobotName({ robotName, avatarId, takenNames, error, disabled = f
   }
   const taken = takenNames.some((name) => name.toLowerCase() === draft.trim().toLowerCase());
   const length = draft.trim().length;
+  // Counts the player's own edits, so a suggestion that arrives after they typed does not overwrite their name.
+  const edits = useRef(0);
 
   async function pickRandomName() {
+    const editsAtRequest = edits.current;
     const suggestion = await onSuggest();
-    if (suggestion) setDraft(suggestion);
+    if (suggestion && edits.current === editsAtRequest) setDraft(suggestion);
   }
 
   return (
@@ -89,7 +92,10 @@ export function RobotName({ robotName, avatarId, takenNames, error, disabled = f
               aria-label="Robot name"
               value={draft}
               disabled={disabled}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                edits.current += 1;
+                setDraft(event.target.value);
+              }}
               aria-invalid={taken}
               aria-describedby={cn(error && 'robot-name-error', taken && 'robot-name-taken', 'robot-name-count')}
               className="w-full rounded-lg bg-black/45 px-3 py-2.5 pr-14 text-white ring-1 ring-white/10 transition-shadow focus:outline-none focus:ring-2 focus:ring-hazard"

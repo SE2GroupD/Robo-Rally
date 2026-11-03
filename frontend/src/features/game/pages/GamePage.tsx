@@ -19,6 +19,10 @@ import { useCheckpointBursts } from '../hooks/useCheckpointBursts';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
+import { KickedNotice } from '../components/room/kick-player/KickedNotice';
+import { KickPlayerDialog } from '../components/room/kick-player/KickPlayerDialog';
+import { GameStoppedDialog } from '../components/gameplay/GameStoppedDialog';
+import { useKickPlayer } from '../hooks/useKickPlayer';
 import { BattleIntro } from '../components/room/start-countdown/StartCountdown';
 import { Navigate } from 'react-router-dom';
 import { Button } from '../../../foundation/components/button/Button';
@@ -65,7 +69,11 @@ export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageP
 }
 
 function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: () => void }) {
-  const { room, busy, error, closed, leave } = useRoomSession({ initialRoom, onLeft });
+  const session = useRoomSession({ initialRoom, onLeft });
+  const { room, busy, error, closed, kicked, leave } = session;
+  const kick = useKickPlayer(session);
+  const [kickTargetId, setKickTargetId] = useState<string | null>(null);
+  const kickTarget = room.players.find((player) => player.playerId === kickTargetId);
   const started = room.status === 'STARTED';
   const { state, error: gameError } = useGameState(room.gameId, started && !closed);
   const { robots, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
@@ -116,6 +124,15 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
     };
   });
 
+  const raceOver = Boolean(state?.winner || state?.stopped);
+  const isHost = room.playerId === room.hostPlayerId;
+
+  if (kicked)
+    return (
+      <div className="flex flex-1 items-center justify-center p-4">
+        <KickedNotice reason={kicked.reason} onLeft={onLeft} />
+      </div>
+    );
   if (closed) return <RoomUnavailable onLeft={onLeft} />;
   return (
     <>
@@ -149,6 +166,17 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             {gameError}
           </p>
         )}
+        {state?.stopped && <GameStoppedDialog busy={busy} error={error} onLeave={leave} />}
+        {kickTarget && (
+          <KickPlayerDialog
+            player={kickTarget}
+            onCancel={() => setKickTargetId(null)}
+            onConfirm={(reason) => {
+              setKickTargetId(null);
+              void kick(kickTarget.playerId, reason);
+            }}
+          />
+        )}
         {results.results && (
           <MatchResultsDialog
             results={results.results}
@@ -180,9 +208,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
               {state?.layout?.name}
             </p>
           </div>
-          {state && !state.winner && (
-            <PhaseTrack phase={isReplaying || state.pendingChoices.length > 0 ? 'activate' : 'program'} />
-          )}
+          {state && !raceOver && <PhaseTrack phase={isReplaying || state.pendingChoices.length > 0 ? 'activate' : 'program'} />}
           {state && (
             <div className="min-w-0 max-w-md">
               <RoundStatus
@@ -221,14 +247,15 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                 winnerId={progressState?.winner?.playerId}
                 lockedInPlayerIds={state.lockedInPlayerIds}
                 readinessState={readinessState}
+                onKick={isHost && !raceOver ? setKickTargetId : undefined}
               />
             )}
           </aside>
           {state ? (
             <ProgrammingPhase
               roomId={room.gameId}
-              round={state.winner ? null : programmingRound}
-              completed={Boolean(state.winner) && !isReplaying}
+              round={raceOver ? null : programmingRound}
+              completed={raceOver && !isReplaying}
               onCardsLocked={() => sendReadyStatus(true)}
               activeRegister={playback?.registerNumber}
               pendingAction={myChoice && <RoutineChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}

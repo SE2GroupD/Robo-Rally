@@ -122,7 +122,7 @@ class RoomControllerTests {
 
         @Test
         void roomLifecycleEndpointsReturnUpdatedState() throws Exception {
-                var room = service.createRoom("Host", hostId);
+                var room = service.createRoom("Host", hostId, false, 2);
                 service.joinRoom(room.roomCode(), "Guest", guestId);
                 service.selectRobot(room.gameId(), hostId, 1);
                 service.selectRobot(room.gameId(), guestId, 2);
@@ -148,6 +148,50 @@ class RoomControllerTests {
 
                 mvc.perform(get("/api/games/" + room.gameId()))
                         .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void theHostKicksAGuestWhoIsThenToldWhy() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                service.joinRoom(room.roomCode(), "Guest", guestId);
+                currentMockSubject = hostId;
+
+                mvc.perform(post("/api/games/" + room.gameId() + "/kick").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"playerId\":\"" + guestId + "\",\"reason\":\"INACTIVE\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.players.length()").value(1))
+                        .andExpect(jsonPath("$.players[0].playerId").value(hostId));
+                // A kick mid-game takes the robot off the board as well.
+                verify(gameService).removePlayer(room.gameId(), guestId);
+
+                currentMockSubject = guestId;
+                mvc.perform(get("/api/games/" + room.gameId()))
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.error").value("KICKED"))
+                        .andExpect(jsonPath("$.reason").value("INACTIVE"));
+        }
+
+        @Test
+        void kickWithoutAReasonAndRejectsBadRequests() throws Exception {
+                var room = service.createRoom("Host", hostId);
+                service.joinRoom(room.roomCode(), "Guest", guestId);
+                currentMockSubject = hostId;
+                String kick = "/api/games/" + room.gameId() + "/kick";
+
+                for (String body : new String[] { "{}", "{\"playerId\":\" \"}", "{\"playerId\":\"" + guestId + "\",\"reason\":\"RUDE\"}" }) {
+                        mvc.perform(post(kick).contentType(MediaType.APPLICATION_JSON).content(body))
+                                .andExpect(status().isBadRequest());
+                }
+                mvc.perform(post(kick).contentType(MediaType.APPLICATION_JSON).content("{\"playerId\":\"" + hostId + "\"}"))
+                        .andExpect(status().isBadRequest());
+
+                mvc.perform(post(kick).contentType(MediaType.APPLICATION_JSON).content("{\"playerId\":\"" + guestId + "\"}"))
+                        .andExpect(status().isOk());
+                currentMockSubject = guestId;
+                mvc.perform(get("/api/games/" + room.gameId()))
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.error").value("KICKED"))
+                        .andExpect(jsonPath("$.reason").isEmpty());
         }
 
         @Test
