@@ -2,10 +2,11 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../App';
 import { createTestSocket } from '../fixtures/gameStream';
+import type * as GlobalSocket from '../../features/game/hooks/useGlobalSocket';
 
 let socket: ReturnType<typeof createTestSocket>;
 vi.mock('../../features/game/hooks/useGlobalSocket', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../features/game/hooks/useGlobalSocket')>()),
+  ...(await importOriginal<typeof GlobalSocket>()),
   useGlobalSocket: () => socket.client,
 }));
 import { MapLayout } from '../../features/game/components/map/MapLayout';
