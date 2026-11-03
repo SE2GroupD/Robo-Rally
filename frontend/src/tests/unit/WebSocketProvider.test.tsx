@@ -21,6 +21,7 @@ type FakeClient = {
   connectHeaders: Record<string, string>;
   onConnect: () => void;
   onDisconnect: () => void;
+  onWebSocketClose: () => void;
   activate: ReturnType<typeof vi.fn>;
   deactivate: ReturnType<typeof vi.fn>;
 };
@@ -88,78 +89,66 @@ describe('WebSocketProvider', () => {
   });
 });
 
-describe('useInGameSocket', () => {
-  function fakeStomp() {
-    const handlers: ((message: { body: string }) => void)[] = [];
-    const unsubscribe = vi.fn();
-    const client = {
-      connected: true,
-      subscribe: vi.fn((_destination: string, handler: (message: { body: string }) => void) => {
-        handlers.push(handler);
-        return { unsubscribe };
-      }),
-      publish: vi.fn(),
-    };
-    const deliver = (event: object) => act(() => handlers.forEach((handler) => handler({ body: JSON.stringify(event) })));
-    return { client, unsubscribe, deliver };
-  }
+it('clears unexpected disconnects and exposes the same client again after reconnect', () => {
+  signedIn('jwt-one');
+  render(
+    <WebSocketProvider>
+      <SocketState />
+    </WebSocketProvider>,
+  );
+  const client = lastClient();
+  act(() => client.onConnect());
+  act(() => client.onWebSocketClose());
+  expect(screen.getByRole('status', { name: 'Socket' })).toHaveTextContent('offline');
+  act(() => client.onConnect());
+  expect(screen.getByRole('status', { name: 'Socket' })).toHaveTextContent('connected');
+});
 
+it('replaces the socket on token renewal and ignores callbacks from the old connection', () => {
+  signedIn('jwt-one');
+  const { rerender } = render(
+    <WebSocketProvider>
+      <SocketState />
+    </WebSocketProvider>,
+  );
+  const old = lastClient();
+  act(() => old.onConnect());
+  signedIn('jwt-two');
+  rerender(
+    <WebSocketProvider>
+      <SocketState />
+    </WebSocketProvider>,
+  );
+  expect(old.deactivate).toHaveBeenCalled();
+  expect(screen.getByRole('status', { name: 'Socket' })).toHaveTextContent('offline');
+  const next = lastClient();
+  act(() => next.onConnect());
+  act(() => old.onWebSocketClose());
+  expect(screen.getByRole('status', { name: 'Socket' })).toHaveTextContent('connected');
+});
+
+describe('useInGameSocket', () => {
   function withClient(client: unknown) {
     return ({ children }: { children: ReactNode }) => (
       <WebSocketContext.Provider value={client as Client}>{children}</WebSocketContext.Provider>
     );
   }
-
-  it('records ready events broadcast for the game', () => {
-    const { client, deliver } = fakeStomp();
-    const { result } = renderHook(() => useInGameSocket('game-1', 'me', 1), { wrapper: withClient(client) });
-
-    expect(client.subscribe).toHaveBeenCalledWith('/topic/game/game-1/ready-status', expect.any(Function));
-    deliver({ playerId: 'rival', isReady: true });
-
-    expect(result.current.readinessState).toEqual({ rival: true });
-  });
-
-  it('publishes the local player as ready and shows it immediately', () => {
-    const { client } = fakeStomp();
-    const { result } = renderHook(() => useInGameSocket('game-1', 'me', 1), { wrapper: withClient(client) });
-
+  it('uses authoritative readiness and sends the displayed round without optimistic updates', () => {
+    const client = { connected: true, publish: vi.fn(), subscribe: vi.fn() };
+    const { result } = renderHook(() => useInGameSocket('game-1', 'me', 3, { rival: true }), { wrapper: withClient(client) });
     act(() => result.current.sendReadyStatus(true));
-
     expect(client.publish).toHaveBeenCalledWith({
       destination: '/app/game/game-1/player-ready',
-      body: JSON.stringify({ playerId: 'me', isReady: true }),
+      body: JSON.stringify({ playerId: 'me', isReady: true, expectedRound: 3 }),
     });
-    expect(result.current.readinessState).toEqual({ me: true });
-  });
-
-  it('clears readiness when a new round starts and unsubscribes on unmount', () => {
-    const { client, deliver, unsubscribe } = fakeStomp();
-    const { result, rerender, unmount } = renderHook(({ round }) => useInGameSocket('game-1', 'me', round), {
-      wrapper: withClient(client),
-      initialProps: { round: 1 },
-    });
-    deliver({ playerId: 'rival', isReady: true });
-
-    rerender({ round: 2 });
-    expect(result.current.readinessState).toEqual({});
-
-    unmount();
-    expect(unsubscribe).toHaveBeenCalled();
-  });
-
-  it('does nothing without a game or a connected socket', () => {
-    const { client } = fakeStomp();
-    const noGame = renderHook(() => useInGameSocket(undefined, 'me', 1), { wrapper: withClient(client) });
-    act(() => noGame.result.current.sendReadyStatus(true));
-
-    const offline = renderHook(() => useInGameSocket('game-1', 'me', 1), { wrapper: withClient(null) });
-    act(() => offline.result.current.sendReadyStatus(true));
-
+    expect(result.current.readinessState).toEqual({ rival: true });
     expect(client.subscribe).not.toHaveBeenCalled();
+  });
+  it('does not send commands while recovery is incomplete', () => {
+    const client = { connected: true, publish: vi.fn() };
+    const { result } = renderHook(() => useInGameSocket('game-1', 'me', 1, {}, false), { wrapper: withClient(client) });
+    act(() => result.current.sendReadyStatus(true));
     expect(client.publish).not.toHaveBeenCalled();
-    expect(noGame.result.current.readinessState).toEqual({});
-    expect(offline.result.current.readinessState).toEqual({});
   });
 });
 

@@ -95,7 +95,7 @@ it('limits selection to five and submits only that sequence', async () => {
   await user.click(handSlot(1).getByRole('button'));
   await user.click(screen.getByRole('button', { name: 'Ready' }));
   const expected = ['U_TURN', 'MOVE_1', 'MOVE_2', 'TURN_LEFT', 'POWER_UP'];
-  expect(submitProgramRegister).toHaveBeenCalledExactlyOnceWith('room', { registers: expected });
+  expect(submitProgramRegister).toHaveBeenCalledExactlyOnceWith('room', { registers: expected, expectedRound: 1 });
   expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
   expect(programSlot(1).getByRole('button')).toBeDisabled();
   await act(async () => finish());

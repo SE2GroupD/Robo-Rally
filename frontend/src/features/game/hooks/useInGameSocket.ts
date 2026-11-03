@@ -1,39 +1,23 @@
-import { useEffect, useState } from 'react';
 import { useGlobalSocket } from './useGlobalSocket';
 
-export function useInGameSocket(gameId: string | undefined, currentPlayerId: string, currentRound: number | undefined) {
-  const [readinessState, setReadinessState] = useState<Record<string, boolean>>({});
-  const [prevRound, setPrevRound] = useState(currentRound);
+const NO_READY_PLAYERS: Record<string, boolean> = {};
 
-  if (currentRound !== prevRound) {
-    setPrevRound(currentRound);
-    setReadinessState({});
-  }
-
+/** Readiness is server-owned; this hook only sends commands for the displayed round. */
+export function useInGameSocket(
+  gameId: string | undefined,
+  currentPlayerId: string,
+  currentRound: number | undefined,
+  readinessState: Record<string, boolean> = NO_READY_PLAYERS,
+  enabled = true,
+) {
   const client = useGlobalSocket();
-
-  useEffect(() => {
-    if (!gameId || !client?.connected) return;
-
-    const subscription = client.subscribe(`/topic/game/${gameId}/ready-status`, (message) => {
-      const event = JSON.parse(message.body);
-      setReadinessState((prev) => ({ ...prev, [event.playerId]: event.isReady }));
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [gameId, client]);
-
   const sendReadyStatus = (isReady: boolean) => {
-    if (client?.connected && gameId) {
+    if (enabled && client?.connected && gameId && currentRound !== undefined) {
       client.publish({
         destination: `/app/game/${gameId}/player-ready`,
-        body: JSON.stringify({ playerId: currentPlayerId, isReady }),
+        body: JSON.stringify({ playerId: currentPlayerId, isReady, expectedRound: currentRound }),
       });
-      setReadinessState((prev) => ({ ...prev, [currentPlayerId]: isReady }));
     }
   };
-
   return { readinessState, sendReadyStatus };
 }

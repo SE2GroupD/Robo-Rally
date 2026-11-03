@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchPlayerHand, submitProgramRegister } from '../api/gameApi';
+import type { RecoveredHand } from '../types/GameRecoveryResponse';
+import type { PlayerHandDto } from '../types/PlayerHandDto';
 import type { CardType } from '../types/CardType';
 
 interface SelectedCard {
@@ -16,43 +18,72 @@ function emptySelection() {
 
 /**
  * `round` is the round being programmed (null = not ready, e.g. a replay is
- * playing). The hand is refetched whenever it changes, which is how a new
- * hand appears after each round resolves.
+ * playing). Live games supply an atomic recovered hand; standalone consumers
+ * can omit it to fetch their hand when the room or round changes.
  */
-export function useProgramming(roomId: string, round: number | null) {
+export function useProgramming(
+  roomId: string,
+  round: number | null,
+  recovered?: RecoveredHand | null,
+  enabled = true,
+  onSettled?: () => void,
+) {
   const [selection, setSelection] = useState(emptySelection);
   const [isLockedIn, setIsLockedIn] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const operationKey = `${roomId}/${round}`;
+  const [submission, setSubmission] = useState({ key: '', pending: false });
+  const isSubmitting = submission.key === operationKey && submission.pending;
   const submissionPending = useRef(false);
+  const generation = useRef(operationKey);
+  const [error, setError] = useState('');
+  const recoveredKey = recovered === undefined ? undefined : JSON.stringify(recovered);
   const [drawPileCount, setDrawPileCount] = useState(0);
   const [discardPileCount, setDiscardPileCount] = useState(0);
 
   useEffect(() => {
     if (round === null) return;
     let active = true;
-    fetchPlayerHand(roomId)
-      .then((data) => {
-        if (!active) return;
-        setIsLockedIn(data.isLockedIn);
-        const newHand = Array.from({ length: 9 }, (_, index) => data.cards[index] ?? null);
-        const newRegisters = Array.from({ length: 5 }, (_, index) => {
-          const card = data.lockedRegisters[index];
-          // handIndex -1: locked cards can't be returned to the hand anyway
-          return card ? { card, handIndex: -1 } : null;
-        });
-        setSelection({ hand: newHand, registers: newRegisters });
-        setDrawPileCount(data.drawPileCount);
-        setDiscardPileCount(data.discardPileCount);
-      })
-      .catch((err) => {
-        if (active) console.error(err);
+    function install(data: PlayerHandDto) {
+      if (!active) return;
+      setError('');
+      setIsLockedIn(data.isLockedIn);
+      const newHand = Array.from({ length: 9 }, (_, index) => data.cards[index] ?? null);
+      const newRegisters = Array.from({ length: 5 }, (_, index) => {
+        const card = data.lockedRegisters[index];
+        // handIndex -1: locked cards can't be returned to the hand anyway
+        return card ? { card, handIndex: -1 } : null;
       });
+      setSelection({ hand: newHand, registers: newRegisters });
+      setDrawPileCount(data.drawPileCount);
+      setDiscardPileCount(data.discardPileCount);
+    }
+    if (recoveredKey !== undefined) {
+      const snapshot: RecoveredHand | null = JSON.parse(recoveredKey);
+      if (snapshot?.round === round) install(snapshot.hand);
+    } else {
+      void fetchPlayerHand(roomId)
+        .then(install)
+        .catch((err) => {
+          if (active) {
+            console.error(err);
+            setError('Could not load your hand.');
+          }
+        });
+    }
     return () => {
       active = false;
     };
-  }, [roomId, round]);
+  }, [roomId, round, recoveredKey]);
 
-  const locked = isLockedIn || round === null;
+  useEffect(() => {
+    generation.current = operationKey;
+    submissionPending.current = false;
+    return () => {
+      generation.current = '';
+    };
+  }, [operationKey]);
+
+  const locked = isLockedIn || round === null || !enabled || (recovered !== undefined && recovered?.round !== round);
 
   const placeCardInRegister = (handIndex: number) => {
     if (locked || submissionPending.current) return;
@@ -93,24 +124,34 @@ export function useProgramming(roomId: string, round: number | null) {
   };
 
   const submitProgram = async () => {
-    if (locked || submissionPending.current) return;
+    if (locked || submissionPending.current) return false;
     const cards = selection.registers.flatMap((slot) => (slot ? [slot.card] : []));
-    if (cards.length !== 5) return;
+    if (cards.length !== 5) return false;
+    const version = generation.current;
+    setError('');
     submissionPending.current = true;
-    setIsSubmitting(true);
+    setSubmission({ key: operationKey, pending: true });
     try {
-      await submitProgramRegister(roomId, { registers: cards });
-      setIsLockedIn(true); // the server decides when the round resolves; the poll picks it up
+      await submitProgramRegister(roomId, { registers: cards, expectedRound: round! });
+      if (version !== generation.current) return false;
+      setIsLockedIn(true);
+      return true;
     } catch (err) {
       console.error(err);
       console.warn('Failed to lock in registers.');
+      if (version === generation.current) setError('Could not lock your program. Refreshing the game…');
+      return false;
     } finally {
-      submissionPending.current = false;
-      setIsSubmitting(false);
+      if (version === generation.current) {
+        submissionPending.current = false;
+        setSubmission({ key: operationKey, pending: false });
+        onSettled?.();
+      }
     }
   };
 
   return {
+    error,
     hand: selection.hand,
     registers: selection.registers.map((slot) => slot?.card ?? null),
     isLockedIn: locked,

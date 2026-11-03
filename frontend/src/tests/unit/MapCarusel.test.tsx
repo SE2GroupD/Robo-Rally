@@ -1,15 +1,19 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import type * as GameApi from '../../features/game/api/gameApi';
 import { fetchBoardState } from '../../features/game/api/gameApi';
 import { MapCarusel } from '../../features/game/components/room/map-selection/MapCarusel';
 import { useGameState } from '../../features/game/hooks/useGameState';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 
-vi.mock('../../features/game/api/gameApi', async (original) => ({
-  ...(await original<typeof GameApi>()),
-  fetchBoardState: vi.fn(),
-}));
+vi.mock('../../features/game/api/gameApi', async () => {
+  const { createGameApiMock } = await import('../fixtures/gameStream');
+  return createGameApiMock({});
+});
+vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
+  const { createTestSocket } = await import('../fixtures/gameStream');
+  const { client } = createTestSocket();
+  return { useGlobalSocket: () => client };
+});
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
 
 const maps = ['alpha', 'bravo', 'charlie'].map((id) => ({ ...defaultMapLayout, id, name: id.toUpperCase() }));
@@ -73,7 +77,7 @@ describe('MapCarusel', () => {
 });
 
 describe('useGameState', () => {
-  it('reports a failed poll and recovers on the next one', async () => {
+  it('retries a failed snapshot and stops retrying after recovery', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(fetchBoardState)
       .mockRejectedValueOnce(new Error('offline'))
@@ -82,7 +86,7 @@ describe('useGameState', () => {
 
     await waitFor(() => expect(result.current.error).toBe('Unable to refresh the game. Reconnecting…'));
     await vi.advanceTimersByTimeAsync(1000);
-    await waitFor(() => expect(result.current.state).toEqual({ round: 2 }));
+    await waitFor(() => expect(result.current.state).toMatchObject({ round: 2 }));
     expect(result.current.error).toBe('');
     unmount();
     vi.useRealTimers();
@@ -94,6 +98,7 @@ describe('useGameState', () => {
     const { result, rerender } = renderHook((props: { enabled: boolean }) => useGameState('g1', props.enabled), {
       initialProps: { enabled: true },
     });
+    await waitFor(() => expect(fetchBoardState).toHaveBeenCalled());
     rerender({ enabled: false });
     fail(new Error('aborted'));
     await Promise.resolve();

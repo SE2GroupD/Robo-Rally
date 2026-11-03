@@ -75,7 +75,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   const [kickTargetId, setKickTargetId] = useState<string | null>(null);
   const kickTarget = room.players.find((player) => player.playerId === kickTargetId);
   const started = room.status === 'STARTED';
-  const { state, error: gameError } = useGameState(room.gameId, started && !closed);
+  const { state, hand, synchronized, unavailable, refresh, error: gameError } = useGameState(room.gameId, started && !closed);
   const { robots, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
   const celebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const showResultsRef = useRef<HTMLButtonElement>(null);
@@ -85,6 +85,8 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
     started && !closed ? room.gameId : undefined,
     room.playerId,
     state?.round,
+    state?.readyPlayers,
+    synchronized,
   );
 
   // The countdown's "Are you ready?" stays up in the dark until the board is fully drawn; then "GO!" answers it
@@ -133,7 +135,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
         <KickedNotice reason={kicked.reason} onLeft={onLeft} />
       </div>
     );
-  if (closed) return <RoomUnavailable onLeft={onLeft} />;
+  if (closed || unavailable) return <RoomUnavailable onLeft={onLeft} />;
   return (
     <>
       {!introGone && <BattleIntro ready={boardShown || waitedTooLong || Boolean(error || gameError)} onGo={reveal} />}
@@ -256,9 +258,23 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
               roomId={room.gameId}
               round={raceOver ? null : programmingRound}
               completed={raceOver && !isReplaying}
+              recoveredHand={hand ?? null}
+              synchronized={synchronized}
+              onSettled={refresh}
               onCardsLocked={() => sendReadyStatus(true)}
               activeRegister={playback?.registerNumber}
-              pendingAction={myChoice && <RoutineChoice key={myChoice.registerNumber} roomId={room.gameId} choice={myChoice} />}
+              pendingAction={
+                myChoice && (
+                  <RoutineChoice
+                    key={`${state.round}/${myChoice.registerNumber}`}
+                    roomId={room.gameId}
+                    choice={myChoice}
+                    expectedRound={state.round}
+                    disabled={!synchronized}
+                    onSettled={refresh}
+                  />
+                )
+              }
               board={
                 <Map
                   layout={state.layout}

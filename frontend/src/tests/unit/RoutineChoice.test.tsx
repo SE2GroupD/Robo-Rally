@@ -24,7 +24,7 @@ it('offers the three turns and sends the one the player picks', async () => {
   expect(screen.getByText('Weasel Routine · Register 3')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Turn Right' }));
 
-  expect(submitChoice).toHaveBeenCalledWith('game-1', 'TURN_RIGHT');
+  expect(submitChoice).toHaveBeenCalledWith('game-1', 'TURN_RIGHT', undefined);
   // Stays disabled until the round moves on and the prompt goes away.
   expect(screen.getByText('Sending your choice…')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'U-Turn' })).toBeDisabled();
@@ -39,7 +39,7 @@ it('lets the player try again when the choice could not be sent', async () => {
   expect(screen.getByRole('button', { name: 'Turn Left' })).toBeEnabled();
 
   await userEvent.click(screen.getByRole('button', { name: 'U-Turn' }));
-  expect(submitChoice).toHaveBeenLastCalledWith('game-1', 'U_TURN');
+  expect(submitChoice).toHaveBeenLastCalledWith('game-1', 'U_TURN', undefined);
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
@@ -67,5 +67,5 @@ it('offers the seven Sandbox Routine actions with the card from the rulebook', a
   ]);
 
   await userEvent.click(screen.getByRole('button', { name: 'Move 2' }));
-  expect(submitChoice).toHaveBeenCalledWith('game-1', 'MOVE_2');
+  expect(submitChoice).toHaveBeenCalledWith('game-1', 'MOVE_2', undefined);
 });

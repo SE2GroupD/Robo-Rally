@@ -48,7 +48,7 @@ GameSession stores immutable RoundReplay domain values. RoundReplayMapper create
 the existing RoundReplayResponse at the API boundary. Domain packages no longer
 import Spring, Jackson or API classes. Room application services still contain
 transport-specific room errors for compatibility. These require a separate error-boundary cleanup; game use cases no longer import API types.
-The backend now publishes full public game snapshots. The frontend still uses REST reads/polling; consuming revisioned snapshots and removing polling remain step 7.
+The backend publishes full public game snapshots. The frontend consumes revisioned game updates and recovers its private hand through authenticated snapshots. Room/lobby polling remains because room metadata has no revisioned stream.
 
 ### Changes delivered so far
 
@@ -73,7 +73,7 @@ The backend now publishes full public game snapshots. The frontend still uses RE
 
 Publication is currently best effort, not atomic with the state update. Failure
 does not roll back accepted state. Concurrent notifications may arrive out of
-order. Revisioned game snapshots now support reconciliation; frontend adoption remains step 7.
+order. Revisioned game snapshots support reconciliation in the frontend.
 Step 5 captures immutable notification data during the operation and publishes only
 after the outermost successful operation releases its lock. Publisher failures are
 logged individually and do not fail accepted commands or prevent later notifications.
@@ -476,10 +476,10 @@ while waiting for an interactive choice or after the match stops.
 Register, choice and ready commands accept an optional expectedRound. A supplied
 round must match the session before mutation, otherwise the command is rejected
 without publishing or advancing the revision. Existing clients may omit it for
-compatibility and therefore do not gain stale-round protection until step 7.
+compatibility. The current frontend supplies expectedRound for these commands.
 This is not general command deduplication or same-round optimistic concurrency.
 
-Reconnect protocol for step 7:
+Implemented frontend reconnect protocol:
 1. Connect with a valid token; subscribe to state-update with a unique STOMP receipt
    header and buffer received state messages.
 2. Wait for the matching RECEIPT. StompSubscriptionReceiptInterceptor emits it only
@@ -488,12 +488,15 @@ Reconnect protocol for step 7:
 3. Fetch the authenticated /snapshot, install its state and private hand, then apply
    buffered state updates with strictly newer revisions. Ignore duplicates and older
    revisions. Refetch /snapshot on a revision gap to recover the private hand too.
-4. Repeat after disconnect or token renewal. Treat 403/404 as loss of room access.
+4. Repeat after disconnect or token renewal. Treat 401/403/404 as loss of game access.
 
 Spring preserves broker publication order per connection, but concurrent application
 operations may publish in a different order after unlocking. Revisions, not arrival
 order, decide which snapshot is current. WebSockets remain best-effort delivery;
-keep polling until the frontend recovery flow is verified end to end.
+the frontend recovers on reconnect, revision gaps, focus, online events and completed
+commands. Failed snapshots retry, but healthy game state is no longer polled.
+Commands remain disabled until subscription and private-state recovery complete.
+Room membership and public-room listings retain their existing polling.
 
 The transport wiring follows Spring's [token authentication guidance](https://docs.spring.io/spring-framework/reference/web/websocket/stomp/authentication-token-based.html)
 and [message ordering guidance](https://docs.spring.io/spring-framework/reference/web/websocket/stomp/ordered-messages.html).
@@ -508,9 +511,9 @@ and [message ordering guidance](https://docs.spring.io/spring-framework/referenc
 | 4 — complete | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
 | 5 — complete | Introduce shared per-room coordination | Start/leave/kick/submit and lazy-creation/close races tested; no publication under locks; publisher failures cannot interrupt cleanup; public metadata removed on close |
 | 6 — complete (backend) | Add authorized revisioned live updates | Destination authorization, revocation/expiry, delayed revisions, private snapshots and receipt-confirmed reconnect tested |
-| 7 | Migrate frontend away from polling | Reconnect and gap recovery pass end to end before polling removal |
+| 7 — complete (game state) | Consume revisioned game updates | Receipt-confirmed recovery, stale-update rejection and private-hand restoration tested; game polling removed; room polling retained |
 
-The initial fixes, steps 2–6 and the naming standardization pass are delivered. The Spring layer package organization is also complete. Step 7 remains future work. Keep each later step independently reviewable and
+The initial fixes, steps 2–7 and the naming standardization pass are delivered. The Spring layer package organization is also complete. Keep each later step independently reviewable and
 preserve compatibility until an explicitly coordinated contract migration.
 
 Additional follow-up criteria from the backend audit:
@@ -550,8 +553,13 @@ revocation across rejoin (including fresh subscriptions on the same connection),
 token expiry, terminal kick delivery, private-hand isolation,
 stale-round rejection, delayed publication revisions, and snapshots during pending
 choices. Real SockJS/STOMP tests verify subscription receipts, kick revocation and
-reconnect snapshots. Step 7 must verify client duplicate/out-of-order handling and
-recovery end to end before removing polling. Preserve existing checkpoint, priority,
+reconnect snapshots. Step 7 adds client tests for subscription receipts, buffered
+updates, duplicate/out-of-order rejection, gaps, reconnects, private-hand refresh,
+terminal access errors, token renewal and stale asynchronous work. A local two-player
+browser harness using the real frontend hooks and Spring backend verified recovery
+of a locked program and pending choice after disconnect, recovery after a dropped
+revision, and no snapshot requests while idle. Existing component tests cover the
+GamePage integration. Preserve existing checkpoint, priority,
 movement, training and interactive-card regression tests.
 
 Review this document alongside code: update class mappings and clearly mark

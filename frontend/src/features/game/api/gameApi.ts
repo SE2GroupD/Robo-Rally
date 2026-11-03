@@ -1,3 +1,4 @@
+import type { GameRecoveryResponse } from '../types/GameRecoveryResponse';
 import { validateMapLayout } from '../data/boardGeometry';
 import type { MapLayoutData } from '../types/MapLayout';
 import { type BoardStateDto } from '../types/GameStateDto';
@@ -34,7 +35,7 @@ export async function submitProgramRegister(roomId: string, payload: ProgramRegi
   if (!response.ok) throw new Error('Failed to submit registers');
 }
 
-export async function submitChoice(roomId: string, choice: CardType): Promise<void> {
+export async function submitChoice(roomId: string, choice: CardType, expectedRound?: number): Promise<void> {
   const token = await getValidToken();
 
   const response = await fetch(`${API_BASE_URL}/game/${roomId}/choice`, {
@@ -43,7 +44,7 @@ export async function submitChoice(roomId: string, choice: CardType): Promise<vo
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ choice }),
+    body: JSON.stringify({ choice, ...(expectedRound === undefined ? {} : { expectedRound }) }),
   });
 
   if (!response.ok) throw new Error('Failed to submit choice');
@@ -75,4 +76,15 @@ export async function fetchMaps(signal?: AbortSignal): Promise<MapLayoutData[]> 
   }
 
   return maps;
+}
+
+/** Public state and the authenticated player's hand captured at the same revision. */
+export async function fetchGameSnapshot(gameId: string, signal?: AbortSignal): Promise<GameRecoveryResponse> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(gameId)}/snapshot`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new RoomRequestError('Game snapshot request failed.', response.status);
+  return response.json();
 }
