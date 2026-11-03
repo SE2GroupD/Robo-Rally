@@ -1,5 +1,7 @@
 package com.example.demo.maps.infrastructure;
 
+import com.example.demo.config.BoardJson;
+
 import com.example.demo.maps.domain.definition.CatalogDefinitions;
 
 import com.example.demo.maps.domain.MapDefinitionValidator;
@@ -119,7 +121,7 @@ class MapResourceTests {
 
     @Test
     void sharedTileModelsStillAcceptUnknownLegacyProperties() {
-        var mapper = com.example.demo.config.BoardJson.configure(tools.jackson.databind.json.JsonMapper.builder(), false)
+        var mapper = BoardJson.configure(tools.jackson.databind.json.JsonMapper.builder(), false)
                 .disable(tools.jackson.databind.DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                 .enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();

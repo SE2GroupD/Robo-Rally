@@ -1,10 +1,13 @@
 package com.example.demo.game.domain;
 
+import com.example.demo.support.TestBackend;
+
+import com.example.demo.game.infrastructure.InMemoryGameSessionRepository;
+
 import com.example.demo.game.application.GameEventPublisher;
 
-import com.example.demo.game.application.GameServiceImpl;
+import com.example.demo.game.application.GameApplicationService;
 import com.example.demo.maps.application.MapLayoutService;
-import com.example.demo.room.application.RoomServiceImpl;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -68,12 +71,12 @@ class RiskyCrossingTests {
     @Test
     void catalogSelectionStartsTheActualCourseAndRequiresCheckpointsInOrder() {
         var catalog = new MapLayoutService();
-        var rooms = new RoomServiceImpl(catalog);
+        var rooms = TestBackend.rooms(catalog);
         var room = rooms.createRoom("Pilot", "pilot", true);
         rooms.selectMap(room.gameId(), "pilot", "risky-crossing");
         rooms.startRoom(room.gameId(), "pilot");
 
-        var state = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class)).getBoardState(room.gameId(), "pilot");
+        var state = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine()).getBoardState(room.gameId(), "pilot");
         assertEquals(new MapLayoutService().getLayout("risky-crossing"), state.layout());
         assertEquals(1, state.robots().getFirst().x());
         assertEquals(1, state.robots().getFirst().y());

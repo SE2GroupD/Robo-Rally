@@ -61,7 +61,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                         try {
                             // Validate the token using your existing Nimbus decoder
                             Jwt jwt = jwtDecoder.decode(token);
-                            
+
                             // Attach the authenticated user to the WebSocket session
                             JwtAuthenticationToken authentication = new JwtAuthenticationToken(jwt);
                             accessor.setUser(authentication);

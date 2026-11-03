@@ -1,8 +1,12 @@
 package com.example.demo.game.application;
 
+import com.example.demo.game.infrastructure.InMemoryGameSessionRepository;
+
+import com.example.demo.game.domain.GameEngine;
+
 import com.example.demo.room.application.RoomService;
 
-import com.example.demo.game.api.ProgramRegisterDto;
+import com.example.demo.game.application.ProgramSubmission;
 import com.example.demo.game.domain.GameBoard;
 import com.example.demo.game.domain.GameSession;
 import com.example.demo.game.domain.CardType;
@@ -19,9 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -33,10 +35,10 @@ class GameServiceWinnerTest {
 
     private final UUID gameId = UUID.randomUUID();
     private final String playerId = "pilot";
-    private final ProgramRegisterDto program = new ProgramRegisterDto(List.of(
+    private final ProgramSubmission program = new ProgramSubmission(List.of(
             CardType.POWER_UP, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1));
 
-    private GameServiceImpl gameOn(GameBoard board) {
+    private GameApplicationService gameOn(GameBoard board) {
         RoomService rooms = mock(RoomService.class);
         GameRoom room = new GameRoom(gameId, "ABC234", playerId,
                 List.of(new RoomPlayer(playerId, "Pilot", 3)), RoomStatus.STARTED);
@@ -44,8 +46,8 @@ class GameServiceWinnerTest {
         GameSession session = new GameSession(board);
         session.addPlayer(playerId, new Position(0, 0), Direction.EAST);
         session.getDeck(playerId).getCurrentHand().addAll(program.registers());
-        GameServiceImpl games = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class));
-        ReflectionTestUtils.setField(games, "sessions", new ConcurrentHashMap<>(Map.of(gameId, session)));
+        GameApplicationService games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine());
+        ((GameSessionRepository) ReflectionTestUtils.getField(games, "sessions")).save(gameId, session);
         return games;
     }
 
@@ -53,7 +55,7 @@ class GameServiceWinnerTest {
     void finalCheckpointIsClaimedAfterGearsAndStopsLaterRegistersAndProgramming() {
         Tile checkpoint = new Tile(0, 0, false, null, false, false,
                 GearRotation.CLOCKWISE, null, 1, null);
-        GameServiceImpl games = gameOn(new GameBoard(5, 1, List.of(checkpoint), List.of()));
+        GameApplicationService games = gameOn(new GameBoard(5, 1, List.of(checkpoint), List.of()));
 
         games.submitPlayerRegisters(gameId, playerId, program);
 
@@ -72,7 +74,7 @@ class GameServiceWinnerTest {
     void conveyorMovingRobotOffCheckpointPreventsPrematureWin() {
         Tile checkpoint = new Tile(0, 0, false, null, false, false,
                 null, new Conveyor(Direction.EAST), 1, null);
-        GameServiceImpl games = gameOn(new GameBoard(6, 1, List.of(checkpoint), List.of()));
+        GameApplicationService games = gameOn(new GameBoard(6, 1, List.of(checkpoint), List.of()));
 
         games.submitPlayerRegisters(gameId, playerId, program);
 
@@ -85,7 +87,7 @@ class GameServiceWinnerTest {
 
     @Test
     void conveyorCanCarryRobotOntoFinalCheckpoint() {
-        GameServiceImpl games = gameOn(new GameBoard(6, 1, List.of(
+        GameApplicationService games = gameOn(new GameBoard(6, 1, List.of(
                 Tile.conveyorTile(0, 0, new Conveyor(Direction.EAST)),
                 Tile.checkpoint(1, 0, 1)), List.of()));
 

@@ -1,7 +1,12 @@
 package com.example.demo.game.application;
 
+import com.example.demo.support.TestBackend;
+
+import com.example.demo.game.infrastructure.InMemoryGameSessionRepository;
+
+import com.example.demo.game.domain.GameEngine;
+
 import com.example.demo.maps.application.MapLayoutService;
-import com.example.demo.room.application.RoomServiceImpl;
 
 import com.example.demo.game.domain.GameBoard;
 import com.example.demo.game.domain.Direction;
@@ -15,9 +20,9 @@ class TrainingMapTests {
 
     @Test
     void trainingAndNewMultiplayerRoomsUseDefaultLayout() {
-        var rooms = new RoomServiceImpl();
+        var rooms = TestBackend.rooms();
         var layouts = new MapLayoutService();
-        var games = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class));
+        var games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine());
         var training = rooms.createRoom("Pilot", "pilot", true);
 
         assertThrows(ResponseStatusException.class, () -> rooms.joinRoom(training.roomCode(), "Guest", "guest"));

@@ -1,11 +1,15 @@
 package com.example.demo.game.application;
 
+import com.example.demo.game.infrastructure.InMemoryGameSessionRepository;
+
+import com.example.demo.game.domain.GameEngine;
+
 import com.example.demo.room.application.RoomService;
 
-import com.example.demo.game.api.AntennaDto;
-import com.example.demo.game.api.BoardStateDto;
-import com.example.demo.game.api.ProgramRegisterDto;
-import com.example.demo.game.api.RobotStepDto;
+import com.example.demo.game.application.AntennaView;
+import com.example.demo.game.application.GameStateView;
+import com.example.demo.game.application.ProgramSubmission;
+import com.example.demo.game.domain.RobotActionSnapshot;
 import com.example.demo.game.domain.GameBoard;
 import com.example.demo.game.domain.GameSession;
 import com.example.demo.game.domain.CardType;
@@ -20,9 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
@@ -32,9 +34,9 @@ import static org.mockito.Mockito.when;
 class GameServicePriorityTests {
 
     private final UUID gameId = UUID.randomUUID();
-    private final ProgramRegisterDto moveOne = new ProgramRegisterDto(List.of(
+    private final ProgramSubmission moveOne = new ProgramSubmission(List.of(
             CardType.MOVE_1, CardType.POWER_UP, CardType.POWER_UP, CardType.POWER_UP, CardType.POWER_UP));
-    private GameServiceImpl games;
+    private GameApplicationService games;
 
     @BeforeEach
     void setUp() {
@@ -50,8 +52,8 @@ class GameServicePriorityTests {
         session.getDeck("host").getCurrentHand().addAll(moveOne.registers());
         session.getDeck("guest").getCurrentHand().addAll(moveOne.registers());
 
-        games = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class));
-        ReflectionTestUtils.setField(games, "sessions", new ConcurrentHashMap<>(Map.of(gameId, session)));
+        games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine());
+        ((GameSessionRepository) ReflectionTestUtils.getField(games, "sessions")).save(gameId, session);
     }
 
     @Test
@@ -59,16 +61,16 @@ class GameServicePriorityTests {
         games.submitPlayerRegisters(gameId, "host", moveOne);
         games.submitPlayerRegisters(gameId, "guest", moveOne);
 
-        BoardStateDto state = games.getBoardState(gameId, "host");
+        GameStateView state = games.getBoardState(gameId, "host");
         List<String> register1 = state.lastResolution().steps().getFirst()   // register 1
                 .phases().getFirst()                                          // its CARD phase
-                .robots().stream().map(RobotStepDto::playerId).toList();
+                .robots().stream().map(RobotActionSnapshot::playerId).toList();
 
         assertEquals(List.of("guest", "host"), register1);
     }
 
     @Test
     void theBoardStateTellsTheFrontendWhereTheAntennaIsAndWhichWayItFaces() {
-        assertEquals(new AntennaDto(0, 4, Direction.EAST), games.getBoardState(gameId, "host").antenna());
+        assertEquals(new AntennaView(0, 4, Direction.EAST), games.getBoardState(gameId, "host").antenna());
     }
 }

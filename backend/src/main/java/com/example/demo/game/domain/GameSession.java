@@ -10,7 +10,7 @@ import java.util.stream.IntStream;
 /**
  * Live state of one started room: board, robots, each player's deck, the
  * registers submitted this round, and the last round's replay.
- * NOT thread-safe on its own: GameServiceImpl synchronizes on the session
+ * NOT thread-safe on its own: GameApplicationService synchronizes on the session
  * for every read/write, so there is one lock per game.
  */
 public class GameSession {

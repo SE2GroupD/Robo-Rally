@@ -1,7 +1,17 @@
 package com.example.demo.room.application;
 
+import com.example.demo.support.TestBackend;
+
+import com.example.demo.room.domain.RoomFullException;
+
+import com.example.demo.maps.domain.MapLayout;
+
+import com.example.demo.game.infrastructure.InMemoryGameSessionRepository;
+
+import com.example.demo.game.domain.GameEngine;
+
 import com.example.demo.game.application.GameEventPublisher;
-import com.example.demo.game.application.GameServiceImpl;
+import com.example.demo.game.application.GameApplicationService;
 import com.example.demo.maps.application.MapLayoutService;
 
 import com.example.demo.game.domain.Position;
@@ -18,7 +28,7 @@ class StartSelectionTests {
 
     @Test
     void reservationsAreExclusiveReleasedAndUsedInGameplay() throws Exception {
-        var rooms = new RoomServiceImpl();
+        var rooms = TestBackend.rooms();
         var room = rooms.createRoom("Host", "host", false, 2);
         rooms.joinRoom(room.roomCode(), "Guest", "guest");
         var position = new Position(1, 8);
@@ -43,7 +53,7 @@ class StartSelectionTests {
         assertEquals(position, started.players().getLast().startPosition());
         assertEquals(started, rooms.startRoom(room.gameId(), "host"));
 
-        var state = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class)).getBoardState(room.gameId(), "guest");
+        var state = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine()).getBoardState(room.gameId(), "guest");
         var guest = state.robots().stream().filter(robot -> robot.playerId().equals("guest")).findFirst().orElseThrow();
         assertEquals(position.x(), guest.x());
         assertEquals(position.y(), guest.y());
@@ -54,7 +64,7 @@ class StartSelectionTests {
 
     @Test
     void validatesMembershipPositionsMapAndCapacity() {
-        var rooms = new RoomServiceImpl();
+        var rooms = TestBackend.rooms();
         var room = rooms.createRoom("Host", "host");
         rooms.joinRoom(room.roomCode(), "Guest", "guest");
 
@@ -76,7 +86,7 @@ class StartSelectionTests {
             rooms.selectStart(room.gameId(), "p" + i, otherSpawns.get(i), room.mapId());
         }
         rooms.selectRobot(room.gameId(), "host", 1);
-        assertThrows(com.example.demo.room.domain.RoomFullException.class, () -> rooms.joinRoom(room.roomCode(), "Seventh", "extra"));
+        assertThrows(RoomFullException.class, () -> rooms.joinRoom(room.roomCode(), "Seventh", "extra"));
         var started = rooms.startRoom(room.gameId(), "host");
         assertEquals(6, started.players().stream().map(player -> player.startPosition()).distinct().count());
     }
@@ -84,14 +94,14 @@ class StartSelectionTests {
     @Test
     void changingMapClearsReservationsAndChangesThePlayedLayout() {
         var original = new MapLayoutService().getDefaultLayout();
-        var alternate = new com.example.demo.maps.domain.MapLayout("test-map", "Test map", original.boards());
+        var alternate = new MapLayout("test-map", "Test map", original.boards());
         var catalog = new MapLayoutService() {
             @Override
-            public com.example.demo.maps.domain.MapLayout getLayout(String id) {
+            public MapLayout getLayout(String id) {
                 return "test-map".equals(id) ? alternate : super.getLayout(id);
             }
         };
-        var rooms = new RoomServiceImpl(catalog);
+        var rooms = TestBackend.rooms(catalog);
         var room = rooms.createRoom("Host", "host", true);
         rooms.selectStart(room.gameId(), "host", new Position(1, 8), room.mapId());
 
@@ -100,7 +110,7 @@ class StartSelectionTests {
         assertStatus(409, () -> rooms.selectStart(room.gameId(), "host", new Position(1, 1), room.mapId()));
 
         rooms.startRoom(room.gameId(), "host");
-        assertEquals(alternate, new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class)).getBoardState(room.gameId(), "host").layout());
+        assertEquals(alternate, new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine()).getBoardState(room.gameId(), "host").layout());
     }
 
     private boolean reserve(RoomService rooms, java.util.UUID id, String player, Position position, String mapId) {

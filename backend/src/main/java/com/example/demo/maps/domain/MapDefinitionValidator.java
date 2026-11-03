@@ -2,7 +2,6 @@ package com.example.demo.maps.domain;
 
 import com.example.demo.maps.domain.definition.CatalogDefinitions;
 
-
 import com.example.demo.game.domain.Position;
 import com.example.demo.game.domain.Tile;
 import com.example.demo.maps.domain.definition.BoardPlacement;

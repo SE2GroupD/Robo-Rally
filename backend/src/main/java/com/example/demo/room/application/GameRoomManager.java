@@ -2,7 +2,6 @@ package com.example.demo.room.application;
 
 import com.example.demo.maps.application.MapLayoutService;
 
-import com.example.demo.room.api.PlayerKickedEvent;
 import com.example.demo.room.domain.PlayerKickedException;
 import com.example.demo.room.domain.RoomFullException;
 import com.example.demo.room.domain.GameRoom;
@@ -12,11 +11,9 @@ import com.example.demo.room.domain.ReservedRobotName;
 import com.example.demo.room.domain.RobotNamePool;
 import com.example.demo.game.domain.Tile;
 import com.example.demo.game.domain.GameBoard;
-import org.springframework.beans.factory.annotation.Autowired;
 import com.example.demo.room.domain.RoomStatus;
 import com.example.demo.room.domain.RoomPlayer;
 import org.springframework.http.HttpStatus;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,9 +28,9 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-public class RoomServiceImpl implements RoomService {
+public class GameRoomManager implements RoomService {
     // Active rooms are temporary: restarting the backend clears this map.
-    private final Map<String, GameRoom> roomsByCode = new HashMap<>();
+    private final RoomRepository rooms;
     // Suggested names are held for the player they were offered to, so no one else is offered or can save them.
     private final Map<UUID, Map<String, String>> suggestionsByGame = new HashMap<>();
     // Names already offered to each player, so suggestions do not repeat until the whole pool has been offered.
@@ -47,21 +44,12 @@ public class RoomServiceImpl implements RoomService {
     static final int MAX_ROBOT_NAME_LENGTH = 20;
 
     private final MapLayoutService mapLayoutService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RoomEventPublisher events;
 
-    public RoomServiceImpl() {
-        this(new MapLayoutService());
-    }
-
-    /** Without a broker (plain unit tests), robot name updates go nowhere. */
-    public RoomServiceImpl(MapLayoutService mapLayoutService) {
-        this(mapLayoutService, new SimpMessagingTemplate((message, timeout) -> true));
-    }
-
-    @Autowired
-    public RoomServiceImpl(MapLayoutService mapLayoutService, SimpMessagingTemplate messagingTemplate) {
+    public GameRoomManager(MapLayoutService mapLayoutService, RoomRepository rooms, RoomEventPublisher events) {
         this.mapLayoutService = mapLayoutService;
-        this.messagingTemplate = messagingTemplate;
+        this.rooms = rooms;
+        this.events = events;
     }
 
     public GameBoard boardFor(GameRoom room) {
@@ -100,12 +88,12 @@ public class RoomServiceImpl implements RoomService {
         String code;
         do {
             code = generateCode();
-        } while (roomsByCode.containsKey(code));
+        } while (rooms.findByCode(code) != null);
 
         // Use the actual JWT subject instead of generating a random UUID
         RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null, null, DEFAULT_ROBOT_NAMES.getFirst());
         GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().id(), maxPlayers);
-        roomsByCode.put(code, room);
+        rooms.save(room);
         return room;
     }
 
@@ -121,7 +109,7 @@ public class RoomServiceImpl implements RoomService {
         if (!code.matches("[A-HJ-NP-Z2-9]{6}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid room code format.");
         }
-        GameRoom room = roomsByCode.get(code);
+        GameRoom room = rooms.findByCode(code);
         if (room == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found.");
         }
@@ -151,16 +139,14 @@ public class RoomServiceImpl implements RoomService {
         var players = new ArrayList<>(room.players());
         players.add(new RoomPlayer(playerId, playerName.strip(), null, null, defaultRobotName(room.players())));
         GameRoom updated = new GameRoom(room.gameId(), code, room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
-        roomsByCode.put(code, updated);
+        rooms.save(updated);
         publishRobotNames(updated);
         return updated;
     }
 
     // Changed UUID to String for playerId
     public synchronized GameRoom getRoom(UUID gameId, String playerId) {
-        GameRoom room = roomsByCode.values().stream()
-                .filter(candidate -> candidate.gameId().equals(gameId))
-                .findFirst()
+        GameRoom room = java.util.Optional.ofNullable(rooms.findById(gameId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room closed or not found."));
         if (playerId == null || room.players().stream().noneMatch(player -> player.playerId().equals(playerId))) {
             var kicked = kickedByGame.getOrDefault(gameId, Map.of());
@@ -212,7 +198,7 @@ public class RoomServiceImpl implements RoomService {
 
         GameRoom started = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                 RoomStatus.STARTED, room.training(), room.mapId(), room.maxPlayers());
-        roomsByCode.put(room.roomCode(), started);
+        rooms.save(started);
         return started;
     }
 
@@ -220,7 +206,7 @@ public class RoomServiceImpl implements RoomService {
     public synchronized void leaveRoom(UUID gameId, String playerId) {
         GameRoom room = getRoom(gameId, playerId);
         if (room.hostPlayerId().equals(playerId)) {
-            roomsByCode.remove(room.roomCode());
+            rooms.remove(room.roomCode());
             suggestionsByGame.remove(gameId);
             offeredByGame.remove(gameId);
             kickedByGame.remove(gameId);
@@ -245,7 +231,7 @@ public class RoomServiceImpl implements RoomService {
 
         kickedFor(gameId).put(playerId, reason);
         GameRoom updated = removePlayer(room, playerId);
-        messagingTemplate.convertAndSend("/topic/room/" + gameId + "/kicked", new PlayerKickedEvent(playerId, reason));
+        events.playerKicked(gameId, playerId, reason);
         return updated;
     }
 
@@ -255,7 +241,7 @@ public class RoomServiceImpl implements RoomService {
         offeredByGame.computeIfAbsent(room.gameId(), id -> new HashMap<>()).remove(playerId);
         var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers());
-        roomsByCode.put(room.roomCode(), updated);
+        rooms.save(updated);
         publishRobotNames(updated);
         return updated;
     }
@@ -285,7 +271,7 @@ public class RoomServiceImpl implements RoomService {
                         : player)
                 .toList();
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
-        roomsByCode.put(room.roomCode(), updated);
+        rooms.save(updated);
         return updated;
     }
 
@@ -316,7 +302,7 @@ public class RoomServiceImpl implements RoomService {
 
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                 room.status(), room.training(), room.mapId(), room.maxPlayers());
-        roomsByCode.put(room.roomCode(), updated);
+        rooms.save(updated);
         return updated;
     }
 
@@ -341,7 +327,7 @@ public class RoomServiceImpl implements RoomService {
                 new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), null, player.robotName())).toList();
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                 room.status(), room.training(), layout.id(), room.maxPlayers());
-        roomsByCode.put(room.roomCode(), updated);
+        rooms.save(updated);
         return updated;
     }
 
@@ -362,7 +348,7 @@ public class RoomServiceImpl implements RoomService {
                 ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), player.startPosition(), name) : player).toList();
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                 room.status(), room.training(), room.mapId(), room.maxPlayers());
-        roomsByCode.put(room.roomCode(), updated);
+        rooms.save(updated);
         suggestionsFor(gameId).remove(playerId);
         publishRobotNames(updated);
         return updated;
@@ -397,7 +383,7 @@ public class RoomServiceImpl implements RoomService {
 
     /** Tells everyone in the lobby which robot names are saved or offered, so no two players end up with the same one. */
     private void publishRobotNames(GameRoom room) {
-        messagingTemplate.convertAndSend("/topic/room/" + room.gameId() + "/robot-names", reservedRobotNames(room));
+        events.robotNamesChanged(room.gameId(), List.copyOf(reservedRobotNames(room)));
     }
 
     public synchronized List<ReservedRobotName> reservedRobotNames(GameRoom room) {
@@ -449,7 +435,7 @@ public class RoomServiceImpl implements RoomService {
 
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), room.players(),
                 room.status(), room.training(), room.mapId(), maxPlayers);
-        roomsByCode.put(room.roomCode(), updated);
+        rooms.save(updated);
         return updated;
     }
 
@@ -467,10 +453,7 @@ public class RoomServiceImpl implements RoomService {
     }
 
     public synchronized GameRoom getRoomByGameId(UUID gameId) {
-        return roomsByCode.values().stream()
-                .filter(candidate -> candidate.gameId().equals(gameId))
-                .findFirst()
-                .orElse(null);
+        return rooms.findById(gameId);
     }
 
     private String generateCode() {

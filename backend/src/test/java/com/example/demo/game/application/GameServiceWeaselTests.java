@@ -1,10 +1,14 @@
 package com.example.demo.game.application;
 
+import com.example.demo.game.infrastructure.InMemoryGameSessionRepository;
+
+import com.example.demo.game.domain.GameEngine;
+
 import com.example.demo.room.application.RoomService;
 
-import com.example.demo.game.api.BoardStateDto;
-import com.example.demo.game.api.PendingChoiceDto;
-import com.example.demo.game.api.ProgramRegisterDto;
+import com.example.demo.game.application.GameStateView;
+import com.example.demo.game.application.PendingChoiceView;
+import com.example.demo.game.application.ProgramSubmission;
 import com.example.demo.game.domain.GameBoard;
 import com.example.demo.game.domain.GameSession;
 import com.example.demo.game.domain.CardType;
@@ -18,9 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -34,11 +36,11 @@ class GameServiceWeaselTests {
     private static final List<CardType> TURNS = List.of(CardType.TURN_LEFT, CardType.TURN_RIGHT, CardType.U_TURN);
 
     private final UUID gameId = UUID.randomUUID();
-    private final ProgramRegisterDto weaselSecond = new ProgramRegisterDto(List.of(
+    private final ProgramSubmission weaselSecond = new ProgramSubmission(List.of(
             CardType.MOVE_1, CardType.WEASEL_ROUTINE, CardType.MOVE_1, CardType.POWER_UP, CardType.POWER_UP));
-    private final ProgramRegisterDto plain = new ProgramRegisterDto(List.of(
+    private final ProgramSubmission plain = new ProgramSubmission(List.of(
             CardType.MOVE_1, CardType.MOVE_1, CardType.POWER_UP, CardType.POWER_UP, CardType.POWER_UP));
-    private GameServiceImpl games;
+    private GameApplicationService games;
     private GameSession session;
 
     @BeforeEach
@@ -53,8 +55,8 @@ class GameServiceWeaselTests {
         session.addPlayer("b", new Position(0, 5), Direction.EAST);
         session.getDeck("a").getCurrentHand().addAll(weaselSecond.registers());
         session.getDeck("b").getCurrentHand().addAll(plain.registers());
-        games = new GameServiceImpl(rooms, org.mockito.Mockito.mock(GameEventPublisher.class));
-        ReflectionTestUtils.setField(games, "sessions", new ConcurrentHashMap<>(Map.of(gameId, session)));
+        games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine());
+        ((GameSessionRepository) ReflectionTestUtils.getField(games, "sessions")).save(gameId, session);
     }
 
     @Test
@@ -62,9 +64,9 @@ class GameServiceWeaselTests {
         games.submitPlayerRegisters(gameId, "a", weaselSecond);
         games.submitPlayerRegisters(gameId, "b", plain);
 
-        BoardStateDto state = games.getBoardState(gameId, "b");
+        GameStateView state = games.getBoardState(gameId, "b");
         assertEquals(1, state.round());
-        assertEquals(List.of(new PendingChoiceDto("a", 2, CardType.WEASEL_ROUTINE, TURNS)), state.pendingChoices());
+        assertEquals(List.of(new PendingChoiceView("a", 2, CardType.WEASEL_ROUTINE, TURNS)), state.pendingChoices());
         assertEquals(1, state.lastResolution().round());
         assertEquals(1, state.lastResolution().steps().size());
         assertEquals(0, state.lastResolution().startingRobots().getFirst().x());
@@ -74,7 +76,7 @@ class GameServiceWeaselTests {
 
         games.chooseAction(gameId, "a", CardType.TURN_RIGHT);
 
-        BoardStateDto done = games.getBoardState(gameId, "a");
+        GameStateView done = games.getBoardState(gameId, "a");
         assertEquals(2, done.round());
         assertTrue(done.pendingChoices().isEmpty());
         assertEquals(1, done.lastResolution().round());
@@ -114,7 +116,7 @@ class GameServiceWeaselTests {
 
         games.removePlayer(gameId, "a");
 
-        BoardStateDto state = games.getBoardState(gameId, "b");
+        GameStateView state = games.getBoardState(gameId, "b");
         assertEquals(2, state.round());
         assertEquals(2, state.robots().size());
         assertEquals(2, state.robots().getFirst().x());
@@ -128,7 +130,7 @@ class GameServiceWeaselTests {
 
         games.removePlayer(gameId, "b");
 
-        BoardStateDto state = games.getBoardState(gameId, "a");
+        GameStateView state = games.getBoardState(gameId, "a");
         assertEquals(1, state.round());
         assertEquals("a", state.pendingChoices().getFirst().playerId());
     }
@@ -140,7 +142,7 @@ class GameServiceWeaselTests {
 
         games.removePlayer(gameId, "b");
 
-        BoardStateDto state = games.getBoardState(gameId, "a");
+        GameStateView state = games.getBoardState(gameId, "a");
         assertTrue(state.stopped());
         assertTrue(state.pendingChoices().isEmpty());
         assertThrows(IllegalStateException.class, () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT));

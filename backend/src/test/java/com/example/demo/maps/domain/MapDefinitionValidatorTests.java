@@ -2,7 +2,6 @@ package com.example.demo.maps.domain;
 
 import com.example.demo.maps.domain.definition.CatalogDefinitions;
 
-
 import com.example.demo.game.domain.Conveyor;
 import com.example.demo.game.domain.Direction;
 import com.example.demo.game.domain.PushPanel;

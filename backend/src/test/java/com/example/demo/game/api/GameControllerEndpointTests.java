@@ -1,5 +1,9 @@
 package com.example.demo.game.api;
 
+import com.example.demo.game.application.AntennaView;
+import com.example.demo.game.application.ProgramSubmission;
+import com.example.demo.game.application.PlayerHandView;
+import com.example.demo.game.application.GameStateView;
 import com.example.demo.security.JwtMockFactory;
 
 import com.example.demo.api.HealthController;
@@ -65,7 +69,7 @@ class GameControllerEndpointTests {
     @Test
     void handIsReturnedForTheAuthenticatedPlayer() throws Exception {
         when(service.getPlayerHand(roomId, "player-1"))
-                .thenReturn(new PlayerHandDto("player-1", program, 11, 0, List.of(), false));
+                .thenReturn(new PlayerHandView("player-1", program, 11, 0, List.of(), false));
 
         mvc.perform(get("/api/game/" + roomId + "/hand"))
                 .andExpect(status().isOk())
@@ -82,14 +86,14 @@ class GameControllerEndpointTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string("Registers locked in successfully."));
 
-        verify(service).submitPlayerRegisters(roomId, "player-1", new ProgramRegisterDto(program));
+        verify(service).submitPlayerRegisters(roomId, "player-1", new ProgramSubmission(program));
     }
 
     @Test
     void boardStateIsReturnedForTheAuthenticatedPlayer() throws Exception {
-        when(service.getBoardState(roomId, "player-1")).thenReturn(new BoardStateDto(
+        when(service.getBoardState(roomId, "player-1")).thenReturn(new GameStateView(
                 roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, false, null, List.of(), null,
-                new AntennaDto(0, 4, Direction.EAST)));
+                new AntennaView(0, 4, Direction.EAST)));
 
         mvc.perform(get("/api/game/" + roomId + "/state"))
                 .andExpect(status().isOk())

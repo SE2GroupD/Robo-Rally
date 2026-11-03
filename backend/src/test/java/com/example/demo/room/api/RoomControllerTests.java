@@ -1,5 +1,13 @@
 package com.example.demo.room.api;
 
+import com.example.demo.support.TestBackend;
+
+import com.example.demo.room.application.RoomLifecycleService;
+
+import com.example.demo.room.domain.RobotNamePool;
+
+import com.example.demo.game.domain.Position;
+
 import com.example.demo.security.JwtMockFactory;
 
 import com.example.demo.game.application.GameService;
@@ -7,7 +15,6 @@ import com.example.demo.maps.application.MapLayoutService;
 import com.example.demo.room.application.PublicRoomService;
 import com.example.demo.room.application.PublicRoomServiceImpl;
 import com.example.demo.room.application.RoomService;
-import com.example.demo.room.application.RoomServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
@@ -48,7 +55,7 @@ class RoomControllerTests {
         @BeforeEach
         void setUp() {
                 messagingTemplate = mock(SimpMessagingTemplate.class);
-                service = new RoomServiceImpl(new MapLayoutService(), messagingTemplate);
+                service = TestBackend.rooms(new MapLayoutService(), messagingTemplate);
                 publicRoomService = new PublicRoomServiceImpl(service);
                 gameService = mock(GameService.class);
 
@@ -65,7 +72,7 @@ class RoomControllerTests {
                         }
                 };
 
-                mvc = MockMvcBuilders.standaloneSetup(new RoomController(service, publicRoomService, gameService))
+                mvc = MockMvcBuilders.standaloneSetup(new RoomController(service, publicRoomService, new RoomLifecycleService(service, gameService)))
                         .setCustomArgumentResolvers(principalResolver)
                         .build();
         }
@@ -74,7 +81,7 @@ class RoomControllerTests {
         void rejectsNonIntegerCoordinatesWithoutChangingTheReservation() throws Exception {
                 var room = service.createRoom("Host", hostId);
                 currentMockSubject = hostId;
-                service.selectStart(room.gameId(), hostId, new com.example.demo.game.domain.Position(1, 8), room.mapId());
+                service.selectStart(room.gameId(), hostId, new Position(1, 8), room.mapId());
 
                 for (String position : new String[] {
                         "{\"x\":1.9,\"y\":1}", "{\"x\":1,\"y\":1.9}",
@@ -128,8 +135,8 @@ class RoomControllerTests {
                 service.joinRoom(room.roomCode(), "Guest", guestId);
                 service.selectRobot(room.gameId(), hostId, 1);
                 service.selectRobot(room.gameId(), guestId, 2);
-                service.selectStart(room.gameId(), hostId, new com.example.demo.game.domain.Position(1, 8), room.mapId());
-                service.selectStart(room.gameId(), guestId, new com.example.demo.game.domain.Position(1, 1), room.mapId());
+                service.selectStart(room.gameId(), hostId, new Position(1, 8), room.mapId());
+                service.selectStart(room.gameId(), guestId, new Position(1, 1), room.mapId());
 
                 currentMockSubject = hostId;
 
@@ -435,7 +442,7 @@ class RoomControllerTests {
                         .andExpect(jsonPath("$.robotName").isString())
                         .andReturn();
                 String suggestion = com.jayway.jsonpath.JsonPath.read(result.getResponse().getContentAsString(), "$.robotName");
-                assertTrue(com.example.demo.room.domain.RobotNamePool.NAMES.contains(suggestion));
+                assertTrue(RobotNamePool.NAMES.contains(suggestion));
 
                 currentMockSubject = hostId;
                 mvc.perform(get("/api/games/" + room.gameId()))

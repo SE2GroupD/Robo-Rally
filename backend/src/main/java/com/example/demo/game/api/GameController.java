@@ -1,6 +1,7 @@
 package com.example.demo.game.api;
 
 import com.example.demo.game.application.GameService;
+import com.example.demo.game.application.ProgramSubmission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,7 +24,7 @@ public class GameController {
     public ResponseEntity<PlayerHandDto> getPlayerHand(
             @PathVariable UUID roomId,
             @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(gameService.getPlayerHand(roomId, jwt.getSubject()));
+        return ResponseEntity.ok(GameStateMapper.hand(gameService.getPlayerHand(roomId, jwt.getSubject())));
     }
 
     /** Locks in registers. The round resolves automatically when the last player locks in. */
@@ -36,7 +37,7 @@ public class GameController {
         if (request.registers() == null || request.registers().size() != 5) {
             return ResponseEntity.badRequest().body("Must submit exactly 5 cards.");
         }
-        gameService.submitPlayerRegisters(roomId, jwt.getSubject(), request);
+        gameService.submitPlayerRegisters(roomId, jwt.getSubject(), new ProgramSubmission(request.registers()));
         return ResponseEntity.ok("Registers locked in successfully.");
     }
 
@@ -54,7 +55,7 @@ public class GameController {
     public ResponseEntity<BoardStateDto> getBoardState(
             @PathVariable UUID roomId,
             @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(gameService.getBoardState(roomId, jwt.getSubject()));
+        return ResponseEntity.ok(GameStateMapper.board(gameService.getBoardState(roomId, jwt.getSubject())));
     }
 
     // --- Exception Handlers ---

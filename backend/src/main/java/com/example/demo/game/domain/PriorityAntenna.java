@@ -8,5 +8,4 @@ public record PriorityAntenna(Position position, Direction facing) {
         }
     }
 
-    
 }

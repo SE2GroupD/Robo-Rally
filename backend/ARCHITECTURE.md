@@ -27,27 +27,29 @@ configuration remain unchanged; no persistent entities were introduced.
 | Area | Current implementation |
 | --- | --- |
 | REST transport | RoomController, GameController, MapLayoutController, HealthController |
-| Room lifecycle | RoomServiceImpl; PublicRoomServiceImpl handles public discovery/join |
-| Game coordination | GameServiceImpl owns an in-memory session map, creates sessions lazily and coordinates rounds |
+| Room lifecycle | GameRoomManager owns lobby operations; RoomLifecycleService coordinates leave/kick with the active game |
+| Game coordination | GameApplicationService uses GameSessionRepository, creates sessions lazily and invokes GameEngine |
 | Rules and state | GameSession, GameBoard, RoundResolution, MovementResolver, PriorityResolver, ProgrammingDeck and Robot |
 | Maps | MapLayoutService plus MapResourceLoader, MapDefinitionValidator, MapLayoutAssembler and MapLayoutValidator |
 | WebSocket transport | WebSocketConfig and GameWebSocketController |
 | Ready notifications | GameEventPublisher port implemented by StompGameEventPublisher |
-| Other notifications | RoomServiceImpl still sends kick and robot-name messages directly |
+| Other notifications | RoomEventPublisher port implemented by StompRoomEventPublisher |
+| Storage | RoomRepository and GameSessionRepository have in-memory adapters; public-listing metadata and name/kick bookkeeping remain transient application state |
+| Queries | GameSnapshotFactory captures immutable application views; GameStateMapper and ReplayMapper own API conversion |
 
-GameServiceImpl synchronizes game operations on sessions. RoomServiceImpl uses
+GameApplicationService synchronizes game operations on sessions. GameRoomManager uses
 synchronized methods. These are separate synchronization boundaries, not yet
 one atomic boundary for room and game changes.
 
 GameSession stores immutable RoundReplay domain values. ReplayMapper creates
 the existing TurnResolutionDto at the API boundary. Domain packages no longer
-import Spring, Jackson or API classes. Application services still contain some
-mapping and transport-specific errors; these remain step 4 coupling points.
+import Spring, Jackson or API classes. Room application services still contain
+transport-specific room errors for compatibility. These require a separate error-boundary cleanup; game use cases no longer import API types.
 The frontend still uses REST reads/polling; full state streaming is a future step.
 
 ### Changes delivered so far
 
-- Ready commands delegate from the controller to GameServiceImpl, which updates
+- Ready commands delegate from the controller to GameApplicationService, which updates
   the session and then invokes GameEventPublisher outside the session lock.
 - The STOMP adapter preserves the ready-status topic and PlayerReadyEvent payload.
 - Removing a player also clears readiness.
@@ -60,10 +62,17 @@ The frontend still uses REST reads/polling; full state streaming is a future ste
   MapResourceLoader uses the same boundary with strict resource properties.
 - CatalogDefinitions is a domain value rather than a nested loader result, so
   map validation no longer depends on the infrastructure loader.
+- Step 4 extracts GameEngine, injected room/session repositories, room event
+  publication and RoomLifecycleService. GameApplicationService and GameRoomManager
+  replace the former GameServiceImpl and RoomServiceImpl implementation names.
+- GameSnapshotFactory captures application views while holding the session lock.
+  Controllers map them to transport DTOs only after the application returns.
 
 Publication is currently best effort, not atomic with the state update. Failure
 does not roll back accepted state. Concurrent notifications may arrive out of
 order; revision-based reconciliation below is a target, not a delivered feature.
+Room notifications still execute inside the manager's synchronized operations;
+step 5 must move them outside the new shared per-room coordination boundary.
 
 ## Target responsibilities and dependency rules
 
@@ -135,10 +144,13 @@ com.example.demo
 | Existing code | Current placement / remaining treatment |
 | --- | --- |
 | RoomController and room DTOs | room.api |
-| RoomServiceImpl | room.application; later split lifecycle into GameRoomManager, storage into repository, publication into adapter |
+| GameRoomManager | room.application; lobby operations use RoomRepository and RoomEventPublisher |
+| RoomLifecycleService | room.application; leave/kick coordinate lobby and game use cases |
 | PublicRoomServiceImpl | room.application; access rooms through the room boundary |
 | GameController, GameWebSocketController and game DTOs | game.api |
-| GameServiceImpl | game.application; later split use-case orchestration, domain resolution and mapping |
+| GameApplicationService | game.application; authorization, session access, locking and GameEngine invocation |
+| GameEngine | game.domain; programming/activation rules and round replay capture |
+| GameSnapshotFactory / GameStateMapper | game.application / game.api; immutable views and transport conversion |
 | GameSession, RoundResolution, resolvers, Robot, ProgrammingDeck | game.domain; replay DTO dependencies removed in step 3 |
 | GameRoom, RoomPlayer and room enums | room.domain |
 | GameBoard and gameplay model types | game.domain |
@@ -146,9 +158,8 @@ com.example.demo
 | MapLayoutService and maps classes | maps.application, maps.domain and maps.infrastructure respectively |
 | WebSocketConfig and security configuration | config / security according to wiring versus authorization |
 
-The tree describes intended responsibilities: package moves do not yet create
-GameEngine, GameRoomManager or repository adapters. Those extractions remain
-step 4. Domain-to-API DTO references were removed in step 3. GameBoard currently
+GameEngine, GameRoomManager and the room/session repository adapters are now
+implemented. Domain-to-API DTO references were removed in step 3. GameBoard currently
 uses map definitions and MapLayoutValidator, while map definitions reuse game
 values; this pre-existing dependency cycle must be resolved in the later domain
 extraction, not hidden by the new package names.
@@ -156,6 +167,34 @@ extraction, not hidden by the new package names.
 Preserve one canonical definition of shared value types. Map definitions may
 reuse game-domain board values; game-domain logic must not depend on resource
 loaders or catalog services. Avoid a generic shared/util package.
+
+## Alignment with the domain model
+
+[domainModel.md](../domainModel.md) is the conceptual model. Code groups related
+concepts where they share state and invariants; it does not require one Java
+class for every diagram box.
+
+| Model concept | Current representation and ownership |
+| --- | --- |
+| User / Lobby | JWT subject identifies the user; GameRoom is the lobby, managed by GameRoomManager |
+| Lobby has zero or one Game | RoomRepository stores the lobby independently; GameSessionRepository creates its active game lazily after start, keyed by the same ID |
+| Game / Player / Robot | GameSession owns robots and player-specific state keyed by authenticated player ID; RoomPlayer stores lobby identity and selection |
+| PlayerMat / Hand / DrawPile / DiscardPile / five RegisterSlots | Each player's ProgrammingDeck owns these collections and lock-in state; GameSession retains submitted programs for activation |
+| Round / ProgrammingPhase / ActivationPhase | GameEngine accepts programming and begins RoundResolution when all required players submit; interactive cards pause activation |
+| Phase / ResolutionPhase | The diagram's two phases are round stages; ResolutionPhase enumerates activation substeps, not the diagram's ProgrammingPhase/ActivationPhase types |
+| Map / StartBoard / GameBoard | MapLayout contains placed board definitions; the Java GameBoard is the compiled playable map, not one 10×10 physical board |
+| Tile / active objects / checkpoints | Existing domain tile values and resolvers implement available mechanics; GameSession tracks each player's checkpoint progress |
+| Card hierarchy | CardType represents implemented card choices; this refactor does not introduce the diagram's unimplemented Laser or DamageCard/Spam behavior |
+
+The diagram specifies 2–6 players for multiplayer. Solo training is an existing
+product exception and remains supported. Board-size definitions and the
+nine-card hand/five-register rules are preserved. The conceptual model is left
+unchanged; the table records implementation differences explicitly.
+
+GameEngine operates only on an existing GameSession and never loads a lobby or
+publishes messages. RoomLifecycleService is the application-level link between
+the lobby and its optional game, so a host leave removes the game while a guest
+leave removes only that player's state.
 
 ## State ownership and lifecycle
 
@@ -257,13 +296,12 @@ until frontend recovery and private-data handling are verified.
 | 1 | Record existing contracts and baseline tests | Endpoints, payloads and rules have regression coverage |
 | 2 — complete | Move code into feature packages | Imports, scanning and clean-build tests work; no behavior or wire changes |
 | 3 — complete | Remove domain transport dependencies | Domain results replace TurnResolutionDto; mappers preserve JSON; domain has no transport imports |
-| 4 | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
+| 4 — complete | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
 | 5 | Introduce shared per-room coordination | Start/leave/kick/submit races tested; no network calls under locks |
 | 6 | Add authorized revisioned live updates | Subscription denial/revocation, ordering, private data and snapshot recovery verified |
 | 7 | Migrate frontend away from polling | Reconnect and gap recovery pass end to end before polling removal |
 
-The initial targeted fixes, step 2 package migration and step 3 domain transport
-decoupling are delivered. Steps 4–7 remain future work. Keep each later step independently reviewable and
+The initial fixes and steps 2–4 are delivered. Steps 5–7 remain future work. Keep each later step independently reviewable and
 preserve compatibility until an explicitly coordinated contract migration.
 
 ## Validation
@@ -280,7 +318,10 @@ the session lock, the unchanged STOMP payload/destination, readiness cleanup and
 defensive register copying. Existing integration tests exercise the STOMP wire
 contract. Step 3 also tests replay JSON equivalence, immutable replay capture,
 legacy map aliases and the full application's board serialization configuration.
-The domain can be compiled with only the Java standard library.
+The domain, including GameEngine, can be compiled with only the Java standard
+library. Step 4 adds direct engine tests for per-player hands, five-register
+lock-in, activation and rejected submissions; repository tests cover concurrent
+first access; lifecycle tests cover host/guest leave and rejected kicks.
 
 For subsequent steps, cover pure engine behavior without Spring, simultaneous
 register submissions, start/leave/kick conflicts, unauthorized subscriptions and

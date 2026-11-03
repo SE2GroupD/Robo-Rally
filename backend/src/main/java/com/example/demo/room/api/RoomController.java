@@ -3,7 +3,7 @@ package com.example.demo.room.api;
 import com.example.demo.room.domain.PlayerKickedException;
 import com.example.demo.room.domain.RoomFullException;
 import com.example.demo.room.domain.GameRoom;
-import com.example.demo.game.application.GameService;
+import com.example.demo.room.application.RoomLifecycleService;
 import com.example.demo.room.application.PublicRoomService;
 import com.example.demo.room.application.RoomService;
 import org.springframework.http.HttpStatus;
@@ -22,12 +22,12 @@ import java.util.UUID;
 public class RoomController {
     private final RoomService roomService;
     private final PublicRoomService publicRoomService;
-    private final GameService gameService;
+    private final RoomLifecycleService lifecycle;
 
-    public RoomController(RoomService roomService, PublicRoomService publicRoomService, GameService gameService) {
+    public RoomController(RoomService roomService, PublicRoomService publicRoomService, RoomLifecycleService lifecycle) {
         this.roomService = roomService;
         this.publicRoomService = publicRoomService;
-        this.gameService = gameService;
+        this.lifecycle = lifecycle;
     }
 
     @PostMapping
@@ -113,15 +113,7 @@ public class RoomController {
             @AuthenticationPrincipal Jwt jwt) {
 
         String securePlayerId = jwt.getSubject();
-        GameRoom room = roomService.getRoom(gameId, securePlayerId);
-        boolean wasHost = room.hostPlayerId().equals(securePlayerId);
-        roomService.leaveRoom(gameId, securePlayerId);
-
-        if (wasHost) {
-            gameService.endGame(gameId);
-        } else {
-            gameService.removePlayer(gameId, securePlayerId);
-        }
+        lifecycle.leave(gameId, securePlayerId);
         return ResponseEntity.noContent().build();
     }
 
@@ -133,9 +125,7 @@ public class RoomController {
         if (request.playerId() == null || request.playerId().isBlank()) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a player to kick.");
         }
-        GameRoom room = roomService.kickPlayer(gameId, jwt.getSubject(), request.playerId(), request.reason());
-        // Mid-game the robot leaves the board too; the game stops if fewer than 2 pilots are left.
-        gameService.removePlayer(gameId, request.playerId());
+        GameRoom room = lifecycle.kick(gameId, jwt.getSubject(), request.playerId(), request.reason());
         return responseFor(room, jwt.getSubject());
     }
 

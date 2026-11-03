@@ -1,5 +1,7 @@
 package com.example.demo.room.application;
 
+import com.example.demo.support.TestBackend;
+
 import com.example.demo.maps.application.MapLayoutService;
 
 import com.example.demo.room.api.PlayerKickedEvent;
@@ -24,13 +26,13 @@ class KickPlayerTests {
     private final String hostId = "host-123";
     private final String guestId = "guest-456";
     private SimpMessagingTemplate messaging;
-    private RoomServiceImpl service;
+    private GameRoomManager service;
     private GameRoom room;
 
     @BeforeEach
     void setUp() {
         messaging = mock(SimpMessagingTemplate.class);
-        service = new RoomServiceImpl(new MapLayoutService(), messaging);
+        service = TestBackend.rooms(new MapLayoutService(), messaging);
         room = service.createRoom("Host", hostId);
         service.joinRoom(room.roomCode(), "Guest", guestId);
     }

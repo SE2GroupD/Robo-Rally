@@ -1,10 +1,16 @@
 package com.example.demo.game.application;
 
+import com.example.demo.game.infrastructure.InMemoryGameSessionRepository;
+
+import com.example.demo.game.domain.GameSession;
+
+import com.example.demo.game.domain.GameEngine;
+
 import com.example.demo.room.application.RoomService;
 
-import com.example.demo.game.api.BoardStateDto;
-import com.example.demo.game.api.PlayerHandDto;
-import com.example.demo.game.api.ProgramRegisterDto;
+import com.example.demo.game.application.GameStateView;
+import com.example.demo.game.application.PlayerHandView;
+import com.example.demo.game.application.ProgramSubmission;
 import com.example.demo.game.domain.GameBoard;
 import com.example.demo.game.domain.CardType;
 import com.example.demo.game.domain.Direction;
@@ -32,21 +38,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class GameServiceImplTests {
+class GameApplicationServiceTests {
 
     private final UUID gameId = UUID.randomUUID();
     private final RoomService rooms = mock(RoomService.class);
     private final GameEventPublisher publisher = mock(GameEventPublisher.class);
-    private final GameServiceImpl games = new GameServiceImpl(rooms, publisher);
+    private final GameApplicationService games = new GameApplicationService(rooms, publisher, new InMemoryGameSessionRepository(), new GameEngine());
 
     @Test
     void readyPublishesOnlyAfterSuccessfulUpdateOutsideSessionLock() {
-        var session = new com.example.demo.game.domain.GameSession(new GameBoard(5, 5, List.of(), List.of()));
+        var session = new GameSession(new GameBoard(5, 5, List.of(), List.of()));
         session.addPlayer("player", new Position(0, 0), Direction.EAST);
         @SuppressWarnings("unchecked")
-        var sessions = (java.util.Map<UUID, com.example.demo.game.domain.GameSession>)
+        var sessions = (GameSessionRepository)
                 org.springframework.test.util.ReflectionTestUtils.getField(games, "sessions");
-        sessions.put(gameId, session);
+        sessions.save(gameId, session);
         org.mockito.Mockito.doAnswer(invocation -> {
             assertFalse(Thread.holdsLock(session));
             return null;
@@ -100,9 +106,9 @@ class GameServiceImplTests {
                 .toArray(RoomPlayer[]::new));
     }
 
-    private ProgramRegisterDto programFromHand(String playerId) {
+    private ProgramSubmission programFromHand(String playerId) {
         // Leave Weasel and Sandbox Routine out so the round resolves without stopping for a choice.
-        return new ProgramRegisterDto(games.getPlayerHand(gameId, playerId).cards().stream()
+        return new ProgramSubmission(games.getPlayerHand(gameId, playerId).cards().stream()
                 .filter(card -> card != CardType.WEASEL_ROUTINE && card != CardType.SANDBOX_ROUTINE)
                 .limit(5)
                 .toList());
@@ -122,7 +128,7 @@ class GameServiceImplTests {
                 new RoomPlayer("a", "A", 1),
                 new RoomPlayer("b", "B", 2, new Position(0, 2)));
 
-        BoardStateDto state = games.getBoardState(gameId, "a");
+        GameStateView state = games.getBoardState(gameId, "a");
 
         assertEquals(gameId, state.gameId());
         assertEquals(8, state.width());
@@ -150,8 +156,8 @@ class GameServiceImplTests {
     void handIsDealtOnceAndRepeatedUntilLockedIn() {
         startedWith("a");
 
-        PlayerHandDto first = games.getPlayerHand(gameId, "a");
-        PlayerHandDto again = games.getPlayerHand(gameId, "a");
+        PlayerHandView first = games.getPlayerHand(gameId, "a");
+        PlayerHandView again = games.getPlayerHand(gameId, "a");
 
         assertEquals(9, first.cards().size());
         assertEquals(13, first.drawPileCount());
@@ -163,10 +169,10 @@ class GameServiceImplTests {
     @Test
     void lockedInPlayersSeeTheirRegistersInsteadOfAHand() {
         startedWith("a", "b");
-        ProgramRegisterDto program = programFromHand("a");
+        ProgramSubmission program = programFromHand("a");
 
         games.submitPlayerRegisters(gameId, "a", program);
-        PlayerHandDto hand = games.getPlayerHand(gameId, "a");
+        PlayerHandView hand = games.getPlayerHand(gameId, "a");
 
         assertTrue(hand.isLockedIn());
         assertEquals(List.of(), hand.cards());
@@ -187,7 +193,7 @@ class GameServiceImplTests {
 
         games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
 
-        BoardStateDto state = games.getBoardState(gameId, "a");
+        GameStateView state = games.getBoardState(gameId, "a");
         assertEquals(2, state.round());
         assertEquals(List.of(), state.lockedInPlayerIds());
         assertNotNull(state.lastResolution());
@@ -197,7 +203,7 @@ class GameServiceImplTests {
         assertEquals(2, state.lastResolution().startingRobots().size());
 
         // Played and unplayed cards are all in the discard pile for the next deal.
-        PlayerHandDto next = games.getPlayerHand(gameId, "a");
+        PlayerHandView next = games.getPlayerHand(gameId, "a");
         assertFalse(next.isLockedIn());
         assertEquals(9, next.cards().size());
         assertEquals(9, next.discardPileCount());
@@ -212,12 +218,12 @@ class GameServiceImplTests {
         withNull.add(null);
 
         assertThrows(IllegalArgumentException.class,
-                () -> games.submitPlayerRegisters(gameId, "a", new ProgramRegisterDto(List.of(CardType.MOVE_1))));
+                () -> games.submitPlayerRegisters(gameId, "a", new ProgramSubmission(List.of(CardType.MOVE_1))));
         assertThrows(IllegalArgumentException.class,
-                () -> games.submitPlayerRegisters(gameId, "a", new ProgramRegisterDto(withNull)));
+                () -> games.submitPlayerRegisters(gameId, "a", new ProgramSubmission(withNull)));
 
         var noHand = assertThrows(IllegalStateException.class, () -> games.submitPlayerRegisters(gameId, "a",
-                new ProgramRegisterDto(List.of(CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1))));
+                new ProgramSubmission(List.of(CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1))));
         assertEquals("No hand has been dealt yet.", noHand.getMessage());
     }
 
@@ -230,7 +236,7 @@ class GameServiceImplTests {
         program.add(notDealt);
 
         assertThrows(IllegalArgumentException.class,
-                () -> games.submitPlayerRegisters(gameId, "a", new ProgramRegisterDto(program)));
+                () -> games.submitPlayerRegisters(gameId, "a", new ProgramSubmission(program)));
         assertFalse(games.getPlayerHand(gameId, "a").isLockedIn());
     }
 
@@ -243,7 +249,7 @@ class GameServiceImplTests {
 
         games.removePlayer(gameId, "b");
 
-        BoardStateDto state = games.getBoardState(gameId, "a");
+        GameStateView state = games.getBoardState(gameId, "a");
         assertEquals(2, state.round());
         assertFalse(state.stopped());
         assertEquals(List.of("a", "c"), state.robots().stream().map(r -> r.playerId()).toList());
@@ -256,12 +262,12 @@ class GameServiceImplTests {
 
         games.removePlayer(gameId, "b");
 
-        BoardStateDto state = games.getBoardState(gameId, "a");
+        GameStateView state = games.getBoardState(gameId, "a");
         assertTrue(state.stopped());
         assertNull(state.winner());
         assertEquals(1, state.round());
         assertThrows(IllegalStateException.class, () -> games.getPlayerHand(gameId, "a"));
-        assertThrows(IllegalStateException.class, () -> games.submitPlayerRegisters(gameId, "a", new ProgramRegisterDto(
+        assertThrows(IllegalStateException.class, () -> games.submitPlayerRegisters(gameId, "a", new ProgramSubmission(
                 List.of(CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1))));
         // A stopped race stays stopped.
         games.removePlayer(gameId, "a");

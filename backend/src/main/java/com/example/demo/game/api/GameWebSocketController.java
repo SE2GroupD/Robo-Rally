@@ -22,7 +22,7 @@ public class GameWebSocketController {
             @DestinationVariable String gameId, 
             @Payload PlayerReadyRequest request, 
             Principal principal) {
-        
+
         // Get the real ID from the token, ignoring the client's payload request.playerId()
         String authenticatedPlayerId = principal.getName(); 
 

@@ -1,5 +1,7 @@
 package com.example.demo.maps.api;
 
+import com.example.demo.config.BoardJsonConfig;
+
 import com.example.demo.security.SecurityConfig;
 import com.example.demo.maps.application.MapLayoutService;
 import org.junit.jupiter.api.Test;
@@ -18,7 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(MapLayoutController.class)
-@Import({com.example.demo.config.BoardJsonConfig.class, MapLayoutService.class, SecurityConfig.class})
+@Import({BoardJsonConfig.class, MapLayoutService.class, SecurityConfig.class})
 @ActiveProfiles("test")
 class MapLayoutControllerTests {
 

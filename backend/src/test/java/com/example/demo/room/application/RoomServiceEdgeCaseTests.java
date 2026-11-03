@@ -1,5 +1,9 @@
 package com.example.demo.room.application;
 
+import com.example.demo.support.TestBackend;
+
+import com.example.demo.room.domain.RoomFullException;
+
 import com.example.demo.maps.application.MapLayoutService;
 
 import com.example.demo.room.domain.GameRoom;
@@ -28,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class RoomServiceEdgeCaseTests {
 
-    private final RoomServiceImpl rooms = new RoomServiceImpl();
+    private final GameRoomManager rooms = TestBackend.rooms();
 
     private static void assertStatus(int expected, Executable action) {
         assertEquals(expected, assertThrows(ResponseStatusException.class, action).getStatusCode().value());
@@ -66,7 +70,7 @@ class RoomServiceEdgeCaseTests {
             rooms.joinRoom(room.roomCode(), "Guest " + i, "guest-" + i);
         }
 
-        assertThrows(com.example.demo.room.domain.RoomFullException.class, () -> rooms.joinRoom(room.roomCode(), "Late", "late"));
+        assertThrows(RoomFullException.class, () -> rooms.joinRoom(room.roomCode(), "Late", "late"));
     }
 
     @Test
@@ -149,7 +153,7 @@ class RoomServiceEdgeCaseTests {
                 return "tiny".equals(id) ? oneSpawn : super.getLayout(id);
             }
         };
-        var service = new RoomServiceImpl(catalog);
+        var service = TestBackend.rooms(catalog);
         GameRoom room = service.createRoom("Host", "host");
         service.joinRoom(room.roomCode(), "Guest", "guest");
 
