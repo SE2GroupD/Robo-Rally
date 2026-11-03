@@ -17,6 +17,13 @@ It is a migration contract, not a claim that every target guarantee exists today
 
 ## Current implementation
 
+Step 2 is complete: production code and tests are grouped into feature packages.
+This is a structural migration only; class names, endpoints, payloads and game
+behavior are unchanged. Spring still scans from com.example.demo. The health
+controller lives in api, security configuration in security, and runtime wiring
+in config. Empty repository/entity scan packages in the existing database
+configuration remain unchanged; no persistent entities were introduced.
+
 | Area | Current implementation |
 | --- | --- |
 | REST transport | RoomController, GameController, MapLayoutController, HealthController |
@@ -36,7 +43,7 @@ GameSession still stores TurnResolutionDto, and application services still
 contain mapping and transport-specific errors. These are known coupling points.
 The frontend still uses REST reads/polling; full state streaming is a future step.
 
-### Changes delivered with this guide
+### Changes delivered so far
 
 - Ready commands delegate from the controller to GameServiceImpl, which updates
   the session and then invokes GameEventPublisher outside the session lock.
@@ -89,7 +96,7 @@ flowchart LR
     Config -. wires .-> Infra
 ~~~
 
-## Target package structure
+## Package structure and remaining responsibilities
 
 Keep the root package com.example.demo during migration to avoid an unrelated
 rename. Create only packages with actual responsibilities.
@@ -115,19 +122,26 @@ com.example.demo
 └── config                  # Application wiring and runtime configuration
 ~~~
 
-| Existing code | Target placement / treatment |
+| Existing code | Current placement / remaining treatment |
 | --- | --- |
 | RoomController and room DTOs | room.api |
-| RoomServiceImpl | Split lifecycle into GameRoomManager, storage into repository, publication into adapter |
+| RoomServiceImpl | room.application; later split lifecycle into GameRoomManager, storage into repository, publication into adapter |
 | PublicRoomServiceImpl | room.application; access rooms through the room boundary |
 | GameController, GameWebSocketController and game DTOs | game.api |
-| GameServiceImpl | Split use-case orchestration, domain resolution and mapping |
-| GameSession, RoundResolution, resolvers, Robot, ProgrammingDeck | game.domain; remove DTO dependencies first |
+| GameServiceImpl | game.application; later split use-case orchestration, domain resolution and mapping |
+| GameSession, RoundResolution, resolvers, Robot, ProgrammingDeck | game.domain; DTO dependencies remain until step 3 |
 | GameRoom, RoomPlayer and room enums | room.domain |
 | GameBoard and gameplay model types | game.domain |
 | GameEventPublisher / StompGameEventPublisher | game.application / game.infrastructure |
-| MapLayoutService and maps classes | Split by catalog queries, pure validation and resource I/O |
+| MapLayoutService and maps classes | maps.application, maps.domain and maps.infrastructure respectively |
 | WebSocketConfig and security configuration | config / security according to wiring versus authorization |
+
+The tree describes intended responsibilities: package moves do not yet create
+GameEngine, GameRoomManager or repository adapters. Those extractions remain
+step 4. Domain-to-API DTO references remain until step 3. GameBoard currently
+uses map definitions and MapLayoutValidator, while map definitions reuse game
+values; this pre-existing dependency cycle must be resolved in the later domain
+extraction, not hidden by the new package names.
 
 Preserve one canonical definition of shared value types. Map definitions may
 reuse game-domain board values; game-domain logic must not depend on resource
@@ -231,15 +245,15 @@ until frontend recovery and private-data handling are verified.
 | Step | Work | Completion criteria |
 | --- | --- | --- |
 | 1 | Record existing contracts and baseline tests | Endpoints, payloads and rules have regression coverage |
-| 2 | Move code into feature packages | Imports, scanning and tests work; no behavior or wire changes |
+| 2 — complete | Move code into feature packages | Imports, scanning and clean-build tests work; no behavior or wire changes |
 | 3 | Remove domain transport dependencies | Domain results replace TurnResolutionDto; mappers preserve JSON; domain has no transport imports |
 | 4 | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
 | 5 | Introduce shared per-room coordination | Start/leave/kick/submit races tested; no network calls under locks |
 | 6 | Add authorized revisioned live updates | Subscription denial/revocation, ordering, private data and snapshot recovery verified |
 | 7 | Migrate frontend away from polling | Reconnect and gap recovery pass end to end before polling removal |
 
-The targeted fixes accompanying this guide are an initial extraction, not
-completion of steps 2–7. Keep each later step independently reviewable and
+The initial targeted fixes and step 2 package migration are delivered.
+Steps 3–7 remain future work. Keep each later step independently reviewable and
 preserve compatibility until an explicitly coordinated contract migration.
 
 ## Validation

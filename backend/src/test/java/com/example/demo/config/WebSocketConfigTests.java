@@ -1,6 +1,6 @@
 package com.example.demo.config;
 
-import com.example.demo.controller.JwtMockFactory;
+import com.example.demo.security.JwtMockFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
