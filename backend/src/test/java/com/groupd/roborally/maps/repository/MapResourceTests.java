@@ -18,7 +18,7 @@ import com.groupd.roborally.maps.model.definition.BoardTemplate;
 import com.groupd.roborally.maps.model.definition.CheckpointPlacement;
 import com.groupd.roborally.maps.model.definition.CourseDefinition;
 import com.groupd.roborally.maps.model.definition.BoardPlacement;
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -60,8 +60,8 @@ class MapResourceTests {
         }
 
         try (var isolated = new URLClassLoader(new java.net.URL[]{jar.toUri().toURL()}, null)) {
-            var service = new MapLayoutService(new ClasspathMapCatalogRepository(isolated).load("map-catalog.json"));
-            assertEquals(new MapLayoutService().getLayouts(), service.getLayouts());
+            var service = new DefaultMapLayoutService(new ClasspathMapCatalogRepository(isolated).load("map-catalog.json"));
+            assertEquals(new DefaultMapLayoutService().getLayouts(), service.getLayouts());
             assertEquals(List.of("extra-crispy", "risky-crossing", "burnout", "chop-shop-challenge"), service.getLayouts().stream().map(layout -> layout.id()).toList());
         }
     }

@@ -1,5 +1,6 @@
 package com.groupd.roborally.game.model;
 
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import com.groupd.roborally.maps.service.MapLayoutService;
 import org.junit.jupiter.api.Test;
 
@@ -9,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ChopShopChallengeTests {
 
-    private final MapLayoutService catalog = new MapLayoutService();
+    private final MapLayoutService catalog = new DefaultMapLayoutService();
 
     @Test
     void verifyComposesThreeBoardsAndTranslatesAllSixCheckpoints() {

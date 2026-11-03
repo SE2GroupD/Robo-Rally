@@ -14,7 +14,7 @@ import com.groupd.roborally.game.service.engine.GameEngine;
 
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.game.service.GameApplicationService;
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 
 import com.groupd.roborally.game.model.Position;
 import org.junit.jupiter.api.Test;
@@ -95,9 +95,9 @@ class StartSelectionTests {
 
     @Test
     void verifyChangingMapClearsReservationsAndChangesThePlayedLayout() {
-        var original = new MapLayoutService().getDefaultLayout();
+        var original = new DefaultMapLayoutService().getDefaultLayout();
         var alternate = new MapLayout("test-map", "Test map", original.boards());
-        var catalog = new MapLayoutService() {
+        var catalog = new DefaultMapLayoutService() {
             @Override
             public MapLayout getLayout(String id) {
                 return "test-map".equals(id) ? alternate : super.getLayout(id);

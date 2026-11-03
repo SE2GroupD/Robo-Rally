@@ -13,7 +13,7 @@ import com.groupd.roborally.game.model.Position;
 import com.groupd.roborally.security.JwtMockFactory;
 
 import com.groupd.roborally.game.service.GameService;
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import com.groupd.roborally.room.service.PublicRoomService;
 import com.groupd.roborally.room.service.DefaultPublicRoomService;
 import com.groupd.roborally.room.service.RoomService;
@@ -57,7 +57,7 @@ class RoomControllerTests {
         @BeforeEach
         void setUp() {
                 messagingTemplate = mock(SimpMessagingTemplate.class);
-                service = TestBackend.createRoomService(new MapLayoutService(), messagingTemplate);
+                service = TestBackend.createRoomService(new DefaultMapLayoutService(), messagingTemplate);
                 publicRoomService = new DefaultPublicRoomService(service, COORDINATOR);
                 gameService = mock(GameService.class);
 

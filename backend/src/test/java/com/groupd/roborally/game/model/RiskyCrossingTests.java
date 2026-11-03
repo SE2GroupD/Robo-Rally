@@ -10,7 +10,7 @@ import com.groupd.roborally.game.repository.InMemoryGameSessionRepository;
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 
 import com.groupd.roborally.game.service.GameApplicationService;
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -22,11 +22,11 @@ class RiskyCrossingTests {
 
     @Test
     void verifyReferenceObjectsAndCheckpointsCompileToGlobalCoordinates() {
-        var layout = new MapLayoutService().getLayout("risky-crossing");
+        var layout = new DefaultMapLayoutService().getLayout("risky-crossing");
         var tiles = layout.boards().get(1).tiles();
         var board = GameMap.createFromLayout(layout);
 
-        assertEquals(new MapLayoutService().getDefaultLayout().boards().getFirst().tiles(), layout.boards().getFirst().tiles());
+        assertEquals(new DefaultMapLayoutService().getDefaultLayout().boards().getFirst().tiles(), layout.boards().getFirst().tiles());
         assertEquals(13, board.getWidth());
         assertEquals(10, board.getHeight());
         assertEquals(47, tiles.size());
@@ -41,7 +41,7 @@ class RiskyCrossingTests {
 
     @Test
     void verifyRegularBeltFormsThePicturedClosedLoopAndExpressPathsExitAtCorners() {
-        var board = GameMap.createFromLayout(new MapLayoutService().getLayout("risky-crossing"));
+        var board = GameMap.createFromLayout(new DefaultMapLayoutService().getLayout("risky-crossing"));
         var start = new Position(6, 1);
         var position = start;
         var visited = new HashSet<Position>();
@@ -73,14 +73,14 @@ class RiskyCrossingTests {
 
     @Test
     void verifyCatalogSelectionStartsTheActualCourseAndRequiresCheckpointsInOrder() {
-        var catalog = new MapLayoutService();
+        var catalog = new DefaultMapLayoutService();
         var rooms = TestBackend.createRoomService(catalog);
         var room = rooms.createRoom("Pilot", "pilot", true);
         rooms.selectMap(room.gameId(), "pilot", "risky-crossing");
         rooms.startRoom(room.gameId(), "pilot");
 
         var state = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR).getGameState(room.gameId(), "pilot");
-        assertEquals(new MapLayoutService().getLayout("risky-crossing"), state.layout());
+        assertEquals(new DefaultMapLayoutService().getLayout("risky-crossing"), state.layout());
         assertEquals(1, state.robots().getFirst().x());
         assertEquals(1, state.robots().getFirst().y());
         assertEquals("extra-crispy", catalog.getDefaultLayout().id());

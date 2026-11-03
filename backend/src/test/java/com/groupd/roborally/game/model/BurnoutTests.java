@@ -1,6 +1,6 @@
 package com.groupd.roborally.game.model;
 
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -14,7 +14,7 @@ class BurnoutTests {
 
     @Test
     void preservesReferenceTerrainAndCompilesCourseCheckpoints() {
-        var layout = new MapLayoutService().getLayout("burnout");
+        var layout = new DefaultMapLayoutService().getLayout("burnout");
         var tiles = layout.boards().getLast().tiles();
         var board = GameMap.createFromLayout(layout);
         var pits = tiles.stream().filter(Tile::hasPit)
@@ -41,7 +41,7 @@ class BurnoutTests {
 
     @Test
     void verifyExpressBeltFormsAClockwiseLoopAndWallsBlockTheirPicturedEdges() {
-        var board = GameMap.createFromLayout(new MapLayoutService().getLayout("burnout"));
+        var board = GameMap.createFromLayout(new DefaultMapLayoutService().getLayout("burnout"));
         var start = new Position(6, 3);
         var position = start;
         var visited = new HashSet<Position>();

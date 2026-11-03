@@ -3,7 +3,7 @@ package com.groupd.roborally.maps.controller;
 import com.groupd.roborally.config.BoardJsonConfig;
 
 import com.groupd.roborally.security.SecurityConfig;
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(MapLayoutController.class)
-@Import({BoardJsonConfig.class, MapLayoutService.class, SecurityConfig.class})
+@Import({BoardJsonConfig.class, DefaultMapLayoutService.class, SecurityConfig.class})
 @ActiveProfiles("test")
 class MapLayoutControllerTests {
 

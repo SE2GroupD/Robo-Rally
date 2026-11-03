@@ -4,7 +4,7 @@ import com.groupd.roborally.maps.model.PlacedBoard;
 import com.groupd.roborally.maps.model.MapLayout;
 import com.groupd.roborally.maps.model.BoardKind;
 import com.groupd.roborally.game.model.Tile;
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -106,6 +106,6 @@ class MapLayoutValidatorTests {
         assertThrows(UnsupportedOperationException.class, () -> layout.boards().getFirst().tiles().clear());
         assertThrows(IllegalArgumentException.class,
                 () -> MapLayoutValidator.requireValid(new MapLayout(List.of(start(0)))));
-        assertDoesNotThrow(() -> MapLayoutValidator.requireValid(new MapLayoutService().getDefaultLayout()));
+        assertDoesNotThrow(() -> MapLayoutValidator.requireValid(new DefaultMapLayoutService().getDefaultLayout()));
     }
 }

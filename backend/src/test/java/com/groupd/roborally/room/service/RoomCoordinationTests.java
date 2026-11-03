@@ -7,7 +7,7 @@ import com.groupd.roborally.game.repository.InMemoryGameSessionRepository;
 import com.groupd.roborally.game.service.GameApplicationService;
 import com.groupd.roborally.game.service.ProgramSubmission;
 import com.groupd.roborally.game.service.engine.GameEngine;
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import com.groupd.roborally.room.exception.PlayerKickedException;
 import com.groupd.roborally.room.messaging.RoomEventPublisher;
 import com.groupd.roborally.room.model.GameRoom;
@@ -33,7 +33,7 @@ class RoomCoordinationTests {
     private final RoomEventPublisher roomPublisher = mock(RoomEventPublisher.class);
     private final GameEventPublisher gamePublisher = mock(GameEventPublisher.class);
     private final GameEngine engine = spy(new GameEngine());
-    private final DefaultRoomService rooms = new DefaultRoomService(new MapLayoutService(), roomRepository, roomPublisher, coordinator, mock(com.groupd.roborally.room.messaging.RoomAccessRevoker.class));
+    private final DefaultRoomService rooms = new DefaultRoomService(new DefaultMapLayoutService(), roomRepository, roomPublisher, coordinator, mock(com.groupd.roborally.room.messaging.RoomAccessRevoker.class));
     private final DefaultPublicRoomService publicRooms = new DefaultPublicRoomService(rooms, coordinator);
     private final GameApplicationService games = new GameApplicationService(rooms, gamePublisher, sessions, engine, coordinator);
     private final RoomLifecycleService lifecycle = new RoomLifecycleService(rooms, games, publicRooms, coordinator);

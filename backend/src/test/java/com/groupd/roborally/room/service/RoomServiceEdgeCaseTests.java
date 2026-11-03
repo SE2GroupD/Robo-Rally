@@ -4,7 +4,7 @@ import com.groupd.roborally.support.TestBackend;
 
 import com.groupd.roborally.room.exception.RoomFullException;
 
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.game.model.Position;
@@ -147,7 +147,7 @@ class RoomServiceEdgeCaseTests {
         MapLayout oneSpawn = new MapLayout("tiny", "Tiny", List.of(
                 new PlacedBoard("start", BoardKind.START, 0, 0, 0, List.of(Tile.createSpawnPoint(1, 1), Tile.createAntenna(0, 4))),
                 new PlacedBoard("game", BoardKind.GAME, 3, 0, 0, List.of(Tile.createCheckpoint(1, 1, 1)))));
-        var catalog = new MapLayoutService() {
+        var catalog = new DefaultMapLayoutService() {
             @Override
             public MapLayout getLayout(String id) {
                 return "tiny".equals(id) ? oneSpawn : super.getLayout(id);

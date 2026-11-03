@@ -12,7 +12,7 @@ import com.groupd.roborally.maps.model.definition.BoardTemplate;
 import com.groupd.roborally.maps.model.definition.CatalogDefinition;
 import com.groupd.roborally.maps.model.definition.CheckpointPlacement;
 import com.groupd.roborally.maps.model.definition.CourseDefinition;
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -82,7 +82,7 @@ class MapDefinitionValidatorTests {
         var loaded = withCourse(courseWith(CHECKPOINT));
 
         assertDoesNotThrow(() -> new MapDefinitionValidator().validate(loaded));
-        var service = new MapLayoutService(loaded);
+        var service = new DefaultMapLayoutService(loaded);
         assertEquals("course", service.getDefaultLayout().id());
         assertEquals(List.of(service.getDefaultLayout()), service.getLayouts());
     }
@@ -164,14 +164,14 @@ class MapDefinitionValidatorTests {
         // Valid definitions, but the game board does not touch the start board.
         var detached = withCourse(courseWith(new BoardPlacement("g", "game", 5, 0, 0)));
 
-        var error = assertThrows(IllegalArgumentException.class, () -> new MapLayoutService(detached));
+        var error = assertThrows(IllegalArgumentException.class, () -> new DefaultMapLayoutService(detached));
 
         assertTrue(error.getMessage().startsWith("course.json (course): "), error.getMessage());
     }
 
     @Test
     void verifyUnknownOrMissingMapIdsAreNotFound() {
-        var service = new MapLayoutService(withCourse(courseWith(CHECKPOINT)));
+        var service = new DefaultMapLayoutService(withCourse(courseWith(CHECKPOINT)));
 
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> service.getLayout(null)).getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> service.getLayout("nope")).getStatusCode().value());

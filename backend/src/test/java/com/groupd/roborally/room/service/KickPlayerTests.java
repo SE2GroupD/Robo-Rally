@@ -2,7 +2,7 @@ package com.groupd.roborally.room.service;
 
 import com.groupd.roborally.support.TestBackend;
 
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 
 import com.groupd.roborally.room.dto.response.PlayerKickedEventResponse;
 import com.groupd.roborally.room.exception.PlayerKickedException;
@@ -32,7 +32,7 @@ class KickPlayerTests {
     @BeforeEach
     void setUp() {
         messaging = mock(SimpMessagingTemplate.class);
-        service = TestBackend.createRoomService(new MapLayoutService(), messaging);
+        service = TestBackend.createRoomService(new DefaultMapLayoutService(), messaging);
         room = service.createRoom("Host", hostId);
         service.joinRoom(room.roomCode(), "Guest", guestId);
     }

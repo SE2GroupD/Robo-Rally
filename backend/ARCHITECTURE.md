@@ -30,7 +30,7 @@ configuration remain unchanged; no persistent entities were introduced.
 | Room lifecycle | DefaultRoomService owns lobby operations; RoomLifecycleService coordinates leave/kick with the active game |
 | Game coordination | GameApplicationService uses GameSessionRepository, creates sessions lazily and invokes GameEngine |
 | Rules and state | GameSession, GameMap, RoundResolution, MovementResolver, PriorityResolver, PlayerMat and Robot |
-| Maps | MapLayoutService plus ClasspathMapCatalogRepository, MapDefinitionValidator, MapLayoutAssembler and MapLayoutValidator |
+| Maps | MapLayoutService / DefaultMapLayoutService plus ClasspathMapCatalogRepository, MapDefinitionValidator, MapLayoutAssembler and MapLayoutValidator |
 | WebSocket transport | WebSocketConfig and GameWebSocketController |
 | Game notifications | GameEventPublisher / StompGameEventPublisher: legacy readiness plus revisioned public state |
 | WebSocket access | StompInboundInterceptor, StompRoomAccessRegistry and RoomAccessRevoker; subscription receipts confirm broker registration |
@@ -252,7 +252,7 @@ com.groupd.roborally
 │   └── messaging           # RoomEventPublisher and StompRoomEventPublisher
 ├── maps
 │   ├── controller          # MapLayoutController
-│   ├── service             # MapLayoutService
+│   ├── service             # MapLayoutService / DefaultMapLayoutService
 │   ├── repository          # ClasspathMapCatalogRepository
 │   ├── model               # MapLayout, PlacedBoard and BoardKind
 │   │   └── definition      # Catalog/course/board definitions

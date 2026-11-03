@@ -1,6 +1,6 @@
 package com.groupd.roborally.game.model;
 
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -13,7 +13,7 @@ class PriorityAntennaMapTests {
 
     @Test
     void verifyEveryCourseHasTheAntennaInTheSameSpotFacingTheCourse() {
-        var layouts = new MapLayoutService().getLayouts();
+        var layouts = new DefaultMapLayoutService().getLayouts();
         assertFalse(layouts.isEmpty());
 
         for (var layout : layouts) {

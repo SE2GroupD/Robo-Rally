@@ -9,7 +9,7 @@ import com.groupd.roborally.game.repository.InMemoryGameSessionRepository;
 
 import com.groupd.roborally.game.service.engine.GameEngine;
 
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.Direction;
@@ -24,7 +24,7 @@ class TrainingMapTests {
     @Test
     void verifyTrainingAndNewMultiplayerRoomsUseDefaultLayout() {
         var rooms = TestBackend.createRoomService();
-        var layouts = new MapLayoutService();
+        var layouts = new DefaultMapLayoutService();
         var games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR);
         var training = rooms.createRoom("Pilot", "pilot", true);
 
@@ -58,7 +58,7 @@ class TrainingMapTests {
 
     @Test
     void verifyRobotCrossesBoardSeamAndStopsAtTheActualMapEdge() {
-        var board = GameMap.createFromLayout(new MapLayoutService().getDefaultLayout());
+        var board = GameMap.createFromLayout(new DefaultMapLayoutService().getDefaultLayout());
         assertEquals(new Position(1, 1), board.getSpawnPositions().getFirst());
 
         // Row 1 is open from the start board, across the seam at x = 3, to the far edge.

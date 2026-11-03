@@ -20,7 +20,7 @@ import com.groupd.roborally.game.service.engine.GameEngine;
 
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.game.service.GameApplicationService;
-import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 
 import com.groupd.roborally.room.model.GameRoom;
 import org.junit.jupiter.api.BeforeEach;
@@ -605,7 +605,7 @@ class RoomServiceTests {
     @Test
     void verifyTheServiceTellsTheLobbyWhenRobotNamesChange() {
         SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
-        var rooms = TestBackend.createRoomService(new MapLayoutService(), messaging);
+        var rooms = TestBackend.createRoomService(new DefaultMapLayoutService(), messaging);
         GameRoom room = rooms.createRoom("Host", hostId);
         String topic = "/topic/game/" + room.gameId() + "/robot-names";
 
