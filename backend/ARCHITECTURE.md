@@ -20,7 +20,7 @@ It is a migration contract, not a claim that every target guarantee exists today
 Step 2 is complete: production code and tests are grouped into feature packages.
 This is a structural migration only; class names, endpoints, payloads and game
 behavior are unchanged. Spring still scans from com.groupd.roborally. The health
-controller lives in api, security configuration in security, and runtime wiring
+controller lives in controller, security configuration in security, and runtime wiring
 in config. Empty repository/entity scan packages in the existing database
 configuration remain unchanged; no persistent entities were introduced.
 
@@ -30,7 +30,7 @@ configuration remain unchanged; no persistent entities were introduced.
 | Room lifecycle | DefaultRoomService owns lobby operations; RoomLifecycleService coordinates leave/kick with the active game |
 | Game coordination | GameApplicationService uses GameSessionRepository, creates sessions lazily and invokes GameEngine |
 | Rules and state | GameSession, GameMap, RoundResolution, MovementResolver, PriorityResolver, PlayerMat and Robot |
-| Maps | MapLayoutService plus MapResourceLoader, MapDefinitionValidator, MapLayoutAssembler and MapLayoutValidator |
+| Maps | MapLayoutService plus ClasspathMapCatalogRepository, MapDefinitionValidator, MapLayoutAssembler and MapLayoutValidator |
 | WebSocket transport | WebSocketConfig and GameWebSocketController |
 | Ready notifications | GameEventPublisher port implemented by StompGameEventPublisher |
 | Other notifications | RoomEventPublisher port implemented by StompRoomEventPublisher |
@@ -59,7 +59,7 @@ The frontend still uses REST reads/polling; full state streaming is a future ste
   existing status codes and error bodies.
 - BoardJsonMapperConfigurer and BoardJsonConfig own Jackson compatibility outside the domain,
   including legacy aliases, lowercase board kinds and omitted null tile fields.
-  MapResourceLoader uses the same boundary with strict resource properties.
+  ClasspathMapCatalogRepository uses the same boundary with strict resource properties.
 - CatalogDefinitions is a domain value rather than a nested loader result, so
   map validation no longer depends on the infrastructure loader.
 - Step 4 extracts GameEngine, injected room/session repositories, room event
@@ -133,8 +133,9 @@ class is a type, not a value constant.
 ### 5. Packages and application identity
 
 Use lowercase package-by-feature names rooted at com.groupd.roborally:
-game, room and maps, with api, application, domain and infrastructure subpackages
-where needed. Keep security and configuration responsibilities explicit.
+game, room and maps, with controller, service, repository, model and dto
+subpackages. Use mapper, messaging, validation and exception for those specific
+responsibilities rather than putting unrelated classes into a generic layer. Keep security and configuration responsibilities explicit.
 The launcher is RoboRallyApplication and Maven coordinates are
 com.groupd:roborally. Docker continues to run app.jar.
 
@@ -222,41 +223,69 @@ to com.groupd:roborally. Create only packages with actual responsibilities.
 
 ~~~text
 com.groupd.roborally
-├── room
-│   ├── api                 # Room endpoints and transport DTOs
-│   ├── application         # DefaultRoomService, discovery, repository port
-│   ├── domain              # Room, membership, lobby invariants
-│   └── infrastructure      # In-memory room storage
+├── controller              # HealthController
 ├── game
-│   ├── api                 # REST/STOMP endpoints, DTOs and mappers
-│   ├── application         # Use cases, coordinator, storage/publisher ports
-│   ├── domain              # GameEngine, session, rules, domain results
-│   └── infrastructure      # In-memory sessions and STOMP publisher
+│   ├── controller          # REST and WebSocket controllers
+│   ├── service             # GameService, GameApplicationService, query factory
+│   │   └── engine          # Pure Java GameEngine and movement/priority resolvers
+│   ├── repository          # GameSessionRepository and its in-memory implementation
+│   ├── model               # GameSession, RoundResolution, Robot, PlayerMat, values
+│   ├── dto                 # API requests, responses and event DTOs
+│   │   └── result          # Serialization-independent service result DTOs
+│   ├── mapper              # GameStateMapper and RoundReplayMapper
+│   └── messaging           # GameEventPublisher and StompGameEventPublisher
+├── room
+│   ├── controller          # RoomController
+│   ├── service             # Room services, discovery and lifecycle coordination
+│   ├── repository          # RoomRepository and InMemoryRoomRepository
+│   ├── model               # GameRoom, RoomPlayer, room values
+│   ├── dto                 # Room requests, responses and event DTOs
+│   ├── exception           # RoomNotFoundException, RoomFullException, PlayerKickedException
+│   └── messaging           # RoomEventPublisher and StompRoomEventPublisher
 ├── maps
-│   ├── api                 # Catalog endpoints and representations
-│   ├── application         # Catalog queries
-│   ├── domain              # Definitions, geometry and validation rules
-│   └── infrastructure      # Classpath resource loading
-├── security                # JWT and transport authorization
-└── config                  # Application wiring and runtime configuration
+│   ├── controller          # MapLayoutController
+│   ├── service             # MapLayoutService
+│   ├── repository          # ClasspathMapCatalogRepository
+│   ├── model               # MapLayout, PlacedBoard and BoardKind
+│   │   └── definition      # Catalog/course/board definitions
+│   ├── mapper              # MapLayoutAssembler
+│   └── validation          # Definition and layout validators
+├── security
+└── config
 ~~~
 
-| Existing code | Current placement / remaining treatment |
+The server is the entire Spring Boot application, not an additional layer.
+Repository interfaces and implementations share their feature's repository
+package, but services inject interfaces. Controllers use services and mappers;
+they do not access repositories directly.
+
+Models and the pure service/engine classes remain independent of Spring and
+transport. RoundResolution exposes its existing activation operations publicly
+so the engine can operate on the model across package boundaries; their behavior
+and validation are unchanged. Model access still requires application coordination.
+
+Wire DTOs live in dto; service query results live in dto.result. Services may use
+dto.result but must not depend on controllers or wire DTOs. Mappers handle that
+conversion. Messaging contains both publisher contracts and STOMP adapters:
+services depend on the contract, never SimpMessagingTemplate or the STOMP class.
+
+Filenames describe responsibilities: controllers end in Controller, services in
+Service and repository contracts/adapters in Repository. ClasspathMapCatalogRepository
+replaces the loader name because it reads the catalog and its board/course
+definitions from classpath resources. GameEngine and the resolvers retain their
+rule-execution names; they are not storage repositories or transport controllers.
+MapLayoutAssembler composes definitions and therefore lives in mapper.
+No empty package is created solely to satisfy the tree.
+
+| Responsibility | Current classes / package |
 | --- | --- |
-| RoomController and room DTOs | room.api |
-| DefaultRoomService | room.application; lobby operations use RoomRepository and RoomEventPublisher |
-| RoomLifecycleService | room.application; leave/kick coordinate lobby and game use cases |
-| DefaultPublicRoomService | room.application; access rooms through the room boundary |
-| GameController, GameWebSocketController and game DTOs | game.api |
-| GameApplicationService | game.application; authorization, session access, locking and GameEngine invocation |
-| GameEngine | game.domain; programming/activation rules and round replay capture |
-| GameSnapshotFactory / GameStateMapper | game.application / game.api; immutable result DTOs and transport conversion |
-| GameSession, RoundResolution, resolvers, Robot, PlayerMat | game.domain; replay DTO dependencies removed in step 3 |
-| GameRoom, RoomPlayer and room enums | room.domain |
-| GameMap and gameplay model types | game.domain |
-| GameEventPublisher / StompGameEventPublisher | game.application / game.infrastructure |
-| MapLayoutService and maps classes | maps.application, maps.domain and maps.infrastructure respectively |
-| WebSocketConfig and security configuration | config / security according to wiring versus authorization |
+| Room operations | DefaultRoomService, DefaultPublicRoomService, RoomLifecycleService in room.service |
+| Game use cases | GameApplicationService and GameSnapshotFactory in game.service |
+| Game rules | GameEngine, MovementResolver, PriorityResolver in game.service.engine |
+| Game state | GameSession, RoundResolution, Robot, PlayerMat in game.model |
+| Catalog reading | ClasspathMapCatalogRepository in maps.repository |
+| Map validation/composition | maps.validation and maps.mapper |
+| Serialization and wiring | config; security remains separate |
 
 GameEngine, DefaultRoomService and the room/session repository adapters are now
 implemented. Domain-to-API DTO references were removed in step 3. GameMap currently
@@ -401,7 +430,7 @@ until frontend recovery and private-data handling are verified.
 | 6 | Add authorized revisioned live updates | Subscription denial/revocation, ordering, private data and snapshot recovery verified |
 | 7 | Migrate frontend away from polling | Reconnect and gap recovery pass end to end before polling removal |
 
-The initial fixes, steps 2–4 and the naming standardization pass are delivered. Steps 5–7 remain future work. Keep each later step independently reviewable and
+The initial fixes, steps 2–4 and the naming standardization pass are delivered. The Spring layer package organization is also complete. Steps 5–7 remain future work. Keep each later step independently reviewable and
 preserve compatibility until an explicitly coordinated contract migration.
 
 ## Validation

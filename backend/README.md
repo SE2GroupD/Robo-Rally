@@ -91,7 +91,7 @@ Append its path to `courses` in `map-catalog.json`. To introduce terrain, create
 
 All resource coordinates are **zero-based**. Checkpoint coordinates and tile directions are local to the unrotated template; placement coordinates identify the rotated board's top-left corner. Checkpoint numbers must be unique and consecutive from 1, and cannot occupy pits. Overlays preserve the tile's other properties and never mutate shared templates.
 
-`MapResourceLoader` handles reading/deserialization; `MapDefinitionValidator` checks definitions and references; `MapLayoutAssembler` adds course checkpoints; `MapLayoutValidator` checks geometry. Invalid definitions abort initialization with their resource path. The catalog additionally enforces the existing gameplay restriction to unrotated, nonnegative, filled rectangles. Rotation metadata remains local for the frontend renderer; this change does not add rotated gameplay.
+`ClasspathMapCatalogRepository` handles reading/deserialization; `MapDefinitionValidator` checks definitions and references; `MapLayoutAssembler` adds course checkpoints; `MapLayoutValidator` checks geometry. Invalid definitions abort initialization with their resource path. The catalog additionally enforces the existing gameplay restriction to unrotated, nonnegative, filled rectangles. Rotation metadata remains local for the frontend renderer; this change does not add rotated gameplay.
 
 Frontend renderer tests use small synthetic fixtures under `src/tests/fixtures`; they are not production course definitions. Production previews always use the backend catalog.
 

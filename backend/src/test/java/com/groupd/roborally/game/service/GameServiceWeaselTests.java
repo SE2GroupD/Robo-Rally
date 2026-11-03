@@ -1,0 +1,151 @@
+package com.groupd.roborally.game.service;
+
+import com.groupd.roborally.game.repository.GameSessionRepository;
+import com.groupd.roborally.game.messaging.GameEventPublisher;
+import com.groupd.roborally.game.repository.InMemoryGameSessionRepository;
+
+import com.groupd.roborally.game.service.engine.GameEngine;
+
+import com.groupd.roborally.room.service.RoomService;
+
+import com.groupd.roborally.game.dto.result.GameStateResultDto;
+import com.groupd.roborally.game.dto.result.PendingChoiceResultDto;
+import com.groupd.roborally.game.model.GameMap;
+import com.groupd.roborally.game.model.GameSession;
+import com.groupd.roborally.game.model.CardType;
+import com.groupd.roborally.game.model.Direction;
+import com.groupd.roborally.room.model.GameRoom;
+import com.groupd.roborally.game.model.Position;
+import com.groupd.roborally.room.model.RoomPlayer;
+import com.groupd.roborally.room.model.RoomStatus;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/** The round stops at a Weasel Routine until its player picks a turn. */
+class GameServiceWeaselTests {
+
+    private static final List<CardType> TURNS = List.of(CardType.TURN_LEFT, CardType.TURN_RIGHT, CardType.U_TURN);
+
+    private final UUID gameId = UUID.randomUUID();
+    private final ProgramSubmission weaselSecond = new ProgramSubmission(List.of(
+            CardType.MOVE_1, CardType.WEASEL_ROUTINE, CardType.MOVE_1, CardType.POWER_UP, CardType.POWER_UP));
+    private final ProgramSubmission plain = new ProgramSubmission(List.of(
+            CardType.MOVE_1, CardType.MOVE_1, CardType.POWER_UP, CardType.POWER_UP, CardType.POWER_UP));
+    private GameApplicationService games;
+    private GameSession session;
+
+    @BeforeEach
+    void setUp() {
+        RoomService rooms = mock(RoomService.class);
+        GameRoom room = new GameRoom(gameId, "ABC234", "a",
+                List.of(new RoomPlayer("a", "A", 1), new RoomPlayer("b", "B", 2)), RoomStatus.STARTED);
+        when(rooms.getRoom(gameId, "a")).thenReturn(room);
+        when(rooms.getRoom(gameId, "b")).thenReturn(room);
+        session = new GameSession(new GameMap(8, 8, List.of(), List.of()));
+        session.addPlayer("a", new Position(0, 1), Direction.EAST);
+        session.addPlayer("b", new Position(0, 5), Direction.EAST);
+        session.getPlayerMat("a").getCurrentHand().addAll(weaselSecond.registers());
+        session.getPlayerMat("b").getCurrentHand().addAll(plain.registers());
+        games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine());
+        ((GameSessionRepository) ReflectionTestUtils.getField(games, "sessionRepository")).save(gameId, session);
+    }
+
+    @Test
+    void verifyTheRoundWaitsForTheChoiceWhileEveryoneSeesTheRegistersSoFar() {
+        games.submitPlayerRegisters(gameId, "a", weaselSecond);
+        games.submitPlayerRegisters(gameId, "b", plain);
+
+        GameStateResultDto state = games.getGameState(gameId, "b");
+        assertEquals(1, state.round());
+        assertEquals(List.of(new PendingChoiceResultDto("a", 2, CardType.WEASEL_ROUTINE, TURNS)), state.pendingChoices());
+        assertEquals(1, state.lastResolution().round());
+        assertEquals(1, state.lastResolution().steps().size());
+        assertEquals(0, state.lastResolution().startingRobots().getFirst().x());
+        assertEquals(1, state.robots().getFirst().x());
+        // Still locked in: nobody can program until the round is over.
+        assertEquals(List.of("a", "b"), state.lockedInPlayerIds());
+
+        games.chooseAction(gameId, "a", CardType.TURN_RIGHT);
+
+        GameStateResultDto done = games.getGameState(gameId, "a");
+        assertEquals(2, done.round());
+        assertTrue(done.pendingChoices().isEmpty());
+        assertEquals(1, done.lastResolution().round());
+        assertEquals(5, done.lastResolution().steps().size());
+        assertEquals(CardType.WEASEL_ROUTINE, done.lastResolution().steps().get(1).phases().getFirst().robots().getFirst().card());
+        assertEquals(Direction.SOUTH, done.robots().getFirst().direction());
+        assertEquals(2, done.robots().getFirst().y());
+        assertTrue(done.lockedInPlayerIds().isEmpty());
+    }
+
+    @Test
+    void verifyOnlyThePlayerTheRoundIsWaitingOnCanChoose() {
+        var noRound = assertThrows(IllegalStateException.class, () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT));
+        assertEquals("There is no choice to make right now.", noRound.getMessage());
+
+        games.submitPlayerRegisters(gameId, "a", weaselSecond);
+        games.submitPlayerRegisters(gameId, "b", plain);
+
+        assertThrows(IllegalStateException.class, () -> games.chooseAction(gameId, "b", CardType.TURN_LEFT));
+        assertThrows(IllegalArgumentException.class, () -> games.chooseAction(gameId, "a", CardType.MOVE_2));
+        assertEquals(1, games.getGameState(gameId, "a").round());
+    }
+
+    /** A third robot, so the race can go on when one of the others leaves. */
+    private void withThirdPlayerLockedIn() {
+        session.addPlayer("c", new Position(0, 3), Direction.EAST);
+        session.getPlayerMat("c").getCurrentHand().addAll(plain.registers());
+        session.getPlayerMat("c").discardRemainingHand(plain.registers());
+        session.submitRegisters("c", plain.registers());
+    }
+
+    @Test
+    void verifyTheRoundCarriesOnWhenTheChoosingPlayerLeaves() {
+        withThirdPlayerLockedIn();
+        games.submitPlayerRegisters(gameId, "a", weaselSecond);
+        games.submitPlayerRegisters(gameId, "b", plain);
+
+        games.removePlayer(gameId, "a");
+
+        GameStateResultDto state = games.getGameState(gameId, "b");
+        assertEquals(2, state.round());
+        assertEquals(2, state.robots().size());
+        assertEquals(2, state.robots().getFirst().x());
+    }
+
+    @Test
+    void verifyTheRoundKeepsWaitingWhenSomeoneElseLeaves() {
+        withThirdPlayerLockedIn();
+        games.submitPlayerRegisters(gameId, "a", weaselSecond);
+        games.submitPlayerRegisters(gameId, "b", plain);
+
+        games.removePlayer(gameId, "b");
+
+        GameStateResultDto state = games.getGameState(gameId, "a");
+        assertEquals(1, state.round());
+        assertEquals("a", state.pendingChoices().getFirst().playerId());
+    }
+
+    @Test
+    void verifyTheRaceStopsWhenOnlyOnePlayerIsLeftMidRound() {
+        games.submitPlayerRegisters(gameId, "a", weaselSecond);
+        games.submitPlayerRegisters(gameId, "b", plain);
+
+        games.removePlayer(gameId, "b");
+
+        GameStateResultDto state = games.getGameState(gameId, "a");
+        assertTrue(state.stopped());
+        assertTrue(state.pendingChoices().isEmpty());
+        assertThrows(IllegalStateException.class, () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT));
+    }
+}

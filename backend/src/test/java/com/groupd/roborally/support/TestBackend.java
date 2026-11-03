@@ -1,9 +1,9 @@
 package com.groupd.roborally.support;
-import com.groupd.roborally.maps.application.MapLayoutService;
-import com.groupd.roborally.room.application.DefaultRoomService;
-import com.groupd.roborally.room.application.RoomEventPublisher;
-import com.groupd.roborally.room.infrastructure.InMemoryRoomRepository;
-import com.groupd.roborally.room.infrastructure.StompRoomEventPublisher;
+import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.room.service.DefaultRoomService;
+import com.groupd.roborally.room.messaging.RoomEventPublisher;
+import com.groupd.roborally.room.repository.InMemoryRoomRepository;
+import com.groupd.roborally.room.messaging.StompRoomEventPublisher;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import static org.mockito.Mockito.mock;
 

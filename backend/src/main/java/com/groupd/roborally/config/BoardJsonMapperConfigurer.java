@@ -1,8 +1,13 @@
 package com.groupd.roborally.config;
 
 import com.fasterxml.jackson.annotation.*;
-import com.groupd.roborally.game.domain.*;
-import com.groupd.roborally.maps.domain.BoardKind;
+import com.groupd.roborally.game.model.Walls;
+import com.groupd.roborally.game.model.GearRotation;
+import com.groupd.roborally.game.model.Tile;
+import com.groupd.roborally.game.model.Conveyor;
+import com.groupd.roborally.game.model.Direction;
+import com.groupd.roborally.game.model.PushPanel;
+import com.groupd.roborally.maps.model.BoardKind;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.ValueDeserializer;

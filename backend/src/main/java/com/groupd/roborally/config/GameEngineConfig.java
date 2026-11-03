@@ -1,5 +1,5 @@
 package com.groupd.roborally.config;
-import com.groupd.roborally.game.domain.GameEngine;
+import com.groupd.roborally.game.service.engine.GameEngine;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

@@ -1,7 +1,8 @@
 package com.groupd.roborally.config;
 
-import com.groupd.roborally.game.domain.*;
-import com.groupd.roborally.maps.domain.BoardKind;
+import com.groupd.roborally.game.model.GearRotation;
+import com.groupd.roborally.game.model.Tile;
+import com.groupd.roborally.maps.model.BoardKind;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;

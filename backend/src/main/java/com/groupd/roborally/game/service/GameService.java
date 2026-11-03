@@ -1,0 +1,31 @@
+package com.groupd.roborally.game.service;
+
+import com.groupd.roborally.game.dto.result.PlayerHandResultDto;
+import com.groupd.roborally.game.dto.result.GameStateResultDto;
+import com.groupd.roborally.game.model.CardType;
+
+import java.util.UUID;
+
+public interface GameService {
+
+    /** The player's current hand (dealt on first request each round). */
+    PlayerHandResultDto getPlayerHand(UUID gameId, String playerId);
+
+    /** Locks in the player's registers; resolves the round when the last player locks in. */
+    void submitPlayerRegisters(UUID gameId, String playerId, ProgramSubmission request);
+
+    /** The player's pick for the interactive card the round is waiting on. */
+    void chooseAction(UUID gameId, String playerId, CardType choice);
+
+    /** Board, robots, lock-in status and the last round's replay. */
+    GameStateResultDto getGameState(UUID gameId, String playerId);
+
+    /** A non-host player left mid-game. */
+    void removePlayer(UUID gameId, String playerId);
+
+    /** The room closed. */
+    void endGame(UUID gameId);
+
+    /** Marks a player as ready or not ready. */
+    void markPlayerReady(String gameId, String playerId, boolean isReady);
+}
