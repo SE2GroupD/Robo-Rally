@@ -1,6 +1,6 @@
 package com.groupd.roborally.game.messaging;
 
-import com.groupd.roborally.game.dto.event.PlayerReadyEventDto;
+import com.groupd.roborally.game.dto.response.PlayerReadyEventResponse;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +15,6 @@ public class StompGameEventPublisher implements GameEventPublisher {
     @Override
     public void publishPlayerReady(String roomId, String playerId, boolean isReady) {
         messagingTemplate.convertAndSend("/topic/game/" + roomId + "/ready-status",
-                new PlayerReadyEventDto(playerId, isReady));
+                new PlayerReadyEventResponse(playerId, isReady));
     }
 }

@@ -42,7 +42,7 @@ synchronized methods. These are separate synchronization boundaries, not yet
 one atomic boundary for room and game changes.
 
 GameSession stores immutable RoundReplay domain values. RoundReplayMapper creates
-the existing RoundReplayDto at the API boundary. Domain packages no longer
+the existing RoundReplayResponse at the API boundary. Domain packages no longer
 import Spring, Jackson or API classes. Room application services still contain
 transport-specific room errors for compatibility. These require a separate error-boundary cleanup; game use cases no longer import API types.
 The frontend still uses REST reads/polling; full state streaming is a future step.
@@ -51,7 +51,7 @@ The frontend still uses REST reads/polling; full state streaming is a future ste
 
 - Ready commands delegate from the controller to GameApplicationService, which updates
   the session and then invokes GameEventPublisher outside the session lock.
-- The STOMP adapter preserves the ready-status topic and PlayerReadyEventDto payload.
+- The STOMP adapter preserves the ready-status topic and PlayerReadyEventResponse payload.
 - Removing a player also clears readiness.
 - Submitted register lists are defensively copied.
 - Step 3 replaces replay DTOs in domain state with immutable replay values.
@@ -146,14 +146,14 @@ com.groupd:roborally. Docker continues to run app.jar.
 | Controllers | *Controller |
 | Application services | *Service; use descriptive implementations such as DefaultRoomService |
 | Repository contracts/adapters | *Repository; adapters identify storage, e.g. InMemoryGameSessionRepository |
-| API transfer types | *Dto, *Request or *Response |
-| Application query transfer types | *ResultDto; no Jackson annotations or API dependencies |
+| API transfer types | *Request for input; *Response for all output and nested response objects |
+| Application query transfer types | *ResultResponse; no Jackson annotations or dependency on public API representations |
 | Database entities | *Entity, if persistence is introduced |
 | Mappers, factories and event publishers | *Mapper, *Factory and *EventPublisher |
 | Domain values and internal commands | Responsibility-based nouns, e.g. RoundReplay, RobotSnapshot and ProgramSubmission |
 
-Wire event records also use the DTO suffix: PlayerReadyEventDto and
-PlayerKickedEventDto. Domain objects do not acquire Entity suffixes simply
+Pushed notifications use the EventResponse suffix: PlayerReadyEventResponse and
+PlayerKickedEventResponse. Domain objects do not acquire Entity suffixes simply
 because they represent game state.
 
 ### 7. WebSocket and STOMP destinations
@@ -231,10 +231,8 @@ com.groupd.roborally
 │   ├── repository          # GameSessionRepository and its in-memory implementation
 │   ├── model               # GameSession, RoundResolution, Robot, PlayerMat, values
 │   ├── dto
-│   │   ├── requests        # Incoming REST and WebSocket commands
-│   │   ├── response        # HTTP responses and nested representations
-│   │   ├── event           # Outbound WebSocket notifications
-│   │   └── result          # Serialization-independent service result DTOs
+│   │   ├── request         # Incoming REST and WebSocket commands
+│   │   └── response        # HTTP, event and internal result responses
 │   ├── mapper              # GameStateMapper and RoundReplayMapper
 │   └── messaging           # GameEventPublisher and StompGameEventPublisher
 ├── room
@@ -243,9 +241,8 @@ com.groupd.roborally
 │   ├── repository          # RoomRepository and InMemoryRoomRepository
 │   ├── model               # GameRoom, RoomPlayer, room values
 │   ├── dto
-│   │   ├── requests        # Incoming room commands
-│   │   ├── response        # Room HTTP responses
-│   │   └── event           # Outbound room notifications
+│   │   ├── request         # Incoming room commands
+│   │   └── response        # Room HTTP responses and notifications
 │   ├── exception           # RoomNotFoundException, RoomFullException, PlayerKickedException
 │   └── messaging           # RoomEventPublisher and StompRoomEventPublisher
 ├── maps
@@ -270,21 +267,25 @@ transport. RoundResolution exposes its existing activation operations publicly
 so the engine can operate on the model across package boundaries; their behavior
 and validation are unchanged. Model access still requires application coordination.
 
-DTOs are separated by responsibility within each feature:
+Each feature's dto folder has only request and response subfolders:
 
-- dto.requests contains all *Request types, including incoming STOMP commands.
-- dto.response contains HTTP responses and their nested representations, such as
-  robot state, replay steps, checkpoint progress and pending choices.
-- dto.event contains outbound WebSocket notifications: PlayerReadyEventDto and
-  PlayerKickedEventDto in their respective features.
-- dto.result contains internal service query results where applicable.
+- dto.request contains all *Request types, including incoming STOMP commands.
+- dto.response contains all output types, including nested response objects.
+  All these class and file names end in Response; Dto is not a type suffix.
+- *ResultResponse identifies immutable internal service output, such as
+  GameStateResultResponse. These types remain serialization-independent.
+- *EventResponse identifies pushed notifications, such as
+  PlayerReadyEventResponse and PlayerKickedEventResponse.
+- Other *Response types describe the public HTTP representation, such as
+  GameStateResponse, PlayerHandResponse and RobotStateResponse.
 
-Services may use dto.result but must not depend on controllers or transport DTOs.
-Mappers convert service results into dto.response types; messaging adapters
-construct dto.event types. Keep descriptive filenames and do not create empty
-DTO subpackages for features that do not need them. This package split preserves
-JSON fields, REST routes, STOMP destinations and gameplay. Messaging contains both publisher contracts and STOMP adapters:
-services depend on the contract, never SimpMessagingTemplate or the STOMP class.
+Internal and public responses share a package but remain separate contracts.
+Services use ResultResponse types; mappers convert them to public responses,
+and messaging adapters construct EventResponse types. Sharing a folder does
+not permit services to depend on controllers or public serialization details.
+Keep the existing mapping between GameStateResultResponse and GameStateResponse.
+Do not create empty DTO subfolders for features that do not need them.
+JSON properties, REST routes, STOMP destinations and gameplay are unchanged.
 
 Filenames describe responsibilities: controllers end in Controller, services in
 Service and repository contracts/adapters in Repository. ClasspathMapCatalogRepository
@@ -441,7 +442,7 @@ until frontend recovery and private-data handling are verified.
 | --- | --- | --- |
 | 1 | Record existing contracts and baseline tests | Endpoints, payloads and rules have regression coverage |
 | 2 — complete | Move code into feature packages | Imports, scanning and clean-build tests work; no behavior or wire changes |
-| 3 — complete | Remove domain transport dependencies | Domain results replace RoundReplayDto; mappers preserve JSON; domain has no transport imports |
+| 3 — complete | Remove domain transport dependencies | Domain results replace RoundReplayResponse; mappers preserve JSON; domain has no transport imports |
 | 4 — complete | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
 | 5 | Introduce shared per-room coordination | Start/leave/kick/submit races tested; no network calls under locks |
 | 6 | Add authorized revisioned live updates | Subscription denial/revocation, ordering, private data and snapshot recovery verified |

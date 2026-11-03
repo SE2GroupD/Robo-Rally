@@ -8,8 +8,8 @@ import com.groupd.roborally.game.service.engine.GameEngine;
 
 import com.groupd.roborally.room.service.RoomService;
 
-import com.groupd.roborally.game.dto.result.GameStateResultDto;
-import com.groupd.roborally.game.dto.result.PendingChoiceResultDto;
+import com.groupd.roborally.game.dto.response.GameStateResultResponse;
+import com.groupd.roborally.game.dto.response.PendingChoiceResultResponse;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
 import com.groupd.roborally.game.model.CardType;
@@ -65,9 +65,9 @@ class GameServiceWeaselTests {
         games.submitPlayerRegisters(gameId, "a", weaselSecond);
         games.submitPlayerRegisters(gameId, "b", plain);
 
-        GameStateResultDto state = games.getGameState(gameId, "b");
+        GameStateResultResponse state = games.getGameState(gameId, "b");
         assertEquals(1, state.round());
-        assertEquals(List.of(new PendingChoiceResultDto("a", 2, CardType.WEASEL_ROUTINE, TURNS)), state.pendingChoices());
+        assertEquals(List.of(new PendingChoiceResultResponse("a", 2, CardType.WEASEL_ROUTINE, TURNS)), state.pendingChoices());
         assertEquals(1, state.lastResolution().round());
         assertEquals(1, state.lastResolution().steps().size());
         assertEquals(0, state.lastResolution().startingRobots().getFirst().x());
@@ -77,7 +77,7 @@ class GameServiceWeaselTests {
 
         games.chooseAction(gameId, "a", CardType.TURN_RIGHT);
 
-        GameStateResultDto done = games.getGameState(gameId, "a");
+        GameStateResultResponse done = games.getGameState(gameId, "a");
         assertEquals(2, done.round());
         assertTrue(done.pendingChoices().isEmpty());
         assertEquals(1, done.lastResolution().round());
@@ -117,7 +117,7 @@ class GameServiceWeaselTests {
 
         games.removePlayer(gameId, "a");
 
-        GameStateResultDto state = games.getGameState(gameId, "b");
+        GameStateResultResponse state = games.getGameState(gameId, "b");
         assertEquals(2, state.round());
         assertEquals(2, state.robots().size());
         assertEquals(2, state.robots().getFirst().x());
@@ -131,7 +131,7 @@ class GameServiceWeaselTests {
 
         games.removePlayer(gameId, "b");
 
-        GameStateResultDto state = games.getGameState(gameId, "a");
+        GameStateResultResponse state = games.getGameState(gameId, "a");
         assertEquals(1, state.round());
         assertEquals("a", state.pendingChoices().getFirst().playerId());
     }
@@ -143,7 +143,7 @@ class GameServiceWeaselTests {
 
         games.removePlayer(gameId, "b");
 
-        GameStateResultDto state = games.getGameState(gameId, "a");
+        GameStateResultResponse state = games.getGameState(gameId, "a");
         assertTrue(state.stopped());
         assertTrue(state.pendingChoices().isEmpty());
         assertThrows(IllegalStateException.class, () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT));

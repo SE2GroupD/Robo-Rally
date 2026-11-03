@@ -4,7 +4,7 @@ import com.groupd.roborally.support.TestBackend;
 
 import com.groupd.roborally.maps.service.MapLayoutService;
 
-import com.groupd.roborally.room.dto.event.PlayerKickedEventDto;
+import com.groupd.roborally.room.dto.response.PlayerKickedEventResponse;
 import com.groupd.roborally.room.exception.PlayerKickedException;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.model.KickReason;
@@ -53,7 +53,7 @@ class KickPlayerTests {
         service.selectStart(room.gameId(), hostId, start, room.mapId());
 
         String topic = "/topic/game/" + room.gameId();
-        verify(messaging).convertAndSend(topic + "/kicked", new PlayerKickedEventDto(guestId, KickReason.INACTIVE));
+        verify(messaging).convertAndSend(topic + "/kicked", new PlayerKickedEventResponse(guestId, KickReason.INACTIVE));
         // Join and kick each send the room's robot names.
         verify(messaging, times(2)).convertAndSend(eq(topic + "/robot-names"), anyList());
     }
@@ -74,7 +74,7 @@ class KickPlayerTests {
         service.kickPlayer(room.gameId(), hostId, guestId, null);
 
         assertNull(assertThrows(PlayerKickedException.class, () -> service.getRoom(room.gameId(), guestId)).getKickReason());
-        verify(messaging).convertAndSend("/topic/game/" + room.gameId() + "/kicked", new PlayerKickedEventDto(guestId, null));
+        verify(messaging).convertAndSend("/topic/game/" + room.gameId() + "/kicked", new PlayerKickedEventResponse(guestId, null));
     }
 
     @Test

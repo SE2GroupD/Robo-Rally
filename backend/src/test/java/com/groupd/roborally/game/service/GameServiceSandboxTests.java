@@ -8,8 +8,8 @@ import com.groupd.roborally.game.service.engine.GameEngine;
 
 import com.groupd.roborally.room.service.RoomService;
 
-import com.groupd.roborally.game.dto.result.GameStateResultDto;
-import com.groupd.roborally.game.dto.result.PendingChoiceResultDto;
+import com.groupd.roborally.game.dto.response.GameStateResultResponse;
+import com.groupd.roborally.game.dto.response.PendingChoiceResultResponse;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
 import com.groupd.roborally.game.model.CardType;
@@ -65,15 +65,15 @@ class GameServiceSandboxTests {
         games.submitPlayerRegisters(gameId, "a", sandboxFirst);
         games.submitPlayerRegisters(gameId, "b", plain);
 
-        GameStateResultDto waiting = games.getGameState(gameId, "b");
-        assertEquals(List.of(new PendingChoiceResultDto("a", 1, CardType.SANDBOX_ROUTINE, ACTIONS)), waiting.pendingChoices());
+        GameStateResultResponse waiting = games.getGameState(gameId, "b");
+        assertEquals(List.of(new PendingChoiceResultResponse("a", 1, CardType.SANDBOX_ROUTINE, ACTIONS)), waiting.pendingChoices());
         // b comes after a in priority, so b hasn't moved yet either.
         assertEquals(0, waiting.robots().get(1).x());
         assertThrows(IllegalArgumentException.class, () -> games.chooseAction(gameId, "a", CardType.AGAIN));
 
         games.chooseAction(gameId, "a", CardType.MOVE_3);
 
-        GameStateResultDto done = games.getGameState(gameId, "a");
+        GameStateResultResponse done = games.getGameState(gameId, "a");
         assertEquals(2, done.round());
         assertTrue(done.pendingChoices().isEmpty());
         assertEquals(3, done.robots().getFirst().x());

@@ -10,8 +10,8 @@ import com.groupd.roborally.game.service.engine.GameEngine;
 
 import com.groupd.roborally.room.service.RoomService;
 
-import com.groupd.roborally.game.dto.result.GameStateResultDto;
-import com.groupd.roborally.game.dto.result.PlayerHandResultDto;
+import com.groupd.roborally.game.dto.response.GameStateResultResponse;
+import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.Direction;
@@ -129,7 +129,7 @@ class GameApplicationServiceTests {
                 new RoomPlayer("a", "A", 1),
                 new RoomPlayer("b", "B", 2, new Position(0, 2)));
 
-        GameStateResultDto state = games.getGameState(gameId, "a");
+        GameStateResultResponse state = games.getGameState(gameId, "a");
 
         assertEquals(gameId, state.gameId());
         assertEquals(8, state.width());
@@ -157,8 +157,8 @@ class GameApplicationServiceTests {
     void verifyHandIsDealtOnceAndRepeatedUntilLockedIn() {
         startedWith("a");
 
-        PlayerHandResultDto first = games.getPlayerHand(gameId, "a");
-        PlayerHandResultDto again = games.getPlayerHand(gameId, "a");
+        PlayerHandResultResponse first = games.getPlayerHand(gameId, "a");
+        PlayerHandResultResponse again = games.getPlayerHand(gameId, "a");
 
         assertEquals(9, first.cards().size());
         assertEquals(13, first.drawPileCount());
@@ -173,7 +173,7 @@ class GameApplicationServiceTests {
         ProgramSubmission program = programFromHand("a");
 
         games.submitPlayerRegisters(gameId, "a", program);
-        PlayerHandResultDto hand = games.getPlayerHand(gameId, "a");
+        PlayerHandResultResponse hand = games.getPlayerHand(gameId, "a");
 
         assertTrue(hand.isLockedIn());
         assertEquals(List.of(), hand.cards());
@@ -194,7 +194,7 @@ class GameApplicationServiceTests {
 
         games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
 
-        GameStateResultDto state = games.getGameState(gameId, "a");
+        GameStateResultResponse state = games.getGameState(gameId, "a");
         assertEquals(2, state.round());
         assertEquals(List.of(), state.lockedInPlayerIds());
         assertNotNull(state.lastResolution());
@@ -204,7 +204,7 @@ class GameApplicationServiceTests {
         assertEquals(2, state.lastResolution().startingRobots().size());
 
         // Played and unplayed cards are all in the discard pile for the next deal.
-        PlayerHandResultDto next = games.getPlayerHand(gameId, "a");
+        PlayerHandResultResponse next = games.getPlayerHand(gameId, "a");
         assertFalse(next.isLockedIn());
         assertEquals(9, next.cards().size());
         assertEquals(9, next.discardPileCount());
@@ -250,7 +250,7 @@ class GameApplicationServiceTests {
 
         games.removePlayer(gameId, "b");
 
-        GameStateResultDto state = games.getGameState(gameId, "a");
+        GameStateResultResponse state = games.getGameState(gameId, "a");
         assertEquals(2, state.round());
         assertFalse(state.stopped());
         assertEquals(List.of("a", "c"), state.robots().stream().map(r -> r.playerId()).toList());
@@ -263,7 +263,7 @@ class GameApplicationServiceTests {
 
         games.removePlayer(gameId, "b");
 
-        GameStateResultDto state = games.getGameState(gameId, "a");
+        GameStateResultResponse state = games.getGameState(gameId, "a");
         assertTrue(state.stopped());
         assertNull(state.winner());
         assertEquals(1, state.round());

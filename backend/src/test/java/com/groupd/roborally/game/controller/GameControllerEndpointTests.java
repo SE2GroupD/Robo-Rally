@@ -1,9 +1,9 @@
 package com.groupd.roborally.game.controller;
 
-import com.groupd.roborally.game.dto.result.AntennaResultDto;
+import com.groupd.roborally.game.dto.response.AntennaResultResponse;
 import com.groupd.roborally.game.service.ProgramSubmission;
-import com.groupd.roborally.game.dto.result.PlayerHandResultDto;
-import com.groupd.roborally.game.dto.result.GameStateResultDto;
+import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
+import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.security.JwtMockFactory;
 
 import com.groupd.roborally.controller.HealthController;
@@ -69,7 +69,7 @@ class GameControllerEndpointTests {
     @Test
     void verifyHandIsReturnedForTheAuthenticatedPlayer() throws Exception {
         when(service.getPlayerHand(roomId, "player-1"))
-                .thenReturn(new PlayerHandResultDto("player-1", program, 11, 0, List.of(), false));
+                .thenReturn(new PlayerHandResultResponse("player-1", program, 11, 0, List.of(), false));
 
         mvc.perform(get("/api/game/" + roomId + "/hand"))
                 .andExpect(status().isOk())
@@ -91,9 +91,9 @@ class GameControllerEndpointTests {
 
     @Test
     void verifyBoardStateIsReturnedForTheAuthenticatedPlayer() throws Exception {
-        when(service.getGameState(roomId, "player-1")).thenReturn(new GameStateResultDto(
+        when(service.getGameState(roomId, "player-1")).thenReturn(new GameStateResultResponse(
                 roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, false, null, List.of(), null,
-                new AntennaResultDto(0, 4, Direction.EAST)));
+                new AntennaResultResponse(0, 4, Direction.EAST)));
 
         mvc.perform(get("/api/game/" + roomId + "/state"))
                 .andExpect(status().isOk())

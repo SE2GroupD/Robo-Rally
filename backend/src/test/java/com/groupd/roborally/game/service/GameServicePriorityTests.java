@@ -8,8 +8,8 @@ import com.groupd.roborally.game.service.engine.GameEngine;
 
 import com.groupd.roborally.room.service.RoomService;
 
-import com.groupd.roborally.game.dto.result.AntennaResultDto;
-import com.groupd.roborally.game.dto.result.GameStateResultDto;
+import com.groupd.roborally.game.dto.response.AntennaResultResponse;
+import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.model.RobotActionSnapshot;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
@@ -62,7 +62,7 @@ class GameServicePriorityTests {
         games.submitPlayerRegisters(gameId, "host", moveOne);
         games.submitPlayerRegisters(gameId, "guest", moveOne);
 
-        GameStateResultDto state = games.getGameState(gameId, "host");
+        GameStateResultResponse state = games.getGameState(gameId, "host");
         List<String> register1 = state.lastResolution().steps().getFirst()   // register 1
                 .phases().getFirst()                                          // its CARD phase
                 .robots().stream().map(RobotActionSnapshot::playerId).toList();
@@ -72,6 +72,6 @@ class GameServicePriorityTests {
 
     @Test
     void verifyTheBoardStateTellsTheFrontendWhereTheAntennaIsAndWhichWayItFaces() {
-        assertEquals(new AntennaResultDto(0, 4, Direction.EAST), games.getGameState(gameId, "host").antenna());
+        assertEquals(new AntennaResultResponse(0, 4, Direction.EAST), games.getGameState(gameId, "host").antenna());
     }
 }

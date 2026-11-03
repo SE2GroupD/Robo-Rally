@@ -1,34 +1,34 @@
 package com.groupd.roborally.game.mapper;
 
-import com.groupd.roborally.game.dto.response.PendingChoiceDto;
-import com.groupd.roborally.game.dto.response.WinnerDto;
+import com.groupd.roborally.game.dto.response.PendingChoiceResponse;
+import com.groupd.roborally.game.dto.response.WinnerResponse;
 import com.groupd.roborally.game.dto.response.GameStateResponse;
-import com.groupd.roborally.game.dto.response.AntennaDto;
-import com.groupd.roborally.game.dto.response.CheckpointProgressDto;
-import com.groupd.roborally.game.dto.response.PlayerHandDto;
-import com.groupd.roborally.game.dto.result.GameStateResultDto;
-import com.groupd.roborally.game.dto.result.PlayerHandResultDto;
+import com.groupd.roborally.game.dto.response.AntennaResponse;
+import com.groupd.roborally.game.dto.response.CheckpointProgressResponse;
+import com.groupd.roborally.game.dto.response.PlayerHandResponse;
+import com.groupd.roborally.game.dto.response.GameStateResultResponse;
+import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
 
 /** Transport conversion only; input snapshots have already been captured under the session lock. */
 public final class GameStateMapper {
     private GameStateMapper() {}
 
-    public static PlayerHandDto mapToPlayerHandDto(PlayerHandResultDto view) {
-        return new PlayerHandDto(view.playerId(), view.cards(), view.drawPileCount(), view.discardPileCount(),
+    public static PlayerHandResponse mapToPlayerHandResponse(PlayerHandResultResponse view) {
+        return new PlayerHandResponse(view.playerId(), view.cards(), view.drawPileCount(), view.discardPileCount(),
                 view.lockedRegisters(), view.isLockedIn());
     }
 
-    public static GameStateResponse mapToGameStateResponse(GameStateResultDto view) {
+    public static GameStateResponse mapToGameStateResponse(GameStateResultResponse view) {
         return new GameStateResponse(view.gameId(), view.width(), view.height(),
-                view.robots().stream().map(RoundReplayMapper::mapToRobotStateDto).toList(), view.tiles(), view.round(),
+                view.robots().stream().map(RoundReplayMapper::mapToRobotStateResponse).toList(), view.tiles(), view.round(),
                 view.lockedInPlayerIds(), view.checkpointProgress().stream().map(progress ->
-                        new CheckpointProgressDto(progress.playerId(), progress.nextCheckpoint(),
+                        new CheckpointProgressResponse(progress.playerId(), progress.nextCheckpoint(),
                                 progress.completedCheckpoints())).toList(),
-                view.totalCheckpoints(), view.winner() == null ? null : new WinnerDto(view.winner().playerId()),
-                view.stopped(), RoundReplayMapper.mapToRoundReplayDto(view.lastResolution()),
-                view.pendingChoices().stream().map(choice -> new PendingChoiceDto(choice.playerId(),
+                view.totalCheckpoints(), view.winner() == null ? null : new WinnerResponse(view.winner().playerId()),
+                view.stopped(), RoundReplayMapper.mapToRoundReplayResponse(view.lastResolution()),
+                view.pendingChoices().stream().map(choice -> new PendingChoiceResponse(choice.playerId(),
                         choice.registerNumber(), choice.card(), choice.options())).toList(),
-                view.layout(), view.antenna() == null ? null : new AntennaDto(view.antenna().x(),
+                view.layout(), view.antenna() == null ? null : new AntennaResponse(view.antenna().x(),
                         view.antenna().y(), view.antenna().facing()));
     }
 }

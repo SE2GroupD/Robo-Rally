@@ -1,10 +1,10 @@
 package com.groupd.roborally.game.mapper;
 
-import com.groupd.roborally.game.dto.response.PhaseStepDto;
-import com.groupd.roborally.game.dto.response.RobotStateDto;
-import com.groupd.roborally.game.dto.response.RegisterStepDto;
-import com.groupd.roborally.game.dto.response.RobotStepDto;
-import com.groupd.roborally.game.dto.response.RoundReplayDto;
+import com.groupd.roborally.game.dto.response.PhaseStepResponse;
+import com.groupd.roborally.game.dto.response.RobotStateResponse;
+import com.groupd.roborally.game.dto.response.RegisterStepResponse;
+import com.groupd.roborally.game.dto.response.RobotStepResponse;
+import com.groupd.roborally.game.dto.response.RoundReplayResponse;
 import com.groupd.roborally.game.model.RoundReplay;
 import com.groupd.roborally.game.model.RobotSnapshot;
 
@@ -12,17 +12,17 @@ import com.groupd.roborally.game.model.RobotSnapshot;
 public final class RoundReplayMapper {
     private RoundReplayMapper() {}
 
-    public static RobotStateDto mapToRobotStateDto(RobotSnapshot robot) {
-        return new RobotStateDto(robot.playerId(), robot.x(), robot.y(), robot.direction());
+    public static RobotStateResponse mapToRobotStateResponse(RobotSnapshot robot) {
+        return new RobotStateResponse(robot.playerId(), robot.x(), robot.y(), robot.direction());
     }
 
-    public static RoundReplayDto mapToRoundReplayDto(RoundReplay replay) {
+    public static RoundReplayResponse mapToRoundReplayResponse(RoundReplay replay) {
         if (replay == null) return null;
-        return new RoundReplayDto(replay.round(),
-                replay.startingRobots().stream().map(RoundReplayMapper::mapToRobotStateDto).toList(),
-                replay.steps().stream().map(register -> new RegisterStepDto(register.registerNumber(),
-                        register.phases().stream().map(phase -> new PhaseStepDto(phase.phase(),
-                                phase.robots().stream().map(robot -> new RobotStepDto(robot.playerId(),
+        return new RoundReplayResponse(replay.round(),
+                replay.startingRobots().stream().map(RoundReplayMapper::mapToRobotStateResponse).toList(),
+                replay.steps().stream().map(register -> new RegisterStepResponse(register.registerNumber(),
+                        register.phases().stream().map(phase -> new PhaseStepResponse(phase.phase(),
+                                phase.robots().stream().map(robot -> new RobotStepResponse(robot.playerId(),
                                         robot.card(), robot.x(), robot.y(), robot.direction())).toList()))
                                 .toList())).toList());
     }

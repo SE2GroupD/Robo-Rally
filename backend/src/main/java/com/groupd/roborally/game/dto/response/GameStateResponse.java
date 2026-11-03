@@ -19,18 +19,18 @@ public record GameStateResponse(
         UUID gameId,
         int width,
         int height,
-        List<RobotStateDto> robots,
+        List<RobotStateResponse> robots,
         List<Tile> tiles,
         int round,
         List<String> lockedInPlayerIds,
-        List<CheckpointProgressDto> checkpointProgress,
+        List<CheckpointProgressResponse> checkpointProgress,
         int totalCheckpoints,
-        WinnerDto winner,
+        WinnerResponse winner,
         boolean stopped,
-        RoundReplayDto lastResolution,
-        List<PendingChoiceDto> pendingChoices,
+        RoundReplayResponse lastResolution,
+        List<PendingChoiceResponse> pendingChoices,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         MapLayout layout,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        AntennaDto antenna) {
+        AntennaResponse antenna) {
 }

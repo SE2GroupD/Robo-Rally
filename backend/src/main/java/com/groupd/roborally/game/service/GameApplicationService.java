@@ -1,8 +1,8 @@
 package com.groupd.roborally.game.service;
 
-import com.groupd.roborally.game.dto.result.PlayerHandResultDto;
+import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
 import com.groupd.roborally.game.repository.GameSessionRepository;
-import com.groupd.roborally.game.dto.result.GameStateResultDto;
+import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.room.service.RoomService;
 
@@ -65,7 +65,7 @@ public class GameApplicationService implements GameService {
     }
 
     @Override
-    public PlayerHandResultDto getPlayerHand(UUID gameId, String playerId) {
+    public PlayerHandResultResponse getPlayerHand(UUID gameId, String playerId) {
         GameSession session = getOrCreateSession(gameId, playerId);
         synchronized (session) {
             var hand = gameEngine.dealHand(session, playerId);
@@ -90,7 +90,7 @@ public class GameApplicationService implements GameService {
     }
 
     @Override
-    public GameStateResultDto getGameState(UUID gameId, String playerId) {
+    public GameStateResultResponse getGameState(UUID gameId, String playerId) {
         GameSession session = getOrCreateSession(gameId, playerId);
         synchronized (session) {
             return GameSnapshotFactory.createGameStateResult(gameId, session);

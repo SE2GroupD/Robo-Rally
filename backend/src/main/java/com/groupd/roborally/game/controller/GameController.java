@@ -2,9 +2,9 @@ package com.groupd.roborally.game.controller;
 
 import com.groupd.roborally.game.mapper.GameStateMapper;
 import com.groupd.roborally.game.dto.response.GameStateResponse;
-import com.groupd.roborally.game.dto.requests.ChooseActionRequest;
-import com.groupd.roborally.game.dto.requests.SubmitProgramRequest;
-import com.groupd.roborally.game.dto.response.PlayerHandDto;
+import com.groupd.roborally.game.dto.request.ChooseActionRequest;
+import com.groupd.roborally.game.dto.request.SubmitProgramRequest;
+import com.groupd.roborally.game.dto.response.PlayerHandResponse;
 import com.groupd.roborally.game.service.GameService;
 import com.groupd.roborally.game.service.ProgramSubmission;
 import org.springframework.http.HttpStatus;
@@ -26,10 +26,10 @@ public class GameController {
     }
 
     @GetMapping("/{roomId}/hand")
-    public ResponseEntity<PlayerHandDto> getPlayerHand(
+    public ResponseEntity<PlayerHandResponse> getPlayerHand(
             @PathVariable UUID roomId,
             @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(GameStateMapper.mapToPlayerHandDto(gameService.getPlayerHand(roomId, jwt.getSubject())));
+        return ResponseEntity.ok(GameStateMapper.mapToPlayerHandResponse(gameService.getPlayerHand(roomId, jwt.getSubject())));
     }
 
     /** Locks in registers. The round resolves automatically when the last player locks in. */

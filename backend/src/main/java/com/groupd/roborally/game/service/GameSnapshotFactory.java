@@ -1,11 +1,11 @@
 package com.groupd.roborally.game.service;
 
-import com.groupd.roborally.game.dto.result.WinnerResultDto;
-import com.groupd.roborally.game.dto.result.PlayerHandResultDto;
-import com.groupd.roborally.game.dto.result.AntennaResultDto;
-import com.groupd.roborally.game.dto.result.GameStateResultDto;
-import com.groupd.roborally.game.dto.result.CheckpointProgressResultDto;
-import com.groupd.roborally.game.dto.result.PendingChoiceResultDto;
+import com.groupd.roborally.game.dto.response.WinnerResultResponse;
+import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
+import com.groupd.roborally.game.dto.response.AntennaResultResponse;
+import com.groupd.roborally.game.dto.response.GameStateResultResponse;
+import com.groupd.roborally.game.dto.response.CheckpointProgressResultResponse;
+import com.groupd.roborally.game.dto.response.PendingChoiceResultResponse;
 import com.groupd.roborally.game.model.RobotSnapshot;
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.GameMap;
@@ -18,17 +18,17 @@ import java.util.*;
 public final class GameSnapshotFactory {
     private GameSnapshotFactory() {}
 
-    public static PlayerHandResultDto createPlayerHandResult(String playerId, PlayerMat playerMat, List<CardType> hand) {
-        return new PlayerHandResultDto(playerId, hand, playerMat.getDrawPileSize(), playerMat.getDiscardPileSize(),
+    public static PlayerHandResultResponse createPlayerHandResult(String playerId, PlayerMat playerMat, List<CardType> hand) {
+        return new PlayerHandResultResponse(playerId, hand, playerMat.getDrawPileSize(), playerMat.getDiscardPileSize(),
                 new ArrayList<>(playerMat.getLockedRegisters()), playerMat.isLockedIn());
     }
 
-    public static GameStateResultDto createGameStateResult(UUID gameId, GameSession session) {
+    public static GameStateResultResponse createGameStateResult(UUID gameId, GameSession session) {
         List<String> lockedIn = session.getRobots().keySet().stream()
                 .filter(id -> session.getPlayerMat(id).isLockedIn())
                 .toList();
         GameMap gameMap = session.getGameMap();
-        return new GameStateResultDto(
+        return new GameStateResultResponse(
                 gameId,
                 gameMap.getWidth(),
                 gameMap.getHeight(),
@@ -44,16 +44,16 @@ public final class GameSnapshotFactory {
                 session.getLastResolution(),
                 getPendingChoices(session),
                 gameMap.getLayout(),
-                gameMap.getAntenna().map(AntennaResultDto::mapToAntennaResultDto).orElse(null));
+                gameMap.getAntenna().map(AntennaResultResponse::mapToAntennaResultResponse).orElse(null));
     }
 
-    private static List<PendingChoiceResultDto> getPendingChoices(GameSession session) {
+    private static List<PendingChoiceResultResponse> getPendingChoices(GameSession session) {
         RoundResolution round = session.getActiveRound();
         if (round == null) return List.of();
         return round.getPlayersAwaitingChoice().stream()
                 .map(robot -> {
                     CardType card = round.getCardAwaitingChoice(robot);
-                    return new PendingChoiceResultDto(
+                    return new PendingChoiceResultResponse(
                             robot.getPlayerId(),
                             round.getNextRegister(),
                             card,
@@ -62,9 +62,9 @@ public final class GameSnapshotFactory {
                 .toList();
     }
 
-    private static List<CheckpointProgressResultDto> getCheckpointProgress(GameSession session) {
+    private static List<CheckpointProgressResultResponse> getCheckpointProgress(GameSession session) {
         return session.getRobots().keySet().stream()
-                .map(playerId -> new CheckpointProgressResultDto(
+                .map(playerId -> new CheckpointProgressResultResponse(
                         playerId,
                         session.getNextCheckpointFor(playerId),
                         session.getCompletedCheckpointsFor(playerId)))
@@ -79,7 +79,7 @@ public final class GameSnapshotFactory {
                 .count();
     }
 
-    private static WinnerResultDto getWinner(GameSession session) {
-        return session.getWinnerPlayerId() == null ? null : new WinnerResultDto(session.getWinnerPlayerId());
+    private static WinnerResultResponse getWinner(GameSession session) {
+        return session.getWinnerPlayerId() == null ? null : new WinnerResultResponse(session.getWinnerPlayerId());
     }
 }
