@@ -1,0 +1,72 @@
+package com.groupd.roborally.game.api;
+
+import com.groupd.roborally.game.application.GameService;
+import com.groupd.roborally.game.application.ProgramSubmission;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/game")
+public class GameController {
+
+    private final GameService gameService;
+
+    public GameController(GameService gameService) {
+        this.gameService = gameService;
+    }
+
+    @GetMapping("/{roomId}/hand")
+    public ResponseEntity<PlayerHandDto> getPlayerHand(
+            @PathVariable UUID roomId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(GameStateMapper.mapToPlayerHandDto(gameService.getPlayerHand(roomId, jwt.getSubject())));
+    }
+
+    /** Locks in registers. The round resolves automatically when the last player locks in. */
+    @PostMapping("/{roomId}/registers")
+    public ResponseEntity<String> submitRegisters(
+            @PathVariable UUID roomId,
+            @RequestBody SubmitProgramRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        if (request.registers() == null || request.registers().size() != 5) {
+            return ResponseEntity.badRequest().body("Must submit exactly 5 cards.");
+        }
+        gameService.submitPlayerRegisters(roomId, jwt.getSubject(), new ProgramSubmission(request.registers()));
+        return ResponseEntity.ok("Registers locked in successfully.");
+    }
+
+    /** Answers an interactive card (Weasel or Sandbox Routine); the round carries on once nobody is left choosing. */
+    @PostMapping("/{roomId}/choice")
+    public ResponseEntity<Void> choose(
+            @PathVariable UUID roomId,
+            @RequestBody ChooseActionRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        gameService.chooseAction(roomId, jwt.getSubject(), request.choice());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{roomId}/state")
+    public ResponseEntity<GameStateResponse> getGameState(
+            @PathVariable UUID roomId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(GameStateMapper.mapToGameStateResponse(gameService.getGameState(roomId, jwt.getSubject())));
+    }
+
+    // --- Exception Handlers ---
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> handleIllegalArgument(IllegalArgumentException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<String> handleIllegalState(IllegalStateException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
+    }
+}

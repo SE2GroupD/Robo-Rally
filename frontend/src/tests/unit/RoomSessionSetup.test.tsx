@@ -374,7 +374,7 @@ it('treats names other robots have saved or been offered as taken, including liv
       <RoomSession initialRoom={named} onLeft={vi.fn()} />
     </WebSocketContext.Provider>,
   );
-  expect(client.subscribe).toHaveBeenCalledWith('/topic/room/g/robot-names', expect.any(Function));
+  expect(client.subscribe).toHaveBeenCalledWith('/topic/game/g/robot-names', expect.any(Function));
   const input = screen.getByRole('textbox', { name: 'Robot name' });
   const save = screen.getByRole('button', { name: 'Save' });
 

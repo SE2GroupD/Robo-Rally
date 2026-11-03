@@ -19,7 +19,7 @@ It is a migration contract, not a claim that every target guarantee exists today
 
 Step 2 is complete: production code and tests are grouped into feature packages.
 This is a structural migration only; class names, endpoints, payloads and game
-behavior are unchanged. Spring still scans from com.example.demo. The health
+behavior are unchanged. Spring still scans from com.groupd.roborally. The health
 controller lives in api, security configuration in security, and runtime wiring
 in config. Empty repository/entity scan packages in the existing database
 configuration remain unchanged; no persistent entities were introduced.
@@ -27,22 +27,22 @@ configuration remain unchanged; no persistent entities were introduced.
 | Area | Current implementation |
 | --- | --- |
 | REST transport | RoomController, GameController, MapLayoutController, HealthController |
-| Room lifecycle | GameRoomManager owns lobby operations; RoomLifecycleService coordinates leave/kick with the active game |
+| Room lifecycle | DefaultRoomService owns lobby operations; RoomLifecycleService coordinates leave/kick with the active game |
 | Game coordination | GameApplicationService uses GameSessionRepository, creates sessions lazily and invokes GameEngine |
-| Rules and state | GameSession, GameBoard, RoundResolution, MovementResolver, PriorityResolver, ProgrammingDeck and Robot |
+| Rules and state | GameSession, GameMap, RoundResolution, MovementResolver, PriorityResolver, PlayerMat and Robot |
 | Maps | MapLayoutService plus MapResourceLoader, MapDefinitionValidator, MapLayoutAssembler and MapLayoutValidator |
 | WebSocket transport | WebSocketConfig and GameWebSocketController |
 | Ready notifications | GameEventPublisher port implemented by StompGameEventPublisher |
 | Other notifications | RoomEventPublisher port implemented by StompRoomEventPublisher |
 | Storage | RoomRepository and GameSessionRepository have in-memory adapters; public-listing metadata and name/kick bookkeeping remain transient application state |
-| Queries | GameSnapshotFactory captures immutable application views; GameStateMapper and ReplayMapper own API conversion |
+| Queries | GameSnapshotFactory captures immutable application result DTOs; GameStateMapper and RoundReplayMapper own API conversion |
 
-GameApplicationService synchronizes game operations on sessions. GameRoomManager uses
+GameApplicationService synchronizes game operations on sessions. DefaultRoomService uses
 synchronized methods. These are separate synchronization boundaries, not yet
 one atomic boundary for room and game changes.
 
-GameSession stores immutable RoundReplay domain values. ReplayMapper creates
-the existing TurnResolutionDto at the API boundary. Domain packages no longer
+GameSession stores immutable RoundReplay domain values. RoundReplayMapper creates
+the existing RoundReplayDto at the API boundary. Domain packages no longer
 import Spring, Jackson or API classes. Room application services still contain
 transport-specific room errors for compatibility. These require a separate error-boundary cleanup; game use cases no longer import API types.
 The frontend still uses REST reads/polling; full state streaming is a future step.
@@ -51,21 +51,21 @@ The frontend still uses REST reads/polling; full state streaming is a future ste
 
 - Ready commands delegate from the controller to GameApplicationService, which updates
   the session and then invokes GameEventPublisher outside the session lock.
-- The STOMP adapter preserves the ready-status topic and PlayerReadyEvent payload.
+- The STOMP adapter preserves the ready-status topic and PlayerReadyEventDto payload.
 - Removing a player also clears readiness.
 - Submitted register lists are defensively copied.
 - Step 3 replaces replay DTOs in domain state with immutable replay values.
 - Room domain exceptions are plain Java exceptions; RoomController retains the
   existing status codes and error bodies.
-- BoardJson and BoardJsonConfig own Jackson compatibility outside the domain,
+- BoardJsonMapperConfigurer and BoardJsonConfig own Jackson compatibility outside the domain,
   including legacy aliases, lowercase board kinds and omitted null tile fields.
   MapResourceLoader uses the same boundary with strict resource properties.
 - CatalogDefinitions is a domain value rather than a nested loader result, so
   map validation no longer depends on the infrastructure loader.
 - Step 4 extracts GameEngine, injected room/session repositories, room event
-  publication and RoomLifecycleService. GameApplicationService and GameRoomManager
-  replace the former GameServiceImpl and RoomServiceImpl implementation names.
-- GameSnapshotFactory captures application views while holding the session lock.
+  publication and RoomLifecycleService. GameApplicationService and DefaultRoomService
+  provide the game and room service implementations.
+- GameSnapshotFactory captures application result DTOs while holding the session lock.
   Controllers map them to transport DTOs only after the application returns.
 
 Publication is currently best effort, not atomic with the state update. Failure
@@ -73,6 +73,105 @@ does not roll back accepted state. Concurrent notifications may arrive out of
 order; revision-based reconciliation below is a target, not a delivered feature.
 Room notifications still execute inside the manager's synchronized operations;
 step 5 must move them outside the new shared per-room coordination boundary.
+
+## Naming conventions and standards
+
+These rules apply to new code and refactoring throughout the backend. Keep
+names aligned with [domainModel.md](../domainModel.md) and the responsibility
+mapping below. Rename the Java declaration, source filename, matching tests,
+imports, configuration and documentation together.
+
+### 1. Classes and interfaces
+
+Use PascalCase nouns that describe the core responsibility: GameRoom, Robot,
+GameSession, GameMap and PlayerMat. One public top-level type belongs in a
+matching .java file. Interfaces name contracts without an I prefix.
+Implementations identify their role or mechanism: DefaultRoomService,
+DefaultPublicRoomService, GameApplicationService, InMemoryRoomRepository and
+StompGameEventPublisher. Avoid generic Impl suffixes.
+
+GameMap represents the entire playable map; physical game-board definitions
+remain BoardTemplate/PlacedBoard. PlayerMat owns the hand, draw pile, discard
+pile and registers. ActivationStep names the substeps of register activation,
+not the conceptual round's programming and activation phases.
+
+### 2. Methods
+
+Use camelCase and start authored method names with a verb:
+findRoomById, getPlayerMat, calculateTurnOrder, applyProgrammingCards,
+validateProgram, handlePlayerReady and publishPlayerKicked.
+
+Use get for required retrieval, find for potentially absent results, create
+for construction, mapTo for representation conversion and publish for outbound
+notifications. Predicates may start with is, has or can; haveAllPlayersSubmitted
+is also a predicate. Keep established absence/error semantics during renames.
+
+Exceptions are constructors, generated record accessors such as playerId(),
+and signatures required by Java, Spring or another external API (for example
+preSend). Record components and enum values are public data contracts where
+serialized: do not rename them merely to change internal code style.
+Bean factory methods start with create; preserve existing bean identifiers
+explicitly when renaming factory methods.
+
+Tests use verb-led behavior names; test fixtures use descriptive factory or
+query names. Rename associated test classes when their subject type changes.
+
+### 3. Variables and fields
+
+Use descriptive camelCase names: maxPlayers, currentRound, isReady,
+robotPosition, roomRepository and gameService. Prefer robot or player to r or p
+in lambdas. Conventional coordinates x/y and short loop indices are acceptable
+when their meaning is immediately clear. Do not change JSON field names,
+resource keys or external configuration properties as a side effect.
+
+### 4. Constants
+
+Use UPPER_SNAKE_CASE for static final value constants, such as REGISTER_COUNT,
+HAND_SIZE and MAX_PLAYERS. Enum values follow the same style. A static nested
+class is a type, not a value constant.
+
+### 5. Packages and application identity
+
+Use lowercase package-by-feature names rooted at com.groupd.roborally:
+game, room and maps, with api, application, domain and infrastructure subpackages
+where needed. Keep security and configuration responsibilities explicit.
+The launcher is RoboRallyApplication and Maven coordinates are
+com.groupd:roborally. Docker continues to run app.jar.
+
+### 6. Layer suffixes
+
+| Role | Naming rule |
+| --- | --- |
+| Controllers | *Controller |
+| Application services | *Service; use descriptive implementations such as DefaultRoomService |
+| Repository contracts/adapters | *Repository; adapters identify storage, e.g. InMemoryGameSessionRepository |
+| API transfer types | *Dto, *Request or *Response |
+| Application query transfer types | *ResultDto; no Jackson annotations or API dependencies |
+| Database entities | *Entity, if persistence is introduced |
+| Mappers, factories and event publishers | *Mapper, *Factory and *EventPublisher |
+| Domain values and internal commands | Responsibility-based nouns, e.g. RoundReplay, RobotSnapshot and ProgramSubmission |
+
+Wire event records also use the DTO suffix: PlayerReadyEventDto and
+PlayerKickedEventDto. Domain objects do not acquire Entity suffixes simply
+because they represent game state.
+
+### 7. WebSocket and STOMP destinations
+
+Client commands use /app/game/{roomId}/…; server broadcasts use
+/topic/game/{roomId}/…. Keep endpoint suffixes descriptive and kebab-case.
+
+| Purpose | Destination |
+| --- | --- |
+| Ready command | /app/game/{roomId}/player-ready |
+| Ready notification | /topic/game/{roomId}/ready-status |
+| Kick notification | /topic/game/{roomId}/kicked |
+| Reserved robot names | /topic/game/{roomId}/robot-names |
+
+The roomId placeholder denotes the existing shared room/game UUID. Existing
+REST paths and JSON gameId fields retain their names. The SockJS endpoint and
+message payloads are unchanged. The naming pass updates backend publishers and
+frontend subscribers together; there is no dual publication to legacy room
+topics. Deploy the corresponding frontend and backend together.
 
 ## Target responsibilities and dependency rules
 
@@ -83,7 +182,7 @@ its rules or dependencies change independently.
 | --- | --- | --- |
 | REST/WebSocket controller | Input binding, authenticated identity, transport validation and error translation | Game rules, state storage or broadcast orchestration |
 | GameApplicationService | Use-case authorization, coordination, engine invocation, snapshot creation and publication | Movement or card rules |
-| GameRoomManager | Membership, host, lobby configuration and room lifecycle | Round resolution or messaging |
+| DefaultRoomService | Membership, host, lobby configuration and room lifecycle | Round resolution or messaging |
 | GameEngine | Rule execution through focused rule components and domain results | Spring, HTTP, STOMP, repositories or DTOs |
 | GameSession | Live game state and its invariants | Transport representations |
 | Repository adapters | Lookup, insertion and removal of rooms/sessions | Gameplay or authorization |
@@ -117,14 +216,15 @@ flowchart LR
 
 ## Package structure and remaining responsibilities
 
-Keep the root package com.example.demo during migration to avoid an unrelated
-rename. Create only packages with actual responsibilities.
+Use the product root package com.groupd.roborally and the RoboRallyApplication
+launcher. The naming pass migrated the scaffold package and Maven coordinates
+to com.groupd:roborally. Create only packages with actual responsibilities.
 
 ~~~text
-com.example.demo
+com.groupd.roborally
 ├── room
 │   ├── api                 # Room endpoints and transport DTOs
-│   ├── application         # GameRoomManager, discovery, repository port
+│   ├── application         # DefaultRoomService, discovery, repository port
 │   ├── domain              # Room, membership, lobby invariants
 │   └── infrastructure      # In-memory room storage
 ├── game
@@ -144,22 +244,22 @@ com.example.demo
 | Existing code | Current placement / remaining treatment |
 | --- | --- |
 | RoomController and room DTOs | room.api |
-| GameRoomManager | room.application; lobby operations use RoomRepository and RoomEventPublisher |
+| DefaultRoomService | room.application; lobby operations use RoomRepository and RoomEventPublisher |
 | RoomLifecycleService | room.application; leave/kick coordinate lobby and game use cases |
-| PublicRoomServiceImpl | room.application; access rooms through the room boundary |
+| DefaultPublicRoomService | room.application; access rooms through the room boundary |
 | GameController, GameWebSocketController and game DTOs | game.api |
 | GameApplicationService | game.application; authorization, session access, locking and GameEngine invocation |
 | GameEngine | game.domain; programming/activation rules and round replay capture |
-| GameSnapshotFactory / GameStateMapper | game.application / game.api; immutable views and transport conversion |
-| GameSession, RoundResolution, resolvers, Robot, ProgrammingDeck | game.domain; replay DTO dependencies removed in step 3 |
+| GameSnapshotFactory / GameStateMapper | game.application / game.api; immutable result DTOs and transport conversion |
+| GameSession, RoundResolution, resolvers, Robot, PlayerMat | game.domain; replay DTO dependencies removed in step 3 |
 | GameRoom, RoomPlayer and room enums | room.domain |
-| GameBoard and gameplay model types | game.domain |
+| GameMap and gameplay model types | game.domain |
 | GameEventPublisher / StompGameEventPublisher | game.application / game.infrastructure |
 | MapLayoutService and maps classes | maps.application, maps.domain and maps.infrastructure respectively |
 | WebSocketConfig and security configuration | config / security according to wiring versus authorization |
 
-GameEngine, GameRoomManager and the room/session repository adapters are now
-implemented. Domain-to-API DTO references were removed in step 3. GameBoard currently
+GameEngine, DefaultRoomService and the room/session repository adapters are now
+implemented. Domain-to-API DTO references were removed in step 3. GameMap currently
 uses map definitions and MapLayoutValidator, while map definitions reuse game
 values; this pre-existing dependency cycle must be resolved in the later domain
 extraction, not hidden by the new package names.
@@ -176,13 +276,13 @@ class for every diagram box.
 
 | Model concept | Current representation and ownership |
 | --- | --- |
-| User / Lobby | JWT subject identifies the user; GameRoom is the lobby, managed by GameRoomManager |
+| User / Lobby | JWT subject identifies the user; GameRoom is the lobby, managed by DefaultRoomService |
 | Lobby has zero or one Game | RoomRepository stores the lobby independently; GameSessionRepository creates its active game lazily after start, keyed by the same ID |
 | Game / Player / Robot | GameSession owns robots and player-specific state keyed by authenticated player ID; RoomPlayer stores lobby identity and selection |
-| PlayerMat / Hand / DrawPile / DiscardPile / five RegisterSlots | Each player's ProgrammingDeck owns these collections and lock-in state; GameSession retains submitted programs for activation |
+| PlayerMat / Hand / DrawPile / DiscardPile / five RegisterSlots | Each player's PlayerMat owns these collections and lock-in state; GameSession retains submitted programs for activation |
 | Round / ProgrammingPhase / ActivationPhase | GameEngine accepts programming and begins RoundResolution when all required players submit; interactive cards pause activation |
-| Phase / ResolutionPhase | The diagram's two phases are round stages; ResolutionPhase enumerates activation substeps, not the diagram's ProgrammingPhase/ActivationPhase types |
-| Map / StartBoard / GameBoard | MapLayout contains placed board definitions; the Java GameBoard is the compiled playable map, not one 10×10 physical board |
+| Phase / ActivationStep | The diagram's two phases are round stages; ActivationStep enumerates activation substeps, not the diagram's ProgrammingPhase/ActivationPhase types |
+| Map / StartBoard / GameBoard | MapLayout contains placed board definitions; the Java GameMap is the compiled playable map, not one 10×10 physical board |
 | Tile / active objects / checkpoints | Existing domain tile values and resolvers implement available mechanics; GameSession tracks each player's checkpoint progress |
 | Card hierarchy | CardType represents implemented card choices; this refactor does not introduce the diagram's unimplemented Laser or DamageCard/Spam behavior |
 
@@ -257,9 +357,9 @@ Keep these existing routes and messages during structural refactoring:
 | Gameplay commands | POST /api/game/{roomId}/registers and /choice |
 | Map catalog | GET /api/maps |
 | SockJS/STOMP connection | /api/ws-roborally |
-| Ready command | /app/game/{gameId}/player-ready |
-| Ready broadcast | /topic/game/{gameId}/ready-status with playerId and isReady |
-| Room broadcasts | /topic/room/{gameId}/kicked and /robot-names |
+| Ready command | /app/game/{roomId}/player-ready |
+| Ready broadcast | /topic/game/{roomId}/ready-status with playerId and isReady |
+| Room broadcasts | /topic/game/{roomId}/kicked and /robot-names |
 
 The singular /api/game and plural /api/games are intentional existing contracts.
 Do not normalize them during package moves.
@@ -295,13 +395,13 @@ until frontend recovery and private-data handling are verified.
 | --- | --- | --- |
 | 1 | Record existing contracts and baseline tests | Endpoints, payloads and rules have regression coverage |
 | 2 — complete | Move code into feature packages | Imports, scanning and clean-build tests work; no behavior or wire changes |
-| 3 — complete | Remove domain transport dependencies | Domain results replace TurnResolutionDto; mappers preserve JSON; domain has no transport imports |
+| 3 — complete | Remove domain transport dependencies | Domain results replace RoundReplayDto; mappers preserve JSON; domain has no transport imports |
 | 4 — complete | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
 | 5 | Introduce shared per-room coordination | Start/leave/kick/submit races tested; no network calls under locks |
 | 6 | Add authorized revisioned live updates | Subscription denial/revocation, ordering, private data and snapshot recovery verified |
 | 7 | Migrate frontend away from polling | Reconnect and gap recovery pass end to end before polling removal |
 
-The initial fixes and steps 2–4 are delivered. Steps 5–7 remain future work. Keep each later step independently reviewable and
+The initial fixes, steps 2–4 and the naming standardization pass are delivered. Steps 5–7 remain future work. Keep each later step independently reviewable and
 preserve compatibility until an explicitly coordinated contract migration.
 
 ## Validation

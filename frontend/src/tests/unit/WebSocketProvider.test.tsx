@@ -179,7 +179,7 @@ describe('useRobotNamePool', () => {
     );
     const { result, unmount } = renderHook(() => useRobotNamePool('game-1'), { wrapper });
     expect(result.current).toEqual([]);
-    expect(client.subscribe).toHaveBeenCalledWith('/topic/room/game-1/robot-names', expect.any(Function));
+    expect(client.subscribe).toHaveBeenCalledWith('/topic/game/game-1/robot-names', expect.any(Function));
 
     const reserved = [{ playerId: 'rival', robotName: 'Sir Sparks' }];
     act(() => handlers.forEach((handler) => handler({ body: JSON.stringify(reserved) })));

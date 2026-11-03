@@ -9,7 +9,7 @@ export function useKickedNotice(gameId: string, playerId: string, onKicked: (rea
 
   useEffect(() => {
     if (!client?.connected) return;
-    const subscription = client.subscribe(`/topic/room/${gameId}/kicked`, (message) => {
+    const subscription = client.subscribe(`/topic/game/${gameId}/kicked`, (message) => {
       const event = JSON.parse(message.body);
       if (event?.playerId === playerId) notify(toKickReason(event.reason));
     });

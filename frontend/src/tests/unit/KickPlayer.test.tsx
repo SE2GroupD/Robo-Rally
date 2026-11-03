@@ -147,13 +147,13 @@ describe('a guest', () => {
         <RoomSession initialRoom={guestRoom} onLeft={onLeft} />
       </WebSocketContext.Provider>,
     );
-    expect(client.subscribe).toHaveBeenCalledWith('/topic/room/g/kicked', expect.any(Function));
+    expect(client.subscribe).toHaveBeenCalledWith('/topic/game/g/kicked', expect.any(Function));
 
     // Someone else being kicked changes nothing here.
-    deliver('/topic/room/g/kicked', { playerId: 'third', reason: 'INACTIVE' });
+    deliver('/topic/game/g/kicked', { playerId: 'third', reason: 'INACTIVE' });
     expect(screen.queryByText('Removed from the room')).not.toBeInTheDocument();
 
-    deliver('/topic/room/g/kicked', { playerId: 'guest', reason: 'NOT_READY' });
+    deliver('/topic/game/g/kicked', { playerId: 'guest', reason: 'NOT_READY' });
     expect(screen.getByRole('heading', { name: 'Removed from the room' })).toBeInTheDocument();
     expect(screen.getByText('You were not ready in time.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Leave Room' })).not.toBeInTheDocument();
@@ -178,7 +178,7 @@ describe('a guest', () => {
         <RoomSession initialRoom={guestRoom} onLeft={vi.fn()} />
       </WebSocketContext.Provider>,
     );
-    deliver('/topic/room/g/kicked', { playerId: 'guest', reason: 'SOMETHING_NEW' });
+    deliver('/topic/game/g/kicked', { playerId: 'guest', reason: 'SOMETHING_NEW' });
 
     expect(screen.getByText('The host did not give a reason.')).toBeInTheDocument();
   });

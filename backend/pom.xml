@@ -8,10 +8,10 @@
 		<version>4.1.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>com.example</groupId>
-	<artifactId>demo</artifactId>
+	<groupId>com.groupd</groupId>
+	<artifactId>roborally</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
+	<name>RoboRally</name>
 	<description/>
 	<url/>
 	<licenses>
@@ -97,8 +97,8 @@
 				<version>0.8.14</version>
 				<configuration>
 					<excludes>
-						<!-- Only the Spring Boot launcher; the context is covered by DemoApplicationTests -->
-						<exclude>com/example/demo/DemoApplication.class</exclude>
+						<!-- Only the Spring Boot launcher; the context is covered by RoboRallyApplicationTests -->
+						<exclude>com/groupd/roborally/RoboRallyApplication.class</exclude>
 					</excludes>
 				</configuration>
 				<executions>
