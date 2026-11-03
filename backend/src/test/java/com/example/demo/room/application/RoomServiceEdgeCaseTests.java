@@ -66,7 +66,7 @@ class RoomServiceEdgeCaseTests {
             rooms.joinRoom(room.roomCode(), "Guest " + i, "guest-" + i);
         }
 
-        assertStatus(409, () -> rooms.joinRoom(room.roomCode(), "Late", "late"));
+        assertThrows(com.example.demo.room.domain.RoomFullException.class, () -> rooms.joinRoom(room.roomCode(), "Late", "late"));
     }
 
     @Test

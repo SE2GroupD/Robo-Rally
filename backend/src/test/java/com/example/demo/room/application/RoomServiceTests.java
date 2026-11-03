@@ -71,7 +71,6 @@ class RoomServiceTests {
                 service.startRoom(room.gameId(), room.hostPlayerId()).status());
         var error = assertThrows(ResponseStatusException.class,
                 () -> service.joinRoom(room.roomCode(), "Late guest", "late-id"));
-        assertEquals(409, error.getStatusCode().value());
     }
 
     @Test
@@ -343,8 +342,8 @@ class RoomServiceTests {
             publicRooms.joinPublicRoom(publicRoom.gameId(), "Guest " + index, "guest-" + index);
         }
         assertEquals(6, publicRooms.listPublicRooms().getFirst().room().players().size());
-        assertEquals(409, assertThrows(ResponseStatusException.class,
-                () -> publicRooms.joinPublicRoom(publicRoom.gameId(), "Late guest", "late-guest")).getStatusCode().value());
+        assertThrows(com.example.demo.room.domain.RoomFullException.class,
+                () -> publicRooms.joinPublicRoom(publicRoom.gameId(), "Late guest", "late-guest"));
     }
 
     @Test
@@ -413,8 +412,7 @@ class RoomServiceTests {
 
         var error = assertThrows(com.example.demo.room.domain.RoomFullException.class,
                 () -> service.joinRoom(room.roomCode(), "Late", "late"));
-        assertEquals(409, error.getStatusCode().value());
-        assertEquals("This room is full (2 / 2).", error.getReason());
+        assertEquals("This room is full (2 / 2).", error.getMessage());
         assertEquals(2, error.getPlayerCount());
         assertEquals(2, error.getMaxPlayers());
         assertEquals(guestId, service.joinRoom(room.roomCode(), "Guest", guestId).players().getLast().playerId());

@@ -20,6 +20,18 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
     private final String guest = TestAuthServer.tokenFor("guest-player");
 
     @Test
+    void mapJsonConfigurationIsActiveInTheRunningApplication() {
+        Response response = get("/api/maps", host);
+        assertThat(response.status()).isEqualTo(200);
+        JsonNode start = response.json().get(0).get("boards").get(0);
+        assertThat(start.get("kind").asString()).isEqualTo("start");
+        JsonNode tile = start.get("tiles").get(0);
+        assertThat(tile.has("hasPit")).isTrue();
+        assertThat(tile.has("isSpawnPoint")).isTrue();
+        assertThat(tile.has("occupyingPlayerId")).isFalse();
+    }
+
+    @Test
     void twoPlayersSetUpAMatchAndPlayARound() {
         // --- Lobby: create and join by room code ---
         Response created = post("/api/games", host, Map.of("playerName", "Host", "maxPlayers", 2));

@@ -61,13 +61,10 @@ class KickPlayerTests {
         service.kickPlayer(room.gameId(), hostId, guestId, KickReason.INAPPROPRIATE_NAME);
 
         var kicked = assertThrows(PlayerKickedException.class, () -> service.getRoom(room.gameId(), guestId));
-        assertEquals(403, kicked.getStatusCode().value());
         assertEquals(KickReason.INAPPROPRIATE_NAME, kicked.getKickReason());
         // Anyone else outside the room still gets the plain refusal.
-        var outsider = assertThrows(ResponseStatusException.class, () -> service.getRoom(room.gameId(), "outsider"));
-        assertFalse(outsider instanceof PlayerKickedException);
-        assertFalse(assertThrows(ResponseStatusException.class, () -> service.getRoom(room.gameId(), null))
-                instanceof PlayerKickedException);
+        assertThrows(ResponseStatusException.class, () -> service.getRoom(room.gameId(), "outsider"));
+        assertThrows(ResponseStatusException.class, () -> service.getRoom(room.gameId(), null));
     }
 
     @Test
@@ -87,8 +84,7 @@ class KickPlayerTests {
         assertEquals(2, rejoined.players().size());
         service.leaveRoom(room.gameId(), guestId);
         // Leaving after a rejoin is a plain leave, not a kick.
-        assertFalse(assertThrows(ResponseStatusException.class, () -> service.getRoom(room.gameId(), guestId))
-                instanceof PlayerKickedException);
+        assertThrows(ResponseStatusException.class, () -> service.getRoom(room.gameId(), guestId));
     }
 
     @Test
@@ -100,8 +96,7 @@ class KickPlayerTests {
         assertStatus(400, hostId, hostId);
         assertEquals(3, service.kickPlayer(room.gameId(), hostId, "outsider", null).players().size());
         // Someone who was never kicked is not told they were.
-        assertFalse(assertThrows(ResponseStatusException.class, () -> service.getRoom(room.gameId(), "outsider"))
-                instanceof PlayerKickedException);
+        assertThrows(ResponseStatusException.class, () -> service.getRoom(room.gameId(), "outsider"));
     }
 
     @Test

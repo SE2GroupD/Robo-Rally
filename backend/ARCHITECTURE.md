@@ -39,8 +39,10 @@ GameServiceImpl synchronizes game operations on sessions. RoomServiceImpl uses
 synchronized methods. These are separate synchronization boundaries, not yet
 one atomic boundary for room and game changes.
 
-GameSession still stores TurnResolutionDto, and application services still
-contain mapping and transport-specific errors. These are known coupling points.
+GameSession stores immutable RoundReplay domain values. ReplayMapper creates
+the existing TurnResolutionDto at the API boundary. Domain packages no longer
+import Spring, Jackson or API classes. Application services still contain some
+mapping and transport-specific errors; these remain step 4 coupling points.
 The frontend still uses REST reads/polling; full state streaming is a future step.
 
 ### Changes delivered so far
@@ -50,6 +52,14 @@ The frontend still uses REST reads/polling; full state streaming is a future ste
 - The STOMP adapter preserves the ready-status topic and PlayerReadyEvent payload.
 - Removing a player also clears readiness.
 - Submitted register lists are defensively copied.
+- Step 3 replaces replay DTOs in domain state with immutable replay values.
+- Room domain exceptions are plain Java exceptions; RoomController retains the
+  existing status codes and error bodies.
+- BoardJson and BoardJsonConfig own Jackson compatibility outside the domain,
+  including legacy aliases, lowercase board kinds and omitted null tile fields.
+  MapResourceLoader uses the same boundary with strict resource properties.
+- CatalogDefinitions is a domain value rather than a nested loader result, so
+  map validation no longer depends on the infrastructure loader.
 
 Publication is currently best effort, not atomic with the state update. Failure
 does not roll back accepted state. Concurrent notifications may arrive out of
@@ -129,7 +139,7 @@ com.example.demo
 | PublicRoomServiceImpl | room.application; access rooms through the room boundary |
 | GameController, GameWebSocketController and game DTOs | game.api |
 | GameServiceImpl | game.application; later split use-case orchestration, domain resolution and mapping |
-| GameSession, RoundResolution, resolvers, Robot, ProgrammingDeck | game.domain; DTO dependencies remain until step 3 |
+| GameSession, RoundResolution, resolvers, Robot, ProgrammingDeck | game.domain; replay DTO dependencies removed in step 3 |
 | GameRoom, RoomPlayer and room enums | room.domain |
 | GameBoard and gameplay model types | game.domain |
 | GameEventPublisher / StompGameEventPublisher | game.application / game.infrastructure |
@@ -138,7 +148,7 @@ com.example.demo
 
 The tree describes intended responsibilities: package moves do not yet create
 GameEngine, GameRoomManager or repository adapters. Those extractions remain
-step 4. Domain-to-API DTO references remain until step 3. GameBoard currently
+step 4. Domain-to-API DTO references were removed in step 3. GameBoard currently
 uses map definitions and MapLayoutValidator, while map definitions reuse game
 values; this pre-existing dependency cycle must be resolved in the later domain
 extraction, not hidden by the new package names.
@@ -206,7 +216,7 @@ Keep these existing routes and messages during structural refactoring:
 | Lobby configuration | PUT suffixes /visibility, /max-players, /robot-name; POST suffixes /robot, /robot-name/suggestion, /map, /start-tile |
 | Gameplay queries | GET /api/game/{roomId}/hand and /state |
 | Gameplay commands | POST /api/game/{roomId}/registers and /choice |
-| Map catalog | GET /api/maps and /api/maps/default |
+| Map catalog | GET /api/maps |
 | SockJS/STOMP connection | /api/ws-roborally |
 | Ready command | /app/game/{gameId}/player-ready |
 | Ready broadcast | /topic/game/{gameId}/ready-status with playerId and isReady |
@@ -246,14 +256,14 @@ until frontend recovery and private-data handling are verified.
 | --- | --- | --- |
 | 1 | Record existing contracts and baseline tests | Endpoints, payloads and rules have regression coverage |
 | 2 — complete | Move code into feature packages | Imports, scanning and clean-build tests work; no behavior or wire changes |
-| 3 | Remove domain transport dependencies | Domain results replace TurnResolutionDto; mappers preserve JSON; domain has no transport imports |
+| 3 — complete | Remove domain transport dependencies | Domain results replace TurnResolutionDto; mappers preserve JSON; domain has no transport imports |
 | 4 | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
 | 5 | Introduce shared per-room coordination | Start/leave/kick/submit races tested; no network calls under locks |
 | 6 | Add authorized revisioned live updates | Subscription denial/revocation, ordering, private data and snapshot recovery verified |
 | 7 | Migrate frontend away from polling | Reconnect and gap recovery pass end to end before polling removal |
 
-The initial targeted fixes and step 2 package migration are delivered.
-Steps 3–7 remain future work. Keep each later step independently reviewable and
+The initial targeted fixes, step 2 package migration and step 3 domain transport
+decoupling are delivered. Steps 4–7 remain future work. Keep each later step independently reviewable and
 preserve compatibility until an explicitly coordinated contract migration.
 
 ## Validation
@@ -268,7 +278,9 @@ Current targeted regression coverage checks authenticated ready delegation,
 ready/not-ready publication, no publication after rejection, publication outside
 the session lock, the unchanged STOMP payload/destination, readiness cleanup and
 defensive register copying. Existing integration tests exercise the STOMP wire
-contract.
+contract. Step 3 also tests replay JSON equivalence, immutable replay capture,
+legacy map aliases and the full application's board serialization configuration.
+The domain can be compiled with only the Java standard library.
 
 For subsequent steps, cover pure engine behavior without Spring, simultaneous
 register submissions, start/leave/kick conflicts, unauthorized subscriptions and

@@ -193,7 +193,7 @@ public class RoomController {
     public ResponseEntity<Map<String, Object>> handleRoomFull(RoomFullException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                 "error", "ROOM_FULL",
-                "message", exception.getReason(),
+                "message", exception.getMessage(),
                 "playerCount", exception.getPlayerCount(),
                 "maxPlayers", exception.getMaxPlayers()));
     }
@@ -203,7 +203,7 @@ public class RoomController {
     public ResponseEntity<Map<String, Object>> handleKicked(PlayerKickedException exception) {
         var body = new HashMap<String, Object>();
         body.put("error", "KICKED");
-        body.put("message", exception.getReason());
+        body.put("message", exception.getMessage());
         body.put("reason", exception.getKickReason());
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }

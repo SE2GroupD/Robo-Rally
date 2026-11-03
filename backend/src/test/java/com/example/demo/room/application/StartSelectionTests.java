@@ -76,7 +76,7 @@ class StartSelectionTests {
             rooms.selectStart(room.gameId(), "p" + i, otherSpawns.get(i), room.mapId());
         }
         rooms.selectRobot(room.gameId(), "host", 1);
-        assertStatus(409, () -> rooms.joinRoom(room.roomCode(), "Seventh", "extra"));
+        assertThrows(com.example.demo.room.domain.RoomFullException.class, () -> rooms.joinRoom(room.roomCode(), "Seventh", "extra"));
         var started = rooms.startRoom(room.gameId(), "host");
         assertEquals(6, started.players().stream().map(player -> player.startPosition()).distinct().count());
     }

@@ -1,5 +1,7 @@
 package com.example.demo.maps.application;
 
+import com.example.demo.maps.domain.definition.CatalogDefinitions;
+
 import com.example.demo.game.domain.GameBoard;
 import com.example.demo.maps.domain.MapDefinitionValidator;
 import com.example.demo.maps.domain.MapLayoutAssembler;
@@ -25,7 +27,7 @@ public class MapLayoutService {
         this(new MapResourceLoader().load("map-catalog.json"));
     }
 
-    public MapLayoutService(MapResourceLoader.LoadedCatalog definitions) {
+    public MapLayoutService(CatalogDefinitions definitions) {
         new MapDefinitionValidator().validate(definitions);
 
         var templates = new LinkedHashMap<String, BoardTemplate>();

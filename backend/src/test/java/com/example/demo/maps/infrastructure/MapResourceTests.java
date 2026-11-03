@@ -1,5 +1,7 @@
 package com.example.demo.maps.infrastructure;
 
+import com.example.demo.maps.domain.definition.CatalogDefinitions;
+
 import com.example.demo.maps.domain.MapDefinitionValidator;
 import com.example.demo.maps.domain.MapLayoutAssembler;
 
@@ -117,7 +119,7 @@ class MapResourceTests {
 
     @Test
     void sharedTileModelsStillAcceptUnknownLegacyProperties() {
-        var mapper = tools.jackson.databind.json.JsonMapper.builder()
+        var mapper = com.example.demo.config.BoardJson.configure(tools.jackson.databind.json.JsonMapper.builder(), false)
                 .disable(tools.jackson.databind.DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                 .enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
@@ -151,12 +153,12 @@ class MapResourceTests {
                         new CheckpointPlacement(game.id(), 0, 0, 1), new CheckpointPlacement(game.id(), 1, 0, 1))))) {
             var courses = new LinkedHashMap<>(loaded.courses());
             courses.put(source, invalid);
-            assertInvalid(new MapResourceLoader.LoadedCatalog(loaded.source(), loaded.catalog(), loaded.templates(), courses), source);
+            assertInvalid(new CatalogDefinitions(loaded.source(), loaded.catalog(), loaded.templates(), courses), source);
         }
 
         var duplicateCourses = new LinkedHashMap<>(loaded.courses());
         duplicateCourses.put("duplicate.json", original);
-        assertInvalid(new MapResourceLoader.LoadedCatalog(loaded.source(), loaded.catalog(), loaded.templates(), duplicateCourses), "duplicate.json");
+        assertInvalid(new CatalogDefinitions(loaded.source(), loaded.catalog(), loaded.templates(), duplicateCourses), "duplicate.json");
 
         var templateSource = "boardtemplates/4a.json";
         for (var invalid : List.of(
@@ -166,12 +168,12 @@ class MapResourceTests {
                 new BoardTemplate("4a", "4A", BoardKind.GAME, 10, 10, List.of(Tile.checkpoint(0, 0, 1))))) {
             var templates = new LinkedHashMap<>(loaded.templates());
             templates.put(templateSource, invalid);
-            assertInvalid(new MapResourceLoader.LoadedCatalog(loaded.source(), loaded.catalog(), templates, loaded.courses()), templateSource);
+            assertInvalid(new CatalogDefinitions(loaded.source(), loaded.catalog(), templates, loaded.courses()), templateSource);
         }
 
         var duplicateTemplates = new LinkedHashMap<>(loaded.templates());
         duplicateTemplates.put("duplicate.json", loaded.templates().get(templateSource));
-        assertInvalid(new MapResourceLoader.LoadedCatalog(loaded.source(), loaded.catalog(), duplicateTemplates, loaded.courses()), "duplicate.json");
+        assertInvalid(new CatalogDefinitions(loaded.source(), loaded.catalog(), duplicateTemplates, loaded.courses()), "duplicate.json");
     }
 
     @Test
@@ -199,7 +201,7 @@ class MapResourceTests {
         }
     }
 
-    private void assertInvalid(MapResourceLoader.LoadedCatalog definitions, String source) {
+    private void assertInvalid(CatalogDefinitions definitions, String source) {
         var error = assertThrows(IllegalArgumentException.class, () -> new MapDefinitionValidator().validate(definitions));
         assertTrue(error.getMessage().contains(source), error.getMessage());
     }

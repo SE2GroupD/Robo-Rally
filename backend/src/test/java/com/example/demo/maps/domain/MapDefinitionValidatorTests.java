@@ -1,6 +1,7 @@
 package com.example.demo.maps.domain;
 
-import com.example.demo.maps.infrastructure.MapResourceLoader;
+import com.example.demo.maps.domain.definition.CatalogDefinitions;
+
 
 import com.example.demo.game.domain.Conveyor;
 import com.example.demo.game.domain.Direction;
@@ -39,8 +40,8 @@ class MapDefinitionValidatorTests {
     private static final BoardPlacement GAME_PLACEMENT = new BoardPlacement("g", "game", 3, 0, 0);
     private static final CheckpointPlacement CHECKPOINT = new CheckpointPlacement("g", 1, 1, 1);
 
-    private static MapResourceLoader.LoadedCatalog catalog(String defaultMapId, BoardTemplate start, BoardTemplate game, CourseDefinition course) {
-        return new MapResourceLoader.LoadedCatalog("catalog.json",
+    private static CatalogDefinitions catalog(String defaultMapId, BoardTemplate start, BoardTemplate game, CourseDefinition course) {
+        return new CatalogDefinitions("catalog.json",
                 new CatalogDefinition(defaultMapId, List.of(START), List.of(GAME), List.of(COURSE)),
                 Map.of(START, start, GAME, game),
                 Map.of(COURSE, course));
@@ -58,19 +59,19 @@ class MapDefinitionValidatorTests {
         return course(List.of(START_PLACEMENT, game), List.of(CHECKPOINT));
     }
 
-    private static MapResourceLoader.LoadedCatalog withStart(BoardTemplate start) {
+    private static CatalogDefinitions withStart(BoardTemplate start) {
         return catalog("course", start, GAME_TEMPLATE, courseWith(CHECKPOINT));
     }
 
-    private static MapResourceLoader.LoadedCatalog withGame(BoardTemplate game) {
+    private static CatalogDefinitions withGame(BoardTemplate game) {
         return catalog("course", START_TEMPLATE, game, courseWith(CHECKPOINT));
     }
 
-    private static MapResourceLoader.LoadedCatalog withCourse(CourseDefinition course) {
+    private static CatalogDefinitions withCourse(CourseDefinition course) {
         return catalog("course", START_TEMPLATE, GAME_TEMPLATE, course);
     }
 
-    private static void assertInvalid(MapResourceLoader.LoadedCatalog loaded, String source, String message) {
+    private static void assertInvalid(CatalogDefinitions loaded, String source, String message) {
         var error = assertThrows(IllegalArgumentException.class, () -> new MapDefinitionValidator().validate(loaded));
         assertTrue(error.getMessage().startsWith(source + ": "), error.getMessage());
         assertTrue(error.getMessage().contains(message), error.getMessage());

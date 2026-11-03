@@ -1,6 +1,5 @@
 package com.example.demo.game.domain;
 
-import com.example.demo.game.api.TurnResolutionDto;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -100,7 +99,7 @@ class GameSessionTests {
         session.addPlayer("a", new Position(0, 0), Direction.EAST);
         session.submitRegisters("a", PROGRAM);
         session.setPlayerReady("a", true);
-        TurnResolutionDto resolution = new TurnResolutionDto(1, List.of(), List.of());
+        RoundReplay resolution = new RoundReplay(1, List.of(), List.of());
 
         session.finishRound(resolution);
 

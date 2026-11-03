@@ -1,9 +1,9 @@
 package com.example.demo.maps.infrastructure;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.example.demo.game.domain.Conveyor;
+import com.example.demo.maps.domain.definition.CatalogDefinitions;
+
+import com.example.demo.config.BoardJson;
 import com.example.demo.game.domain.Tile;
-import com.example.demo.game.domain.Walls;
 import com.example.demo.maps.domain.definition.BoardTemplate;
 import com.example.demo.maps.domain.definition.CatalogDefinition;
 import com.example.demo.maps.domain.definition.CourseDefinition;
@@ -13,7 +13,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,19 +21,11 @@ import java.util.Map;
 public final class MapResourceLoader {
 
     private final ClassLoader classLoader;
-    private final JsonMapper mapper = JsonMapper.builder()
+    private final JsonMapper mapper = BoardJson.configure(JsonMapper.builder(), true)
             .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-            .addMixIn(Tile.class, StrictResourceProperties.class)
-            .addMixIn(Walls.class, StrictResourceProperties.class)
-            .addMixIn(Conveyor.class, StrictResourceProperties.class)
             .build();
-
-    /** Resource typos must fail without changing the shared models' legacy JSON compatibility. */
-    @JsonIgnoreProperties(ignoreUnknown = false)
-    private abstract static class StrictResourceProperties {
-    }
 
     public MapResourceLoader() {
         this(MapResourceLoader.class.getClassLoader());
@@ -44,7 +35,7 @@ public final class MapResourceLoader {
         this.classLoader = classLoader;
     }
 
-    public LoadedCatalog load(String catalogPath) {
+    public CatalogDefinitions load(String catalogPath) {
         var catalog = read(catalogPath, CatalogDefinition.class);
         var templates = new LinkedHashMap<String, BoardTemplate>();
 
@@ -55,7 +46,7 @@ public final class MapResourceLoader {
             }
         }
 
-        return new LoadedCatalog(catalogPath, catalog, templates, readAll(catalog.courses(), CourseDefinition.class));
+        return new CatalogDefinitions(catalogPath, catalog, templates, readAll(catalog.courses(), CourseDefinition.class));
     }
 
     private <T> Map<String, T> readAll(List<String> paths, Class<T> type) {
@@ -121,15 +112,4 @@ public final class MapResourceLoader {
         }
     }
 
-    public record LoadedCatalog(
-            String source,
-            CatalogDefinition catalog,
-            Map<String, BoardTemplate> templates,
-            Map<String, CourseDefinition> courses) {
-
-        public LoadedCatalog {
-            templates = Collections.unmodifiableMap(new LinkedHashMap<>(templates));
-            courses = Collections.unmodifiableMap(new LinkedHashMap<>(courses));
-        }
-    }
 }

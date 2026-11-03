@@ -1,7 +1,5 @@
 package com.example.demo.maps.domain;
 
-import com.fasterxml.jackson.annotation.JsonValue;
-
 public enum BoardKind {
     START("start", 3),
     GAME("game", 10);
@@ -14,7 +12,6 @@ public enum BoardKind {
         this.width = width;
     }
 
-    @JsonValue
     public String value() {
         return value;
     }

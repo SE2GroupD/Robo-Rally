@@ -1,6 +1,7 @@
 package com.example.demo.maps.domain;
 
-import com.example.demo.maps.infrastructure.MapResourceLoader;
+import com.example.demo.maps.domain.definition.CatalogDefinitions;
+
 
 import com.example.demo.game.domain.Position;
 import com.example.demo.game.domain.Tile;
@@ -16,7 +17,7 @@ import java.util.Set;
 /** Checks resource definitions and references; geometry is validated after composition. */
 public final class MapDefinitionValidator {
 
-    public void validate(MapResourceLoader.LoadedCatalog loaded) {
+    public void validate(CatalogDefinitions loaded) {
         Map<String, BoardTemplate> templates = new HashMap<>();
 
         loaded.templates().forEach((source, template) -> {

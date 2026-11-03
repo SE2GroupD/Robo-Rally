@@ -98,7 +98,7 @@ class PublicRoomServiceTests {
         when(rooms.joinRoom("AAAAAA", "Guest", "guest")).thenThrow(new RoomFullException(6, 6));
         when(rooms.joinRoom("AAAAAA", "P3", "p3")).thenReturn(room);
 
-        assertStatus(409, () -> publicRooms.joinPublicRoom(room.gameId(), "Guest", "guest"));
+        assertThrows(com.example.demo.room.domain.RoomFullException.class, () -> publicRooms.joinPublicRoom(room.gameId(), "Guest", "guest"));
         assertEquals(room, publicRooms.joinPublicRoom(room.gameId(), "P3", "p3"));
     }
 

@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(MapLayoutController.class)
-@Import({MapLayoutService.class, SecurityConfig.class})
+@Import({com.example.demo.config.BoardJsonConfig.class, MapLayoutService.class, SecurityConfig.class})
 @ActiveProfiles("test")
 class MapLayoutControllerTests {
 

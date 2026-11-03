@@ -2,16 +2,17 @@ package com.example.demo.game.application;
 
 import com.example.demo.room.application.RoomService;
 
+import com.example.demo.game.api.ReplayMapper;
 import com.example.demo.game.api.BoardStateDto;
 import com.example.demo.game.api.CheckpointProgressDto;
 import com.example.demo.game.api.PlayerHandDto;
 import com.example.demo.game.api.ProgramRegisterDto;
 import com.example.demo.game.api.PendingChoiceDto;
-import com.example.demo.game.api.PhaseStepDto;
-import com.example.demo.game.api.RegisterStepDto;
-import com.example.demo.game.api.RobotStateDto;
-import com.example.demo.game.api.RobotStepDto;
-import com.example.demo.game.api.TurnResolutionDto;
+import com.example.demo.game.domain.PhaseReplay;
+import com.example.demo.game.domain.RegisterReplay;
+import com.example.demo.game.domain.RobotSnapshot;
+import com.example.demo.game.domain.RobotActionSnapshot;
+import com.example.demo.game.domain.RoundReplay;
 import com.example.demo.game.api.WinnerDto;
 import com.example.demo.game.domain.GameBoard;
 import com.example.demo.game.domain.GameSession;
@@ -147,7 +148,7 @@ public class GameServiceImpl implements GameService {
     /** Must be called while holding the session lock. */
     private void startRound(GameSession session) {
         RoundResolution round = new RoundResolution(session.buildResolutionInput());
-        session.startResolution(round, new TurnResolutionDto(session.getRound(), robotStates(session), List.of()));
+        session.startResolution(round, new RoundReplay(session.getRound(), robotStates(session), List.of()));
         continueRound(session);
     }
 
@@ -157,19 +158,19 @@ public class GameServiceImpl implements GameService {
      */
     private void continueRound(GameSession session) {
         RoundResolution round = session.getActiveRound();
-        TurnResolutionDto soFar = session.getLastResolution();
-        Map<Integer, List<PhaseStepDto>> phasesByRegister = new TreeMap<>();
-        AtomicReference<List<RobotStateDto>> previous = new AtomicReference<>(robotStates(session));
+        RoundReplay soFar = session.getLastResolution();
+        Map<Integer, List<PhaseReplay>> phasesByRegister = new TreeMap<>();
+        AtomicReference<List<RobotSnapshot>> previous = new AtomicReference<>(robotStates(session));
 
         movementResolver.advance(session.getBoard(), round, (registerNumber, phase, cardsPlayed) -> {
             if (phase == ResolutionPhase.GEAR) {
                 session.claimCheckpointsForRobots();
             }
-            List<RobotStateDto> now = robotStates(session);
+            List<RobotSnapshot> now = robotStates(session);
             // Always keep the CARD phase; keep later phases only if something moved or turned.
             if (phase == ResolutionPhase.CARD || !now.equals(previous.get())) {
-                List<RobotStepDto> robotSteps = round.getProgrammed().keySet().stream()
-                        .map(r -> new RobotStepDto(
+                List<RobotActionSnapshot> robotSteps = round.getProgrammed().keySet().stream()
+                        .map(r -> new RobotActionSnapshot(
                                 r.getPlayerId(),
                                 cardsPlayed.get(r),
                                 r.getPosition().x(),
@@ -177,14 +178,14 @@ public class GameServiceImpl implements GameService {
                                 r.getDirection()))
                         .toList();
                 phasesByRegister.computeIfAbsent(registerNumber, k -> new ArrayList<>())
-                        .add(new PhaseStepDto(phase, robotSteps));
+                        .add(new PhaseReplay(phase, robotSteps));
                 previous.set(now);
             }
         }, () -> !session.hasWinner());
 
-        List<RegisterStepDto> steps = new ArrayList<>(soFar.steps());
-        phasesByRegister.forEach((registerNumber, phases) -> steps.add(new RegisterStepDto(registerNumber, phases)));
-        TurnResolutionDto resolution = new TurnResolutionDto(soFar.round(), soFar.startingRobots(), steps);
+        List<RegisterReplay> steps = new ArrayList<>(soFar.steps());
+        phasesByRegister.forEach((registerNumber, phases) -> steps.add(new RegisterReplay(registerNumber, phases)));
+        RoundReplay resolution = new RoundReplay(soFar.round(), soFar.startingRobots(), steps);
         if (!round.isFinished()) {
             session.showResolutionSoFar(resolution);
             return;
@@ -224,7 +225,7 @@ public class GameServiceImpl implements GameService {
                     gameId,
                     board.getWidth(),
                     board.getHeight(),
-                    robotStates(session),
+                    robotStates(session).stream().map(ReplayMapper::robot).toList(),
                     board.getSpecialTiles(),
                     session.getRound(),
                     lockedIn,
@@ -232,7 +233,7 @@ public class GameServiceImpl implements GameService {
                     totalCheckpoints(board),
                     winner(session),
                     session.isStopped(),
-                    session.getLastResolution(),
+                    ReplayMapper.toDto(session.getLastResolution()),
                     pendingChoices(session),
                     board.getLayout(),
                     board.getAntenna().map(AntennaDto::from).orElse(null));
@@ -278,9 +279,9 @@ public class GameServiceImpl implements GameService {
         sessions.remove(gameId);
     }
 
-    private List<RobotStateDto> robotStates(GameSession session) {
+    private List<RobotSnapshot> robotStates(GameSession session) {
         return session.getRobots().values().stream()
-                .map(r -> new RobotStateDto(r.getPlayerId(), r.getPosition().x(), r.getPosition().y(), r.getDirection()))
+                .map(r -> new RobotSnapshot(r.getPlayerId(), r.getPosition().x(), r.getPosition().y(), r.getDirection()))
                 .toList();
     }
 

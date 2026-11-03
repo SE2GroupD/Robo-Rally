@@ -1,7 +1,5 @@
 package com.example.demo.game.domain;
 
-import com.example.demo.game.api.TurnResolutionDto;
-
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -24,7 +22,7 @@ public class GameSession {
     private final Map<String, Integer> nextCheckpointByPlayer = new HashMap<>();
     private final Map<String, Boolean> readyPlayers = new HashMap<>();  
     private int round = 1;
-    private TurnResolutionDto lastResolution;
+    private RoundReplay lastResolution;
     private RoundResolution activeRound; // set while registers are being resolved
     private String winnerPlayerId;
     private boolean stopped; // too few players left to race
@@ -35,7 +33,7 @@ public class GameSession {
 
     public GameBoard getBoard() { return board; }
     public int getRound() { return round; }
-    public TurnResolutionDto getLastResolution() { return lastResolution; }
+    public RoundReplay getLastResolution() { return lastResolution; }
     public RoundResolution getActiveRound() { return activeRound; }
     public String getWinnerPlayerId() { return winnerPlayerId; }
     public boolean hasWinner() { return winnerPlayerId != null; }
@@ -138,17 +136,17 @@ public class GameSession {
     }
 
     /** Registers start resolving; the replay so far is shown until the round ends. */
-    public void startResolution(RoundResolution round, TurnResolutionDto resolutionSoFar) {
+    public void startResolution(RoundResolution round, RoundReplay resolutionSoFar) {
         activeRound = round;
         lastResolution = resolutionSoFar;
     }
 
     /** The round stopped for a choice: clients replay what has resolved so far. */
-    public void showResolutionSoFar(TurnResolutionDto resolutionSoFar) {
+    public void showResolutionSoFar(RoundReplay resolutionSoFar) {
         lastResolution = resolutionSoFar;
     }
 
-    public void finishRound(TurnResolutionDto resolution) {
+    public void finishRound(RoundReplay resolution) {
         activeRound = null;
         readyPlayers.clear();
         lastResolution = resolution;
