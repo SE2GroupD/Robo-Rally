@@ -1,3 +1,4 @@
+import type { RecoveredHand } from '../../types/GameRecoveryResponse';
 import { useRef, type ReactNode } from 'react';
 import { ProgramRegisters } from './register/ProgramRegisters';
 import { RegisterButtons } from './register/RegisterButtons';
@@ -13,6 +14,9 @@ interface ProgrammingPhaseProps {
   roomId: string;
   round: number | null;
   completed?: boolean;
+  recoveredHand?: RecoveredHand | null;
+  synchronized?: boolean;
+  onSettled?: () => void;
   onCardsLocked?: () => void; // Made optional
   /** Takes the hand's place while the round needs something from the player (e.g. a Weasel or Sandbox Routine action). */
   pendingAction?: ReactNode;
@@ -25,6 +29,9 @@ export function ProgrammingPhase({
   roomId,
   round,
   completed = false,
+  recoveredHand,
+  synchronized = true,
+  onSettled,
   onCardsLocked,
   pendingAction,
   activeRegister,
@@ -41,7 +48,8 @@ export function ProgrammingPhase({
     returnCardToHand,
     clearProgram,
     submitProgram,
-  } = useProgramming(roomId, completed ? null : round);
+    error,
+  } = useProgramming(roomId, completed ? null : round, recoveredHand, synchronized, onSettled);
 
   const isDisabled = completed || isLockedIn || isSubmitting;
   const selectedCount = registers.filter(Boolean).length;
@@ -86,10 +94,11 @@ export function ProgrammingPhase({
     });
   };
 
-  const handleSubmit = () => {
-    playSound('lockIn');
-    submitProgram();
-    onCardsLocked?.(); // Safe optional call
+  const handleSubmit = async () => {
+    if (await submitProgram()) {
+      playSound('lockIn');
+      onCardsLocked?.();
+    }
   };
 
   return (
@@ -103,6 +112,11 @@ export function ProgrammingPhase({
           Factory floor
         </GameHeading>
         {board}
+        {error && (
+          <p role="alert" className="absolute bottom-2 left-4 text-hazard">
+            {error}
+          </p>
+        )}
       </div>
       <footer
         aria-label="Programming controls"

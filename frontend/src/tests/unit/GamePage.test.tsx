@@ -9,10 +9,15 @@ import { fetchBoardState } from '../../features/game/api/gameApi';
 import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
 
-vi.mock('../../features/game/api/gameApi', async (original) => ({
-  ...(await original<typeof GameApi>()),
-  fetchBoardState: vi.fn(),
-}));
+vi.mock('../../features/game/api/gameApi', async (original) => {
+  const { createGameApiMock } = await import('../fixtures/gameStream');
+  return { ...createGameApiMock(await original<typeof GameApi>()) };
+});
+vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
+  const { createTestSocket } = await import('../fixtures/gameStream');
+  const { client } = createTestSocket();
+  return { useGlobalSocket: () => client };
+});
 vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
@@ -224,7 +229,8 @@ it('preserves replay status and resumes programming after resolution', async () 
   const { unmount } = render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
   await act(async () => {});
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(1000);
+    window.dispatchEvent(new Event('focus'));
+    await Promise.resolve();
   });
   expect(screen.getByRole('button', { name: /Host \(You\), place 1, 0 of 4/ })).toBeInTheDocument();
   expect(screen.getByText('Resolving moves…')).toBeInTheDocument();
@@ -308,7 +314,8 @@ it('waits for every register to replay before showing the winner', async () => {
   await act(async () => {});
 
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(1000);
+    window.dispatchEvent(new Event('focus'));
+    await Promise.resolve();
   });
 
   expect(screen.getByRole('button', { name: /Host \(You\), place 1, 0 of 4/ })).toBeInTheDocument();

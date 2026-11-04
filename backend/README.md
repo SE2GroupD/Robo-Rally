@@ -1,3 +1,7 @@
+# Backend documentation
+
+See [Backend Architecture and Refactoring Guide](ARCHITECTURE.md) for responsibilities, package structure and the migration checklist.
+
 # Backend map layout preview
 
 `GET /api/maps/default` returns a static board layout compatible with the frontend's `MapLayoutData`. It requires the existing bearer-token authentication. It does not require a room, create a game session, or change any live game.
@@ -20,7 +24,7 @@ The permanent start template has spawn points at `(2,2)`, `(1,4)`, `(2,5)`, `(2,
 
 Game-board checkpoints are 1 at `(8,3)`, 2 at `(3,8)`, 3 at `(8,8)`, and 4 at `(3,3)`. Pits occupy columns 4 and 7 in rows 3, 4, 7, and 8. The map includes 18 express conveyor tiles, 4 regular conveyor tiles, 2 gears, and the pictured walls. Only existing object types are included: lasers, energy stations, antenna, and reboot markers from the reference are omitted. No new object mechanics are introduced.
 
-`MapLayoutService` loads the immutable resource catalog once on construction and validates every playable course. `MapLayoutValidator` can be reused by future game-session creation. It requires exactly one start board, at least one game board, no overlap, and one edge-connected map. Connections may share 1–10 tile edges. The start board may connect only through its exit: east at 0°, south at 90°, west at 180°, and north at 270°. Corner contact alone is not a connection. Template dimensions must match their kind. Resource coordinates must be JSON integers; no write endpoint is provided.
+`DefaultMapLayoutService` implements `MapLayoutService`, loads the immutable resource catalog once on construction and validates every playable course. `MapLayoutValidator` can be reused by future game-session creation. It requires exactly one start board, at least one game board, no overlap, and one edge-connected map. Connections may share 1–10 tile edges. The start board may connect only through its exit: east at 0°, south at 90°, west at 180°, and north at 270°. Corner contact alone is not a connection. Template dimensions must match their kind. Resource coordinates must be JSON integers; no write endpoint is provided.
 
 The default definition is now also used by training games. `POST /api/games` accepts optional `training: true`; new multiplayer rooms also use the selected catalog layout. Training rooms are solo-only. Their state includes an additive `layout` field alongside global robot coordinates and flattened tile data, so rendering and gameplay share one definition. The frontend displays that layout through `MapLayout` and places robots in global coordinates.
 
@@ -87,7 +91,7 @@ Append its path to `courses` in `map-catalog.json`. To introduce terrain, create
 
 All resource coordinates are **zero-based**. Checkpoint coordinates and tile directions are local to the unrotated template; placement coordinates identify the rotated board's top-left corner. Checkpoint numbers must be unique and consecutive from 1, and cannot occupy pits. Overlays preserve the tile's other properties and never mutate shared templates.
 
-`MapResourceLoader` handles reading/deserialization; `MapDefinitionValidator` checks definitions and references; `MapLayoutAssembler` adds course checkpoints; `MapLayoutValidator` checks geometry. Invalid definitions abort initialization with their resource path. The catalog additionally enforces the existing gameplay restriction to unrotated, nonnegative, filled rectangles. Rotation metadata remains local for the frontend renderer; this change does not add rotated gameplay.
+`ClasspathMapCatalogRepository` handles reading/deserialization; `MapDefinitionValidator` checks definitions and references; `MapLayoutAssembler` adds course checkpoints; `MapLayoutValidator` checks geometry. Invalid definitions abort initialization with their resource path. The catalog additionally enforces the existing gameplay restriction to unrotated, nonnegative, filled rectangles. Rotation metadata remains local for the frontend renderer; this change does not add rotated gameplay.
 
 Frontend renderer tests use small synthetic fixtures under `src/tests/fixtures`; they are not production course definitions. Production previews always use the backend catalog.
 

@@ -7,10 +7,15 @@ import { fetchRoom, KickedError, kickPlayer, leaveRoom, type JoinedRoom } from '
 import { GamePage } from '../../features/game/pages/GamePage';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
 
-vi.mock('../../features/game/api/gameApi', async (original) => ({
-  ...(await original<typeof GameApi>()),
-  fetchBoardState: vi.fn(),
-}));
+vi.mock('../../features/game/api/gameApi', async (original) => {
+  const { createGameApiMock } = await import('../fixtures/gameStream');
+  return { ...createGameApiMock(await original<typeof GameApi>()) };
+});
+vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
+  const { createTestSocket } = await import('../fixtures/gameStream');
+  const { client } = createTestSocket();
+  return { useGlobalSocket: () => client };
+});
 vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
