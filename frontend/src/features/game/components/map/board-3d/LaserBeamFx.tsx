@@ -5,14 +5,11 @@ import { directionYaw, tileCenter, beamReach, type Board3DData } from '../../../
 import { FLOOR_TOP, useSceneSettings } from './sceneKit';
 import type { LaserBeamDto } from '../../../types/GameStateDto';
 
-
 const BEAM_HEIGHT = FLOOR_TOP + 0.17;
 const BEAM_RED = '#ff3b30';
 /** Where the barrels end along the laser's local z axis (the emitter's lenses; it fires towards -z). */
 const MUZZLE_Z = 0.225;
 const FIRE_SECONDS = 0.55;
-
-
 
 /**
  * One laser firing: a hot core and a soft red glow shoot out along the beam, flash at its end and fade.

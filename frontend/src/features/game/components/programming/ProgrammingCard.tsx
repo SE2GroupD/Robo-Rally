@@ -52,8 +52,8 @@ export function ProgrammingCard({ type, onClick, disabled, variant = 'program' }
       data-damage={isDamage ? 'true' : undefined}
       className={cn(
         'pointer-events-auto flex h-full w-full min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300',
-          image ? 'bg-transparent p-1' : 'border-2 border-blue-600 p-2 text-center font-bold',
-          isDamage && 'ring-2 ring-red-600/80',
+        image ? 'bg-transparent p-1' : 'border-2 border-blue-600 p-2 text-center font-bold',
+        isDamage && 'ring-2 ring-red-600/80',
         'game-card-sheen relative transition-[scale,translate,filter] duration-200 ease-out motion-reduce:transition-none',
         'enabled:cursor-pointer enabled:hover:scale-115 enabled:focus-visible:scale-115 enabled:hover:drop-shadow-[0_0_10px_rgba(246,201,69,0.6)] enabled:focus-visible:drop-shadow-[0_0_10px_rgba(246,201,69,0.6)]',
         variant === 'hand'

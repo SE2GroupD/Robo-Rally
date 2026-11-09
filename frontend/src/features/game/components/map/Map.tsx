@@ -141,7 +141,8 @@ class Without3D extends Component<{ fallback: ReactNode; children: ReactNode }, 
   }
 }
 
-function FlatMap({ width, height, tiles, robots, layout, currentPlayerId, phase, laserBeams, beamKey }: MapProps) {  const {
+function FlatMap({ width, height, tiles, robots, layout, currentPlayerId, phase, laserBeams, beamKey }: MapProps) {
+  const {
     viewportRef,
     scale,
     isDragging,
