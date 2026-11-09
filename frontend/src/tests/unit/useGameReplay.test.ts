@@ -5,7 +5,7 @@ import type { BoardStateDto, TurnResolutionDto } from '../../features/game/types
 
 const start = { playerId: 'A', x: 1, y: 1, direction: 'EAST' as const };
 
-const stepResolution: TurnResolutionDto = {
+const resolution: TurnResolutionDto = {
   round: 1,
   startingRobots: [start],
   steps: [
@@ -37,7 +37,7 @@ const after: BoardStateDto = {
   ...before,
   round: 2,
   robots: [{ playerId: 'A', x: 3, y: 2, direction: 'SOUTH' }],
-  lastResolution: stepResolution,
+  lastResolution: resolution,
 };
 
 const tick = () => act(async () => void (await vi.advanceTimersByTimeAsync(350)));
@@ -88,7 +88,7 @@ it('settles on no robots if the state disappears during a replay, and places rob
   const joiner = { playerId: 'B', card: 'MOVE_1' as const, x: 5, y: 5, direction: 'NORTH' as const };
   const withJoiner: BoardStateDto = {
     ...after,
-    lastResolution: { ...stepResolution, steps: [{ registerNumber: 1, phases: [{ phase: 'CARD', robots: [joiner] }] }] },
+    lastResolution: { ...resolution, steps: [{ registerNumber: 1, phases: [{ phase: 'CARD', robots: [joiner] }] }] },
   };
   const { result, rerender } = renderHook(({ s }: { s: BoardStateDto | null }) => useGameReplay(s), {
     initialProps: { s: before } as { s: BoardStateDto | null },
