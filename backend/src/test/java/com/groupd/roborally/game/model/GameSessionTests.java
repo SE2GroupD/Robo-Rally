@@ -13,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GameSessionTests {
 
-    private static final List<CardType> PROGRAM = List.of(
-            CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1);
+    private static final List<Card> PROGRAM = List.of(
+            Card.MOVE_1, Card.MOVE_1, Card.MOVE_1, Card.MOVE_1, Card.MOVE_1);
 
     private final GameSession session = new GameSession(new GameMap(5, 5, List.of(), List.of()));
 

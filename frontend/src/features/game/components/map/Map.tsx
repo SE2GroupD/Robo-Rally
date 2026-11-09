@@ -3,19 +3,19 @@
 import { useMapViewport } from '../../hooks/useMapViewport';
 import { MapZoomControls } from './MapZoomControls';
 import { cn } from '../../../../utils/cn';
-import { MapLayout } from './MapLayout';
+import { MapLayout } from './MapLayout.tsx';
 import type { MapLayoutData } from '../../types/MapLayout';
 import { TileGrid } from './boards/TileGrid';
-import { TILE_PITCH, validateMapLayout } from '../../data/boardGeometry';
+import { TILE_PITCH, validateMapLayout } from '../../data/boardGeometry.ts';
 import { gridBoard, layoutBoard } from '../../data/board3d';
 import { useWebGLSupport } from '../../hooks/useWebGLSupport';
 import { Component, lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import type { AvatarId, Direction, TileData } from '../../types/Board';
 import type { CardType } from '../../types/CardType';
-import type { ResolutionPhase } from '../../types/GameStateDto';
+import type { LaserBeamDto, ResolutionPhase } from '../../types/GameStateDto';
 
 // three.js is large, so it loads only when a game is near (see board-3d/preload).
-const Board3D = lazy(() => import('./board-3d/Board3D').then((module) => ({ default: module.Board3D })));
+const Board3D = lazy(() => import('./board-3d/Board3D.tsx').then((module) => ({ default: module.Board3D })));
 
 export interface MapRobot {
   playerId: string;
@@ -27,8 +27,16 @@ export interface MapRobot {
   isCurrentPlayer?: boolean;
   /** The card this robot is playing in the register being replayed. */
   playedCard?: CardType;
+  /** The card played in place of a SPAM `playedCard`. */
+  replacementCard?: CardType | null;
+  /** SPAM cards the robot received in the phase being replayed. */
+  damageTaken?: number;
+  /** The robot fell and rebooted in the phase being replayed. */
+  rebooted?: boolean;
   /** Set briefly when the robot reaches a checkpoint. */
   celebrating?: boolean;
+  /** The robot is falling out of sight, or dropping in onto its reboot space. */
+  fx?: 'falling' | 'dropping';
 }
 
 interface MapProps {
@@ -40,6 +48,9 @@ interface MapProps {
   currentPlayerId?: string;
   /** The replay phase being shown, so moving conveyors can light up. */
   phase?: ResolutionPhase;
+  /** The board lasers firing in the phase being replayed, and a key that changes with every register. */
+  laserBeams?: LaserBeamDto[];
+  beamKey?: string;
   /** The checkpoint the player must reach next. */
   nextCheckpoint?: number;
   /** Called once the board is on screen, so the game can be revealed only when it is complete. */
@@ -71,7 +82,7 @@ function withRobots(tiles: TileData[], robots: MapRobot[], currentPlayerId?: str
 /** The 3D board where the browser can draw it, otherwise the flat one. */
 export function Map(props: MapProps) {
   const webgl = useWebGLSupport();
-  const { layout, width, height, tiles, robots, currentPlayerId, phase, nextCheckpoint, onShown, revealed } = props;
+  const { layout, width, height, tiles, robots, currentPlayerId, phase, laserBeams, beamKey, nextCheckpoint, onShown, revealed } = props;
   const board = useMemo(() => {
     if (!webgl) return null;
     if (!layout) return gridBoard(width, height, tiles);
@@ -99,6 +110,8 @@ export function Map(props: MapProps) {
           board={board}
           robots={robots.map((robot) => ({ ...robot, isCurrentPlayer: robot.playerId === currentPlayerId }))}
           phase={phase}
+          laserBeams={laserBeams}
+          beamKey={beamKey}
           nextCheckpoint={nextCheckpoint}
           onShown={onShown}
           revealed={revealed}
@@ -182,7 +195,7 @@ function FlatMap({ width, height, tiles, robots, layout, currentPlayerId, phase 
             style={{ left: '50cqw', top: '50cqh', transform: `scale(${scale})` }}
           >
             {layout ? (
-              <MapLayout layout={layout} robots={robotsWithCurrentPlayer} />
+              <MapLayout layout={layout} robots={robotsWithCurrentPlayer} laserBeams={laserBeams} beamKey={beamKey} />
             ) : (
               <TileGrid layoutData={withRobots(tiles, robots, currentPlayerId)} width={width} height={height} />
             )}

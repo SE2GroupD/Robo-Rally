@@ -6,6 +6,8 @@ import com.groupd.roborally.game.model.GearRotation;
 import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.game.model.Conveyor;
 import com.groupd.roborally.game.model.Direction;
+import com.groupd.roborally.game.model.Laser;
+import com.groupd.roborally.game.model.RebootToken;
 import com.groupd.roborally.game.model.PushPanel;
 import com.groupd.roborally.maps.model.BoardKind;
 import tools.jackson.core.JsonParser;
@@ -58,7 +60,9 @@ public final class BoardJsonMapperConfigurer {
             @JsonProperty("conveyor") @JsonAlias({"conveyor", "conveyorTile"}) Conveyor conveyor,
             @JsonProperty("checkpointNumber") @JsonAlias({"checkpointNumber", "checkpoint", "isCheckpoint"}) Integer checkpointNumber,
             @JsonProperty("pushPanel") PushPanel pushPanel,
-            @JsonProperty("occupyingPlayerId") @JsonAlias({"occupyingPlayerId", "occupant"}) String occupyingPlayerId
+            @JsonProperty("occupyingPlayerId") @JsonAlias({"occupyingPlayerId", "occupant"}) String occupyingPlayerId,
+            @JsonProperty("laser") Laser laser,
+            @JsonProperty("rebootToken") RebootToken rebootToken
     ) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -74,7 +78,9 @@ public final class BoardJsonMapperConfigurer {
             @JsonProperty("conveyor") @JsonAlias({"conveyor", "conveyorTile"}) Conveyor conveyor,
             @JsonProperty("checkpointNumber") @JsonAlias({"checkpointNumber", "checkpoint", "isCheckpoint"}) Integer checkpointNumber,
             @JsonProperty("pushPanel") PushPanel pushPanel,
-            @JsonProperty("occupyingPlayerId") @JsonAlias({"occupyingPlayerId", "occupant"}) String occupyingPlayerId
+            @JsonProperty("occupyingPlayerId") @JsonAlias({"occupyingPlayerId", "occupant"}) String occupyingPlayerId,
+            @JsonProperty("laser") Laser laser,
+            @JsonProperty("rebootToken") RebootToken rebootToken
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)

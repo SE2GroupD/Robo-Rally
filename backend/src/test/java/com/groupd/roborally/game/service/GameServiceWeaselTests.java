@@ -12,6 +12,7 @@ import com.groupd.roborally.room.service.RoomService;
 
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.dto.response.PendingChoiceResultResponse;
+import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
 import com.groupd.roborally.game.model.CardType;
@@ -56,8 +57,8 @@ class GameServiceWeaselTests {
         session = new GameSession(new GameMap(8, 8, List.of(), List.of()));
         session.addPlayer("a", new Position(0, 1), Direction.EAST);
         session.addPlayer("b", new Position(0, 5), Direction.EAST);
-        session.getPlayerMat("a").getCurrentHand().addAll(weaselSecond.registers());
-        session.getPlayerMat("b").getCurrentHand().addAll(plain.registers());
+        session.getPlayerMat("a").getCurrentHand().addAll(Card.allOf(weaselSecond.registers()));
+        session.getPlayerMat("b").getCurrentHand().addAll(Card.allOf(plain.registers()));
         games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR);
         ((GameSessionRepository) ReflectionTestUtils.getField(games, "sessionRepository")).save(gameId, session);
     }
@@ -106,9 +107,9 @@ class GameServiceWeaselTests {
     /** A third robot, so the race can go on when one of the others leaves. */
     private void withThirdPlayerLockedIn() {
         session.addPlayer("c", new Position(0, 3), Direction.EAST);
-        session.getPlayerMat("c").getCurrentHand().addAll(plain.registers());
-        session.getPlayerMat("c").discardRemainingHand(plain.registers());
-        session.submitRegisters("c", plain.registers());
+        session.getPlayerMat("c").getCurrentHand().addAll(Card.allOf(plain.registers()));
+        session.getPlayerMat("c").discardRemainingHand(Card.allOf(plain.registers()));
+        session.submitRegisters("c", Card.allOf(plain.registers()));
     }
 
     @Test

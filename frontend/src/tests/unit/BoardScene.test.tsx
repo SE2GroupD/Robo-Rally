@@ -7,7 +7,8 @@ import { BoardScene, type SceneRobot } from '../../features/game/components/map/
 import type { CameraHandle } from '../../features/game/components/map/board-3d/CameraRig';
 import { beltMaterial } from '../../features/game/components/map/board-3d/sceneKit';
 import type { AvatarId } from '../../features/game/types/Board';
-import { gridBoard, layoutBoard } from '../../features/game/data/board3d';
+import { directionYaw, gridBoard, layoutBoard } from '../../features/game/data/board3d';
+import { beamReach } from '../../features/game/components/map/board-3d/LaserBeamFx';
 import { stubCanvas2d } from '../fixtures/canvas2d';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 
@@ -374,6 +375,108 @@ describe('CameraRig', () => {
     keyTarget.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', key: 'ArrowRight' }));
     await frames(5);
     expect(state.camera.position.x).not.toBeCloseTo(before.x);
+    await renderer.unmount();
+  });
+});
+
+describe('Reboot tokens, lasers and falling robots', () => {
+  const course = gridBoard(5, 3, [
+    { x: 0, y: 0, rebootToken: { direction: 'EAST' } },
+    { x: 1, y: 0, laser: { direction: 'SOUTH', beams: 2 }, walls: { north: true } },
+    { x: 2, y: 0, hasPit: true },
+  ]);
+  const beam = { x: 1, y: 0, direction: 'SOUTH' as const, endX: 1, endY: 2, beams: 2, hitPlayerId: 'me' };
+
+  it('draws a reboot token pointing the way it pushes, and a laser with a barrel for each beam', async () => {
+    const { renderer, find } = await renderScene({ board: course, robots: [] });
+
+    expect(find<Group>('reboot token east').rotation.y).toBeCloseTo(directionYaw('EAST'));
+    const laser = find<Group>('laser south x2');
+    expect(laser.rotation.y).toBeCloseTo(directionYaw('SOUTH'));
+    expect(renderer.scene.findAll((node) => node.type === 'Mesh' && (node.instance as Mesh).geometry.type === 'CylinderGeometry').length).toBeGreaterThan(3);
+    await renderer.unmount();
+  });
+
+  it('shoots a beam out of the laser, flashes where it ends and lets it fade', async () => {
+    const { renderer, frames, rerender, find } = await renderScene({ board: course, robots: [], beams: [beam], beamKey: 'r1' });
+    const root = find<Group>('laser beam south').children[0];
+    const core = root.children[0] as Mesh;
+
+    await frames(1, 0.03);
+    expect(root.visible).toBe(true);
+    expect(core.scale.y).toBeGreaterThan(0);
+    expect(core.scale.y).toBeLessThan(1);
+    await frames(3, 0.05); // fully out
+    expect(core.scale.y).toBeCloseTo(1);
+    expect((root.children[2] as Mesh).visible).toBe(true);
+
+    await frames(10, 0.1); // faded away
+    expect(root.visible).toBe(false);
+
+    await rerender({ board: course, robots: [], beams: [], beamKey: 'r1' });
+    expect(renderer.scene.findAllByProps({ name: 'laser beam south' })).toHaveLength(0);
+    await renderer.unmount();
+  });
+
+  it('reaches to the middle of a robot it hit and to the edge of the tile when a wall stopped it', () => {
+    expect(beamReach(beam)).toBe(2);
+    expect(beamReach({ ...beam, hitPlayerId: null })).toBe(2.5);
+    expect(beamReach({ ...beam, endX: 1, endY: 0, hitPlayerId: null })).toBe(0.5);
+  });
+
+  it('sinks a falling robot out of sight', async () => {
+    const { renderer, frames, rerender, find } = await renderScene();
+    const robot = find<Group>('robot 2');
+
+    await rerender({ robots: [{ ...me, fx: 'falling' }] });
+    await frames(1, 0.05);
+    expect(robot.visible).toBe(true);
+    expect(robot.position.y).toBeCloseTo(0.12); // it waits a beat first
+    await frames(3, 0.2);
+    expect(robot.position.y).toBeLessThan(0);
+    expect(robot.scale.x).toBeLessThan(1.3);
+
+    await frames(3, 0.2);
+    expect(robot.visible).toBe(false);
+    await renderer.unmount();
+  });
+
+  it('drops a rebooted robot in from above onto its tile, with a shockwave when it lands', async () => {
+    const { renderer, frames, rerender, find } = await renderScene();
+    const robot = find<Group>('robot 2');
+    const shockwave = find<Mesh>('landing shockwave');
+
+    await rerender({ robots: [{ ...me, x: 2, y: 1, fx: 'dropping' }] });
+    await frames(1, 0.05);
+    expect(robot.position.x).toBeCloseTo(0); // it does not glide in: it arrives above its tile
+    expect(robot.position.y).toBeGreaterThan(5);
+    expect(shockwave.visible).toBe(false);
+
+    await frames(6, 0.1); // landed
+    expect(robot.position.y).toBeLessThan(0.4);
+    expect(shockwave.visible).toBe(true);
+
+    await rerender({ robots: [{ ...me, x: 2, y: 1 }] });
+    await frames(2, 0.1);
+    expect(robot.visible).toBe(true);
+    expect(robot.scale.x).toBeCloseTo(1.3);
+    expect(robot.position.y).toBeCloseTo(0.12);
+    expect(shockwave.visible).toBe(false);
+    await renderer.unmount();
+  });
+
+  it('just hides, or shows, the robot when the player asks for less motion', async () => {
+    const { renderer, frames, rerender, find } = await renderScene({ still: true });
+    const robot = find<Group>('robot 2');
+
+    await rerender({ still: true, robots: [{ ...me, fx: 'falling' }] });
+    await frames(1);
+    expect(robot.visible).toBe(false);
+
+    await rerender({ still: true, robots: [{ ...me, fx: 'dropping' }] });
+    await frames(1);
+    expect(robot.visible).toBe(true);
+    expect(robot.position.y).toBeCloseTo(0.12);
     await renderer.unmount();
   });
 });

@@ -105,6 +105,16 @@ public class GameApplicationService implements GameService {
     }
 
     @Override
+    public void chooseRebootDirection(UUID gameId, String playerId, Direction direction, Integer expectedRound) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            requireCurrentRound(session, expectedRound);
+            gameEngine.chooseRebootDirection(session, playerId, direction);
+            publishChangedState(gameId, session);
+        });
+    }
+
+    @Override
     public GameStateResultResponse getGameState(UUID gameId, String playerId) {
         return coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);

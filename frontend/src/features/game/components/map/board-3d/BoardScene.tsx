@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type Ref, type RefObject }
 import { BoxGeometry, CylinderGeometry, Matrix4, MeshStandardMaterial, Vector3, type Group, type InstancedMesh } from 'three';
 import { PLATE_RIM, TILE_FLOOR, tileCenter, type Board3DData, type BoardTile3D } from '../../../data/board3d';
 import type { AvatarId, Direction } from '../../../types/Board';
-import type { ResolutionPhase } from '../../../types/GameStateDto';
+import type { LaserBeamDto, ResolutionPhase } from '../../../types/GameStateDto';
 import { CameraRig, type CameraHandle, type ZoomRange } from './CameraRig';
-import { RobotModel } from './RobotModel';
+import { RobotModel } from './RobotModel.tsx';
 import { box, FLOOR_TOP, glow, HAZARD, SceneSettingsContext, shared, steelTexture, surface } from './sceneKit';
 import {
   Antenna,
@@ -18,7 +18,10 @@ import {
   PushPanel,
   SpawnPad,
   Walls,
-} from './TileFeatures';
+  RebootToken,
+  LaserEmitter,
+} from './TileFeatures.tsx';
+import { LaserBeamFx } from './LaserBeamFx.tsx';
 
 export interface SceneRobot {
   playerId: string;
@@ -28,12 +31,17 @@ export interface SceneRobot {
   avatarId: AvatarId;
   isCurrentPlayer?: boolean;
   celebrating?: boolean;
+  fx?: 'falling' | 'dropping';
 }
 
 interface BoardSceneProps {
   board: Board3DData;
   robots: SceneRobot[];
   phase?: ResolutionPhase;
+  /** The board lasers firing right now; shown as beams, one per laser. */
+  beams?: LaserBeamDto[];
+  /** Changes with every register, so a laser that fires again fires visibly again. */
+  beamKey?: string;
   still?: boolean;
   camera?: Ref<CameraHandle>;
   keyTarget?: HTMLElement | null;
@@ -70,6 +78,8 @@ export function BoardScene({
   board,
   robots,
   phase,
+  beams,
+  beamKey,
   still = false,
   camera,
   keyTarget,
@@ -104,11 +114,15 @@ export function BoardScene({
           position={tileCenter(robot.x, robot.y, board)}
           isCurrentPlayer={robot.isCurrentPlayer}
           celebrating={robot.celebrating}
+          fx={robot.fx}
           onMount={(group) => {
             if (group) robotGroups.current.set(robot.playerId, group);
             else robotGroups.current.delete(robot.playerId);
           }}
         />
+      ))}
+      {beams?.map((beam) => (
+        <LaserBeamFx key={`${beamKey}/${beam.x},${beam.y}`} beam={beam} board={board} />
       ))}
       <BeltDriver />
       <CameraRig board={board} handle={camera} keyTarget={keyTarget} onZoomRange={onZoomRange} settle={settle} />
@@ -197,6 +211,8 @@ const hasFeatures = (tile: BoardTile3D) =>
     tile.checkpointNumber !== undefined ||
     tile.hasAntenna ||
     tile.pushPanel ||
+    tile.rebootToken ||
+    tile.laser ||
     tile.walls,
   );
 
@@ -267,6 +283,8 @@ function Tile3D({
       )}
       {tile.hasAntenna && <Antenna />}
       {tile.pushPanel && <PushPanel {...tile.pushPanel} />}
+      {tile.rebootToken && <RebootToken {...tile.rebootToken} />}
+      {tile.laser && <LaserEmitter {...tile.laser} />}
       {tile.walls && <Walls walls={tile.walls} />}
     </group>
   );

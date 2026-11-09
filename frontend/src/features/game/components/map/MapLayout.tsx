@@ -1,13 +1,15 @@
 import { Robot } from './objects/Robot';
-import type { MapRobot } from './Map';
+import type { MapRobot } from './Map.tsx';
 import type { MapLayoutData } from '../../types/MapLayout';
-import { mapBounds, TILE_GAP, TILE_PITCH, TILE_SIZE, validateMapLayout } from '../../data/boardGeometry';
+import { mapBounds, TILE_GAP, TILE_PITCH, TILE_SIZE, validateMapLayout } from '../../data/boardGeometry.ts';
 import { GameBoard } from './boards/GameBoard';
 import { StartBoard } from './boards/StartBoard';
 import steelTexture from '../../../../assets/steel.png';
 import { useState } from 'react';
 import type { AvatarId, Direction } from '../../types/Board';
-import { CARD_LABELS } from '../../data/cardLabels';
+import { describeRobotPlay } from '../../data/cardLabels.ts';
+import { LaserBeams } from './LaserBeams.tsx';
+import type { LaserBeamDto } from '../../types/GameStateDto';
 
 const BOARD_CORNERS = [
   '-left-9 -top-9 border-l-2 border-t-2',
@@ -20,7 +22,15 @@ const FACING = { NORTH: 180, EAST: 270, SOUTH: 0, WEST: 90 } as const;
 
 const BOLTS = ['left-1.5 top-1.5', 'right-1.5 top-1.5', 'bottom-1.5 left-1.5', 'bottom-1.5 right-1.5'];
 
-export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robots?: MapRobot[] }) {
+interface MapLayoutProps {
+  layout: MapLayoutData;
+  robots?: MapRobot[];
+  /** The board lasers firing in the phase being replayed, and a key that changes with every register. */
+  laserBeams?: LaserBeamDto[];
+  beamKey?: string;
+}
+
+export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayoutProps) {
   if (validateMapLayout(layout).length) return <p role="alert">Map layout is invalid</p>;
 
   const bounds = mapBounds(layout.boards);
@@ -73,11 +83,16 @@ export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robo
           className={`pointer-events-none absolute h-6 w-6 border-hazard/80 drop-shadow-[0_0_6px_rgba(246,201,69,0.6)] ${corner}`}
         />
       ))}
-      {robots.map((robot) => (
+      {laserBeams && laserBeams.length > 0 && <LaserBeams beams={laserBeams} beamKey={beamKey} origin={bounds} />}
+      {robots.map((robot) => {
+        const play = describeRobotPlay(robot);
+        return (
         <div
           key={robot.playerId}
           // Robots glide from tile to tile instead of jumping.
-          className="pointer-events-none absolute z-30 flex items-center justify-center transition-[left,top] duration-300 ease-in-out motion-reduce:transition-none"
+          className={`pointer-events-none absolute z-30 flex items-center justify-center duration-300 ease-in-out motion-reduce:transition-none ${
+            robot.fx === 'dropping' ? 'robot-drop transition-none' : 'transition-[left,top]'
+          } ${robot.fx === 'falling' ? 'robot-fall' : ''}`}
           style={{
             left: (robot.x - bounds.x) * TILE_PITCH,
             top: (robot.y - bounds.y) * TILE_PITCH,
@@ -89,13 +104,13 @@ export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robo
             <span aria-hidden="true" className="game-checkpoint-burst absolute -inset-4 rounded-full border-4 border-hazard" />
           )}
           <TurningRobot avatarId={robot.avatarId} direction={robot.direction} />
-          {robot.playedCard && (
+          {play && (
             <span
-              key={robot.playedCard}
-              aria-label={`Played ${CARD_LABELS[robot.playedCard]}`}
+              key={play.text}
+              aria-label={play.label}
               className="game-played-card absolute -top-6 left-1/2 whitespace-nowrap rounded-md bg-slate-950/90 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-hazard shadow-[0_4px_12px_rgba(0,0,0,0.6)] ring-1 ring-hazard/50"
             >
-              {CARD_LABELS[robot.playedCard]}
+              {play.text}
             </span>
           )}
           {robot.isCurrentPlayer && (
@@ -107,7 +122,8 @@ export function MapLayout({ layout, robots = [] }: { layout: MapLayoutData; robo
             </span>
           )}
         </div>
-      ))}
+      );
+      })}
     </section>
   );
 }

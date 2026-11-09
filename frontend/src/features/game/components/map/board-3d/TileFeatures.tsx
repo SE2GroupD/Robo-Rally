@@ -373,3 +373,145 @@ export function Antenna() {
     </group>
   );
 }
+
+/** A rounded square flat on the floor, pointing along +y of its shape (north once laid down). */
+function roundedSquare(size: number, radius: number, depth: number) {
+  const half = size / 2;
+  const shape = new Shape();
+  shape.moveTo(-half + radius, -half);
+  shape.lineTo(half - radius, -half);
+  shape.quadraticCurveTo(half, -half, half, -half + radius);
+  shape.lineTo(half, half - radius);
+  shape.quadraticCurveTo(half, half, half - radius, half);
+  shape.lineTo(-half + radius, half);
+  shape.quadraticCurveTo(-half, half, -half, half - radius);
+  shape.lineTo(-half, -half + radius);
+  shape.quadraticCurveTo(-half, -half, -half + radius, -half);
+  return new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(-Math.PI / 2);
+}
+
+/** The token's droplet: a round belly and a point on the side the arrow points. */
+function dropletGeometry(scale: number, depth: number) {
+  const [radius, centre, tip] = [0.3 * scale, -0.04 * scale, 0.42 * scale];
+  const shape = new Shape();
+  shape.moveTo(0, tip);
+  shape.bezierCurveTo(0.1 * scale, 0.28 * scale, radius, 0.14 * scale, radius, centre);
+  shape.absarc(0, centre, radius, 0, Math.PI, true); // round the bottom, right to left
+  shape.bezierCurveTo(-radius, 0.14 * scale, -0.1 * scale, 0.28 * scale, 0, tip);
+  return new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(-Math.PI / 2);
+}
+
+/** The arrow in the middle of the token, pointing the way an occupant of the token is pushed. */
+function tokenArrowGeometry() {
+  const shape = new Shape();
+  shape.moveTo(-0.045, -0.08);
+  shape.lineTo(0.045, -0.08);
+  shape.lineTo(0.045, 0.13);
+  shape.lineTo(0.125, 0.13);
+  shape.lineTo(0, 0.3);
+  shape.lineTo(-0.125, 0.13);
+  shape.lineTo(-0.045, 0.13);
+  return new ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false }).rotateX(-Math.PI / 2);
+}
+
+// The power ring around the arrow: open where the arrow comes out, solid round the back and dashed up the right
+// side, as on the token's picture. Angles in degrees, counter-clockwise from east.
+const RING_ARCS: [number, number][] = [
+  [100, 250],
+  [-4, 14],
+  [20, 11],
+  [37, 8],
+];
+
+/**
+ * A reboot token: a green rounded tile with a droplet, a power ring and an arrow. It is part of the course,
+ * so it can lie on any tile of a start or game board. Robots that fall land on it.
+ */
+export function RebootToken({ direction }: NonNullable<TileData['rebootToken']>) {
+  const green = surface('#3f8d24', 0.1, 0.8);
+  return (
+    <group name={`reboot token ${direction.toLowerCase()}`} rotation-y={directionYaw(direction)}>
+      <mesh
+        position-y={FLOOR_TOP}
+        geometry={shared('reboot token plate', () => roundedSquare(0.86, 0.14, 0.012))}
+        material={green}
+        receiveShadow
+      />
+      <mesh
+        position-y={FLOOR_TOP + 0.012}
+        geometry={shared('reboot token droplet', () => dropletGeometry(1.18, 0.012))}
+        material={surface('#2c6a17', 0.1, 0.7)}
+      />
+      <mesh
+        position-y={FLOOR_TOP + 0.024}
+        geometry={shared('reboot token droplet inner', () => dropletGeometry(1.04, 0.008))}
+        material={surface('#58b02f', 0.1, 0.7)}
+      />
+      {RING_ARCS.map(([start, length]) => (
+        <mesh
+          key={start}
+          position={[0, FLOOR_TOP + 0.034, 0.02]}
+          geometry={shared(`reboot token ring ${start} ${length}`, () =>
+            new RingGeometry(0.17, 0.23, 24, 1, (start * Math.PI) / 180, (length * Math.PI) / 180).rotateX(-Math.PI / 2),
+          )}
+          material={glow('#f4f8ee', 0.35)}
+        />
+      ))}
+      <mesh
+        position-y={FLOOR_TOP + 0.036}
+        geometry={shared('reboot token arrow', tokenArrowGeometry)}
+        material={glow('#ffffff', 0.5)}
+      />
+    </group>
+  );
+}
+
+const LENS_RED = '#ff3b30';
+
+/** Barrel positions across the emitter: one, two or three beams. */
+const BARRELS: Record<number, number[]> = { 1: [0], 2: [-0.09, 0.09], 3: [-0.12, 0, 0.12] };
+
+/**
+ * A board laser: a housing bolted to the back edge of its tile with one barrel per beam, firing along
+ * `direction`. The beam itself (LaserBeamFx) only shows while the replay fires it.
+ */
+export function LaserEmitter({ direction, beams }: NonNullable<TileData['laser']>) {
+  const lens = useRef<Mesh>(null);
+  const { still } = useSceneSettings();
+  useFrame(({ clock }) => {
+    // The lens breathes while the laser waits.
+    const material = lens.current?.material as MeshStandardMaterial | undefined;
+    if (material) material.emissiveIntensity = still ? 1.6 : 1.4 + Math.sin(clock.elapsedTime * 3) * 0.5;
+  });
+  const barrels = BARRELS[Math.min(Math.max(beams, 1), 3)];
+  // Local -z is the way the laser fires, so the housing sits on the +z (back) edge.
+  return (
+    <group name={`laser ${direction.toLowerCase()} x${beams}`} rotation-y={directionYaw(direction)}>
+      <mesh
+        position={[0, FLOOR_TOP + 0.16, 0.41]}
+        geometry={box(0.5, 0.32, 0.14)}
+        material={surface('#3c434b', 0.5, 0.4)}
+        castShadow
+        receiveShadow
+      />
+      <mesh
+        position={[0, FLOOR_TOP + 0.335, 0.41]}
+        geometry={box(0.52, 0.03, 0.16)}
+        material={surface(HAZARD, 0.2, 0.45)}
+        castShadow
+      />
+      {barrels.map((x, index) => (
+        <group key={x} position={[x, FLOOR_TOP + 0.17, 0.3]}>
+          <mesh rotation-x={Math.PI / 2} castShadow>
+            <cylinderGeometry args={[0.045, 0.055, 0.14, 14]} />
+            <meshStandardMaterial color="#1f242a" metalness={0.6} roughness={0.35} />
+          </mesh>
+          <mesh ref={index === 0 ? lens : undefined} position-z={-0.075} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.032, 0.032, 0.02, 14]} />
+            <meshStandardMaterial color={LENS_RED} emissive={LENS_RED} emissiveIntensity={1.6} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}

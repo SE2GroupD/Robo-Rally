@@ -104,6 +104,7 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
         // --- Resolution: the last lock-in resolves the round automatically ---
         assertThat(post("/api/game/" + gameId + "/registers", guest, registers(createProgram(guestHand))).status()).isEqualTo(200);
 
+        answerRebootChoices(gameId, Map.of("host-player", host, "guest-player", guest));
         JsonNode resolved = get("/api/game/" + gameId + "/state", host).json();
         JsonNode replay = resolved.get("lastResolution");
         assertThat(resolved.get("round").asInt()).isEqualTo(2);
@@ -164,6 +165,7 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
 
         List<String> hand = hand(gameId, host);
         assertThat(post("/api/game/" + gameId + "/registers", host, registers(createProgram(hand))).status()).isEqualTo(200);
+        answerRebootChoices(gameId, Map.of());
         assertThat(get("/api/game/" + gameId + "/state", host).json().get("round").asInt()).isEqualTo(2);
     }
 
@@ -176,6 +178,25 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
 
     private static Map<String, Object> startTile(JsonNode tile, String mapId) {
         return Map.of("position", Map.of("x", tile.get("x").asInt(), "y", tile.get("y").asInt()), "mapId", mapId);
+    }
+
+    /**
+     * A random program can push a robot off the board or into a pit. The round then waits for that robot's player
+     * to pick a facing, so answer until nobody is left to ask. Players missing from the map answer with the host's token.
+     */
+    private void answerRebootChoices(String gameId, Map<String, String> tokensByPlayerId) {
+        for (int attempt = 0; attempt < 20; attempt++) {
+            JsonNode waiting = null;
+            for (JsonNode choice : get("/api/game/" + gameId + "/state", host).json().get("pendingChoices")) {
+                if ("REBOOT_DIRECTION".equals(choice.get("kind").asString())) {
+                    waiting = choice;
+                    break;
+                }
+            }
+            if (waiting == null) return;
+            String token = tokensByPlayerId.getOrDefault(waiting.get("playerId").asString(), host);
+            assertThat(post("/api/game/" + gameId + "/choice", token, Map.of("direction", "NORTH")).status()).isEqualTo(204);
+        }
     }
 
     private List<String> hand(String gameId, String token) {

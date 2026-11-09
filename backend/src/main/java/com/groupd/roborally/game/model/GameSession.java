@@ -17,7 +17,7 @@ public class GameSession {
     private final GameMap gameMap;
     private final Map<String, Robot> robots = new LinkedHashMap<>();
     private final Map<String, PlayerMat> playerMats = new HashMap<>();
-    private final Map<String, List<CardType>> submittedRegisters = new HashMap<>();
+    private final Map<String, List<Card>> submittedRegisters = new HashMap<>();
     private final Map<String, Integer> nextCheckpointByPlayer = new HashMap<>();
     private final Map<String, Boolean> readyPlayers = new HashMap<>();  
     private int round = 1;
@@ -60,6 +60,12 @@ public class GameSession {
         nextCheckpointByPlayer.put(playerId, 1);
     }
 
+    /** Adds a player with a ready-made mat, for rule tests that need a known draw pile. */
+    public void addPlayer(String playerId, Position start, Direction facing, PlayerMat playerMat) {
+        addPlayer(playerId, start, facing);
+        playerMats.put(playerId, playerMat);
+    }
+
     public void removePlayer(String playerId) {
         Robot robot = robots.remove(playerId);
         if (activeRound != null) activeRound.removeRobot(robot);
@@ -77,7 +83,7 @@ public class GameSession {
         return playerMat;
     }
 
-    public void submitRegisters(String playerId, List<CardType> registers) {
+    public void submitRegisters(String playerId, List<Card> registers) {
         if (!robots.containsKey(playerId)) {
             throw new IllegalStateException("Player " + playerId + " has no robot in this session.");
         }
@@ -89,10 +95,10 @@ public class GameSession {
     }
 
     /** Robots in a stable order (join order), so resolution is deterministic. */
-    public Map<Robot, List<CardType>> buildResolutionInput() {
-        Map<Robot, List<CardType>> input = new LinkedHashMap<>();
+    public Map<Robot, List<Card>> buildResolutionInput() {
+        Map<Robot, List<Card>> input = new LinkedHashMap<>();
         for (Map.Entry<String, Robot> entry : robots.entrySet()) {
-            List<CardType> registers = submittedRegisters.get(entry.getKey());
+            List<Card> registers = submittedRegisters.get(entry.getKey());
             if (registers != null) input.put(entry.getValue(), registers);
         }
         return input;

@@ -4,6 +4,7 @@ import com.groupd.roborally.game.dto.response.GameRecoveryResultResponse;
 import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.model.CardType;
+import com.groupd.roborally.game.model.Direction;
 
 import java.util.UUID;
 
@@ -19,6 +20,9 @@ public interface GameService {
     void chooseAction(UUID gameId, String playerId, CardType choice);
 
     void chooseAction(UUID gameId, String playerId, CardType choice, Integer expectedRound);
+
+    /** The player of a rebooted robot picks which way it faces. */
+    void chooseRebootDirection(UUID gameId, String playerId, Direction direction, Integer expectedRound);
 
     /** Board, robots, lock-in status and the last round's replay. */
     GameStateResultResponse getGameState(UUID gameId, String playerId);

@@ -99,7 +99,7 @@ Frontend renderer tests use small synthetic fixtures under `src/tests/fixtures`;
 
 `burnout` reuses Start A and places template `2b` at global `(3,0)`, unrotated, in the supplied image's orientation. In **1-based game-board coordinates**, checkpoints 1–3 are at `(9,6)`, `(1,1)`, and `(10,10)`.
 
-2B contains four pits, a clockwise gear, eight wall edges, four regular conveyors and sixteen express conveyors, including the twelve-tile clockwise central loop. Laser emitters/beams and energy spaces are omitted because their gameplay mechanics are not implemented. The reference image's different start strip is replaced by the shared Start A template.
+2B contains four pits, a clockwise gear, eight wall edges, four regular conveyors and sixteen express conveyors, including the twelve-tile clockwise central loop. Laser emitters are not in the template data yet (see "Board lasers and reboot tokens" for how to add them) and energy spaces are omitted because their gameplay mechanics are not implemented. The reference image's different start strip is replaced by the shared Start A template.
 
 ## Start selection
 
@@ -111,6 +111,51 @@ Chop Shop Challenge (`chop-shop-challenge`) combines Start A, 2A and 3A in the
 pictured orientation at `(0, 0)`, `(3, 0)` and `(13, 0)`. Its gameplay grid is
 23 × 10 with six checkpoints. Start A follows the reference artwork rather than
 its conflicting “Start B” caption. Board templates include push-panel directions,
-active registers and backing walls. Lasers, energy spaces and reboot markers are
-omitted because their gameplay mechanics are not implemented. Pits retain the
+active registers and backing walls. Lasers are not in the template data yet (see "Board lasers and reboot tokens"), reboot
+tokens are set per course, and energy spaces are omitted because their gameplay mechanics are not implemented. Pits retain the
 existing pit representation and behavior; this course adds no new rules.
+
+## Board lasers and reboot tokens
+
+### A laser: on a board template tile
+
+A laser belongs to the board, so it goes on a tile in the board template (`resources/boardtemplates/<id>.json`).
+It fires from the middle of its own tile in `direction`; `beams` is 1 for a single laser, 2 for a double and 3 for a
+triple, and it is also how many SPAM cards a hit deals. The laser is bolted to a wall, so put the wall on the side
+**behind** the laser (the opposite of `direction`), as for push panels:
+
+```json
+{ "x": 4, "y": 0, "walls": { "north": true }, "laser": { "direction": "SOUTH", "beams": 1 } }
+```
+
+This laser sits in column 4 of the top row, is mounted on the north edge and fires south down the column. A double
+laser firing west from the right edge of the board, in row 6:
+
+```json
+{ "x": 9, "y": 6, "walls": { "east": true }, "laser": { "direction": "WEST", "beams": 2 } }
+```
+
+A laser can share a tile with a conveyor or a gear, but not with a pit or the antenna. The beam stops at the first
+robot (a robot on the laser's own tile is hit), a wall, the priority antenna or the edge of the map, and every
+register fires it in the board laser step. Directions are `NORTH`, `EAST`, `SOUTH` or `WEST` in the template's own
+orientation; a rotated board turns its lasers with it. The frontend draws the emitter (2D and 3D) and the beam in
+the replay without any further setup.
+
+### A reboot token: in the course, not the board
+
+Reboot tokens belong to the course, like checkpoints, because the same board can have a token in one course and
+none in another. Put them in the course file (`resources/racingcourses/<id>.json`) next to `checkpoints`. `x` and `y`
+are tile coordinates on the board `boardId` (not on the whole map):
+
+```json
+"rebootTokens": [
+  { "boardId": "start", "x": 0, "y": 0, "direction": "EAST" },
+  { "boardId": "game-1", "x": 2, "y": 2, "direction": "NORTH" }
+]
+```
+
+A course can have any number of tokens. A robot that falls reboots on the nearest token of the board it fell from and faces the way the token's arrow points,
+so its player does not choose a facing; the arrow also pushes a robot that is already on the token one space. If the
+board has no token the robot goes back to its own start space and its player picks the facing. Special rule: a token on
+the start board (at most one) is the course's token for every robot, whichever board it fell from. A token cannot share
+a tile with a pit, the antenna or a checkpoint, and board templates cannot carry one.

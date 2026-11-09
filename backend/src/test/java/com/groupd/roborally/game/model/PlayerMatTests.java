@@ -17,7 +17,7 @@ class PlayerMatTests {
 
     private static final int DECK_SIZE = 22;
 
-    private static Map<CardType, Long> counts(List<CardType> cards) {
+    private static Map<Card, Long> counts(List<Card> cards) {
         return cards.stream().collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
     }
 
@@ -30,19 +30,19 @@ class PlayerMatTests {
         assertTrue(deck.getCurrentHand().isEmpty());
         assertFalse(deck.isLockedIn());
 
-        List<CardType> everything = deck.drawCards(DECK_SIZE);
+        List<Card> everything = deck.drawCards(DECK_SIZE);
         assertEquals(Map.ofEntries(
-                Map.entry(CardType.MOVE_1, 4L), Map.entry(CardType.MOVE_2, 3L), Map.entry(CardType.MOVE_3, 2L),
-                Map.entry(CardType.BACK_UP, 2L), Map.entry(CardType.TURN_LEFT, 3L), Map.entry(CardType.TURN_RIGHT, 3L),
-                Map.entry(CardType.U_TURN, 1L), Map.entry(CardType.POWER_UP, 1L), Map.entry(CardType.AGAIN, 1L),
-                Map.entry(CardType.WEASEL_ROUTINE, 1L), Map.entry(CardType.SANDBOX_ROUTINE, 1L)), counts(everything));
+                Map.entry(Card.MOVE_1, 4L), Map.entry(Card.MOVE_2, 3L), Map.entry(Card.MOVE_3, 2L),
+                Map.entry(Card.BACK_UP, 2L), Map.entry(Card.TURN_LEFT, 3L), Map.entry(Card.TURN_RIGHT, 3L),
+                Map.entry(Card.U_TURN, 1L), Map.entry(Card.POWER_UP, 1L), Map.entry(Card.AGAIN, 1L),
+                Map.entry(Card.WEASEL_ROUTINE, 1L), Map.entry(Card.SANDBOX_ROUTINE, 1L)), counts(everything));
     }
 
     @Test
     void drawingMovesCardsFromTheDrawPileIntoTheHand() {
         PlayerMat deck = new PlayerMat();
 
-        List<CardType> hand = deck.drawCards(9);
+        List<Card> hand = deck.drawCards(9);
 
         assertEquals(9, hand.size());
         assertEquals(hand, deck.getCurrentHand());
@@ -53,7 +53,7 @@ class PlayerMatTests {
     void returnedHandIsACopy() {
         PlayerMat deck = new PlayerMat();
 
-        List<CardType> hand = deck.drawCards(9);
+        List<Card> hand = deck.drawCards(9);
         hand.clear();
 
         assertEquals(9, deck.getCurrentHand().size());
@@ -62,8 +62,8 @@ class PlayerMatTests {
     @Test
     void verifyLockingInKeepsTheProgramAndDiscardsTheRest() {
         PlayerMat deck = new PlayerMat();
-        List<CardType> hand = deck.drawCards(9);
-        List<CardType> program = hand.subList(0, 5);
+        List<Card> hand = deck.drawCards(9);
+        List<Card> program = hand.subList(0, 5);
 
         deck.discardRemainingHand(program);
 
@@ -76,16 +76,16 @@ class PlayerMatTests {
     @Test
     void submittingACardNotInTheHandChangesNothing() {
         PlayerMat deck = new PlayerMat();
-        List<CardType> hand = deck.drawCards(5);
-        CardType missing = java.util.Arrays.stream(CardType.values())
+        List<Card> hand = deck.drawCards(5);
+        Card missing = java.util.Arrays.stream(CardType.values()).map(Card::of)
                 .filter(card -> !hand.contains(card))
                 .findFirst().orElseThrow();
-        List<CardType> program = new ArrayList<>(hand.subList(0, 4));
+        List<Card> program = new ArrayList<>(hand.subList(0, 4));
         program.add(missing);
 
         var error = assertThrows(IllegalArgumentException.class, () -> deck.discardRemainingHand(program));
 
-        assertTrue(error.getMessage().contains(missing.name()));
+        assertTrue(error.getMessage().contains(missing.type().name()));
         assertFalse(deck.isLockedIn());
         assertEquals(hand, deck.getCurrentHand());
         assertTrue(deck.getLockedRegisters().isEmpty());
@@ -95,8 +95,8 @@ class PlayerMatTests {
     @Test
     void submittingACardMoreTimesThanItWasDealtIsRejected() {
         PlayerMat deck = new PlayerMat();
-        List<CardType> hand = deck.drawCards(1);
-        List<CardType> twice = List.of(hand.getFirst(), hand.getFirst());
+        List<Card> hand = deck.drawCards(1);
+        List<Card> twice = List.of(hand.getFirst(), hand.getFirst());
 
         assertThrows(IllegalArgumentException.class, () -> deck.discardRemainingHand(twice));
         assertEquals(hand, deck.getCurrentHand());
@@ -105,7 +105,7 @@ class PlayerMatTests {
     @Test
     void verifyPreparingForTheNextRoundDiscardsTheLockedProgram() {
         PlayerMat deck = new PlayerMat();
-        List<CardType> hand = deck.drawCards(9);
+        List<Card> hand = deck.drawCards(9);
         deck.discardRemainingHand(hand.subList(0, 5));
 
         deck.prepareForNextRound();
@@ -119,7 +119,7 @@ class PlayerMatTests {
     @Test
     void drawingAgainUnlocksAndStartsAFreshHand() {
         PlayerMat deck = new PlayerMat();
-        List<CardType> hand = deck.drawCards(9);
+        List<Card> hand = deck.drawCards(9);
         deck.discardRemainingHand(hand.subList(0, 5));
 
         deck.drawCards(9);
@@ -132,12 +132,12 @@ class PlayerMatTests {
     @Test
     void verifyEmptyDrawPileIsRefilledFromTheDiscardPile() {
         PlayerMat deck = new PlayerMat();
-        List<CardType> firstHand = deck.drawCards(DECK_SIZE - 2);
+        List<Card> firstHand = deck.drawCards(DECK_SIZE - 2);
         deck.discardRemainingHand(List.of());
         assertEquals(2, deck.getDrawPileSize());
         assertEquals(DECK_SIZE - 2, deck.getDiscardPileSize());
 
-        List<CardType> secondHand = deck.drawCards(9);
+        List<Card> secondHand = deck.drawCards(9);
 
         assertEquals(9, secondHand.size());
         assertEquals(0, deck.getDiscardPileSize());

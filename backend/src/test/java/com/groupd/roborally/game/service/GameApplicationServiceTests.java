@@ -3,6 +3,7 @@ package com.groupd.roborally.game.service;
 import static com.groupd.roborally.support.TestBackend.COORDINATOR;
 
 import com.groupd.roborally.game.repository.GameSessionRepository;
+import com.groupd.roborally.support.SafeHands;
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.game.repository.InMemoryGameSessionRepository;
 
@@ -46,7 +47,8 @@ class GameApplicationServiceTests {
     private final UUID gameId = UUID.randomUUID();
     private final RoomService rooms = mock(RoomService.class);
     private final GameEventPublisher publisher = mock(GameEventPublisher.class);
-    private final GameApplicationService games = new GameApplicationService(rooms, publisher, new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR);
+    private final GameSessionRepository sessionRepository = new InMemoryGameSessionRepository();
+    private final GameApplicationService games = new GameApplicationService(rooms, publisher, sessionRepository, new GameEngine(), COORDINATOR);
 
     @Test
     void readyPublishesOnlyAfterSuccessfulUpdateOutsideSessionLock() {
@@ -115,11 +117,9 @@ class GameApplicationServiceTests {
     }
 
     private ProgramSubmission programFromHand(String playerId) {
-        // Leave Weasel and Sandbox Routine out so the round resolves without stopping for a choice.
-        return new ProgramSubmission(games.getPlayerHand(gameId, playerId).cards().stream()
-                .filter(card -> card != CardType.WEASEL_ROUTINE && card != CardType.SANDBOX_ROUTINE)
-                .limit(5)
-                .toList());
+        games.getPlayerHand(gameId, playerId); // deals the hand
+        // Only turn cards: they cannot move a robot off the board (it would reboot and stop the round) or need a choice.
+        return SafeHands.replaceHand(sessionRepository.find(gameId).getPlayerMat(playerId));
     }
 
     @Test
