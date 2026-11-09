@@ -59,7 +59,9 @@ describe('2D laser beams', () => {
   });
 
   it('reaches half a tile further when a wall stopped it, and turns with its direction', () => {
-    render(<LaserBeams beams={[{ ...beam, direction: 'SOUTH', endX: 1, endY: 4, hitPlayerId: null }]} beamKey="r1" origin={origin} />);
+    render(
+      <LaserBeams beams={[{ ...beam, direction: 'SOUTH', endX: 1, endY: 4, hitPlayerId: null }]} beamKey="r1" origin={origin} />,
+    );
 
     expect(screen.getByTestId('laser-beam')).toHaveStyle({
       width: `${2.5 * TILE_PITCH}px`,

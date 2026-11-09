@@ -87,40 +87,40 @@ export function Board3D({ board, robots, phase, laserBeams, beamKey, nextCheckpo
           {robots.map((robot) => {
             const play = describeRobotPlay(robot);
             return (
-            <div
-              key={robot.playerId}
-              ref={(element) => {
-                if (element) labels.current.set(robot.playerId, element);
-                else labels.current.delete(robot.playerId);
-              }}
-              className="absolute left-0 top-0 will-change-transform"
-            >
-              {/* Invisible: it names the robot for screen readers and marks where it stands. */}
-              <img
-                src={AVATAR_MAP[robot.avatarId] ?? AVATAR_MAP[1]}
-                alt={`Robot Player ${robot.avatarId}`}
-                draggable={false}
-                className="absolute top-0 h-10 w-10 max-w-none -translate-x-1/2 opacity-0"
-              />
-              {play && (
-                <span
-                  key={play.text}
-                  aria-label={play.label}
-                  className="game-played-card absolute bottom-4 left-0 whitespace-nowrap rounded-md bg-slate-950/90 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-hazard shadow-[0_4px_12px_rgba(0,0,0,0.6)] ring-1 ring-hazard/50"
-                >
-                  {play.text}
-                </span>
-              )}
-              {robot.isCurrentPlayer && (
-                <span
-                  aria-label="Your robot"
-                  className="absolute bottom-0 left-0 -translate-x-1/2 rounded-full bg-hazard px-1.5 text-[8px] font-black leading-3 tracking-wider text-text-dark shadow-[0_0_10px_rgba(246,201,69,0.8)] ring-1 ring-slate-950"
-                >
-                  YOU
-                </span>
-              )}
-            </div>
-          );
+              <div
+                key={robot.playerId}
+                ref={(element) => {
+                  if (element) labels.current.set(robot.playerId, element);
+                  else labels.current.delete(robot.playerId);
+                }}
+                className="absolute left-0 top-0 will-change-transform"
+              >
+                {/* Invisible: it names the robot for screen readers and marks where it stands. */}
+                <img
+                  src={AVATAR_MAP[robot.avatarId] ?? AVATAR_MAP[1]}
+                  alt={`Robot Player ${robot.avatarId}`}
+                  draggable={false}
+                  className="absolute top-0 h-10 w-10 max-w-none -translate-x-1/2 opacity-0"
+                />
+                {play && (
+                  <span
+                    key={play.text}
+                    aria-label={play.label}
+                    className="game-played-card absolute bottom-4 left-0 whitespace-nowrap rounded-md bg-slate-950/90 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-hazard shadow-[0_4px_12px_rgba(0,0,0,0.6)] ring-1 ring-hazard/50"
+                  >
+                    {play.text}
+                  </span>
+                )}
+                {robot.isCurrentPlayer && (
+                  <span
+                    aria-label="Your robot"
+                    className="absolute bottom-0 left-0 -translate-x-1/2 rounded-full bg-hazard px-1.5 text-[8px] font-black leading-3 tracking-wider text-text-dark shadow-[0_0_10px_rgba(246,201,69,0.8)] ring-1 ring-slate-950"
+                  >
+                    YOU
+                  </span>
+                )}
+              </div>
+            );
           })}
         </div>
       </section>

@@ -39,14 +39,16 @@ async function compileSample() {
   const root = createRoot(document.createElement('canvas'));
   await root.configure({ ...RENDERER, frameloop: 'never', size: { width: 64, height: 64, top: 0, left: 0 } });
   await new Promise<void>((resolve) =>
-    root.render(<BoardScene
+    root.render(
+      <BoardScene
         board={SAMPLE}
         robots={SAMPLE_ROBOTS}
         beams={SAMPLE_BEAMS}
         beamKey="warm-up"
         nextCheckpoint={2}
         onReady={resolve}
-      />),
+      />,
+    ),
   );
   root.unmount();
 }

@@ -59,7 +59,11 @@ export function LaserBeamFx({ beam, board }: { beam: LaserBeamDto; board: Pick<B
   });
 
   return (
-    <group name={`laser beam ${beam.direction.toLowerCase()}`} position={[x, BEAM_HEIGHT, z]} rotation-y={directionYaw(beam.direction)}>
+    <group
+      name={`laser beam ${beam.direction.toLowerCase()}`}
+      position={[x, BEAM_HEIGHT, z]}
+      rotation-y={directionYaw(beam.direction)}
+    >
       <group ref={root}>
         <mesh ref={core} rotation-x={Math.PI / 2} position-z={MUZZLE_Z}>
           <cylinderGeometry args={[0.025 + 0.012 * (beam.beams - 1), 0.025 + 0.012 * (beam.beams - 1), length, 10]} />

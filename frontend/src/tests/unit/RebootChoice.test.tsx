@@ -25,12 +25,7 @@ it('offers the four facings and sends the one the player picks', async () => {
 
   expect(screen.getByRole('dialog', { name: 'Choose your facing' })).toBeInTheDocument();
   expect(screen.getByText('Reboot · Register 2')).toBeInTheDocument();
-  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
-    '↑North',
-    '→East',
-    '↓South',
-    '←West',
-  ]);
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['↑North', '→East', '↓South', '←West']);
 
   await userEvent.click(screen.getByRole('button', { name: 'South' }));
 

@@ -6,11 +6,7 @@ const ROTATION: Record<Direction, number> = { NORTH: 0, EAST: 90, SOUTH: 180, WE
 type RebootTokenProps = NonNullable<TileData['rebootToken']>;
 
 // The power ring: open where the arrow comes out, solid round the back, dashed up the right side.
-const RING = [
-  'M 25.6 14.6 A 11 11 0 1 0 36 25',
-  'M 36.3 21.5 A 11 11 0 0 0 33.4 17',
-  'M 31.8 15.8 A 11 11 0 0 0 29.8 14.6',
-];
+const RING = ['M 25.6 14.6 A 11 11 0 1 0 36 25', 'M 36.3 21.5 A 11 11 0 0 0 33.4 17', 'M 31.8 15.8 A 11 11 0 0 0 29.8 14.6'];
 
 /** A reboot token: a green tile with a droplet, a power ring and an arrow. Robots that fall land on it. */
 export function RebootToken({ direction }: RebootTokenProps) {

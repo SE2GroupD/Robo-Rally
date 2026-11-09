@@ -87,42 +87,42 @@ export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayou
       {robots.map((robot) => {
         const play = describeRobotPlay(robot);
         return (
-        <div
-          key={robot.playerId}
-          // Robots glide from tile to tile instead of jumping.
-          className={`pointer-events-none absolute z-30 flex items-center justify-center duration-300 ease-in-out motion-reduce:transition-none ${
-            robot.fx === 'dropping' ? 'robot-drop transition-none' : 'transition-[left,top]'
-          } ${robot.fx === 'falling' ? 'robot-fall' : ''}`}
-          style={{
-            left: (robot.x - bounds.x) * TILE_PITCH,
-            top: (robot.y - bounds.y) * TILE_PITCH,
-            width: TILE_SIZE,
-            height: TILE_SIZE,
-          }}
-        >
-          {robot.celebrating && (
-            <span aria-hidden="true" className="game-checkpoint-burst absolute -inset-4 rounded-full border-4 border-hazard" />
-          )}
-          <TurningRobot avatarId={robot.avatarId} direction={robot.direction} />
-          {play && (
-            <span
-              key={play.text}
-              aria-label={play.label}
-              className="game-played-card absolute -top-6 left-1/2 whitespace-nowrap rounded-md bg-slate-950/90 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-hazard shadow-[0_4px_12px_rgba(0,0,0,0.6)] ring-1 ring-hazard/50"
-            >
-              {play.text}
-            </span>
-          )}
-          {robot.isCurrentPlayer && (
-            <span
-              aria-label="Your robot"
-              className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-hazard px-1.5 text-[8px] font-black leading-3 tracking-wider text-text-dark shadow-[0_0_10px_rgba(246,201,69,0.8)] ring-1 ring-slate-950"
-            >
-              YOU
-            </span>
-          )}
-        </div>
-      );
+          <div
+            key={robot.playerId}
+            // Robots glide from tile to tile instead of jumping.
+            className={`pointer-events-none absolute z-30 flex items-center justify-center duration-300 ease-in-out motion-reduce:transition-none ${
+              robot.fx === 'dropping' ? 'robot-drop transition-none' : 'transition-[left,top]'
+            } ${robot.fx === 'falling' ? 'robot-fall' : ''}`}
+            style={{
+              left: (robot.x - bounds.x) * TILE_PITCH,
+              top: (robot.y - bounds.y) * TILE_PITCH,
+              width: TILE_SIZE,
+              height: TILE_SIZE,
+            }}
+          >
+            {robot.celebrating && (
+              <span aria-hidden="true" className="game-checkpoint-burst absolute -inset-4 rounded-full border-4 border-hazard" />
+            )}
+            <TurningRobot avatarId={robot.avatarId} direction={robot.direction} />
+            {play && (
+              <span
+                key={play.text}
+                aria-label={play.label}
+                className="game-played-card absolute -top-6 left-1/2 whitespace-nowrap rounded-md bg-slate-950/90 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-hazard shadow-[0_4px_12px_rgba(0,0,0,0.6)] ring-1 ring-hazard/50"
+              >
+                {play.text}
+              </span>
+            )}
+            {robot.isCurrentPlayer && (
+              <span
+                aria-label="Your robot"
+                className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-hazard px-1.5 text-[8px] font-black leading-3 tracking-wider text-text-dark shadow-[0_0_10px_rgba(246,201,69,0.8)] ring-1 ring-slate-950"
+              >
+                YOU
+              </span>
+            )}
+          </div>
+        );
       })}
     </section>
   );

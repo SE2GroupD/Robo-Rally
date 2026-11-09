@@ -68,8 +68,8 @@ export function RebootChoice({ roomId, choice, expectedRound, disabled = false, 
             Choose your facing
           </h2>
           <p className="m-0 mt-2 text-sm text-text-light">
-            Your robot fell and rebooted. It took 2 SPAM cards, lost its remaining registers and sits out the rest of the
-            round. Pick the direction it faces.
+            Your robot fell and rebooted. It took 2 SPAM cards, lost its remaining registers and sits out the rest of the round.
+            Pick the direction it faces.
           </p>
           {picked && (
             <output className="mt-2 flex items-center gap-2 text-sm text-text-muted">

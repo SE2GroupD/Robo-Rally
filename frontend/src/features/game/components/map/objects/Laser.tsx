@@ -20,7 +20,17 @@ export function Laser({ direction, beams }: LaserProps) {
       <svg viewBox="0 0 50 50" className="h-full w-full" aria-hidden="true">
         {/* the line of fire, faint, so players can see where it will reach */}
         {barrels.map((x) => (
-          <line key={`line-${x}`} x1={x} y1="34" x2={x} y2="0" stroke="#ff3b30" strokeOpacity="0.35" strokeWidth="1.4" strokeDasharray="3 3" />
+          <line
+            key={`line-${x}`}
+            x1={x}
+            y1="34"
+            x2={x}
+            y2="0"
+            stroke="#ff3b30"
+            strokeOpacity="0.35"
+            strokeWidth="1.4"
+            strokeDasharray="3 3"
+          />
         ))}
         {/* housing with a hazard stripe along its top edge */}
         <rect x="9" y="38" width="32" height="10" rx="2" fill="#3c434b" stroke="#1d2126" strokeWidth="1" />

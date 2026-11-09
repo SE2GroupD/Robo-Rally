@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type {
-  BoardStateDto,
-  LaserBeamDto,
-  ResolutionPhase,
-  RobotStateDto,
-  TurnResolutionDto,
-} from '../types/GameStateDto';
+import type { BoardStateDto, LaserBeamDto, ResolutionPhase, RobotStateDto, TurnResolutionDto } from '../types/GameStateDto';
 import type { CardType } from '../types/CardType';
 import { playSound } from './useSound';
 
@@ -126,9 +120,7 @@ export function useGameReplay(state: BoardStateDto | null) {
           const replacements = Object.fromEntries(
             phase.robots.flatMap((s) => (s.replacement ? [[s.playerId, s.replacement]] : [])),
           );
-          const damage = Object.fromEntries(
-            phase.robots.flatMap((s) => (s.damageTaken ? [[s.playerId, s.damageTaken]] : [])),
-          );
+          const damage = Object.fromEntries(phase.robots.flatMap((s) => (s.damageTaken ? [[s.playerId, s.damageTaken]] : [])));
           const rebooted = phase.robots.filter((s) => s.rebooted).map((s) => s.playerId);
           const beams = phase.beams ?? [];
           setPlayback({
@@ -145,7 +137,10 @@ export function useGameReplay(state: BoardStateDto | null) {
             // A robot that falls first slides to the pit (or over the edge); the jump to its reboot space
             // comes after the fall. Without a fall position it stays where it was until then.
             const fellInto = s.rebooted && s.fellX != null && s.fellY != null ? { x: s.fellX, y: s.fellY } : null;
-            return { step: s, tiles: s.rebooted ? (fellInto ? tilesBetween(previous, fellInto) : []) : tilesBetween(previous, s) };
+            return {
+              step: s,
+              tiles: s.rebooted ? (fellInto ? tilesBetween(previous, fellInto) : []) : tilesBetween(previous, s),
+            };
           });
           const frames = Math.max(1, ...paths.map((p) => p.tiles.length));
           for (let frame = 0; frame < frames; frame++) {

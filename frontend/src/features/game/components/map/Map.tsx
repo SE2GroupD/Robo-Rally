@@ -82,7 +82,8 @@ function withRobots(tiles: TileData[], robots: MapRobot[], currentPlayerId?: str
 /** The 3D board where the browser can draw it, otherwise the flat one. */
 export function Map(props: MapProps) {
   const webgl = useWebGLSupport();
-  const { layout, width, height, tiles, robots, currentPlayerId, phase, laserBeams, beamKey, nextCheckpoint, onShown, revealed } = props;
+  const { layout, width, height, tiles, robots, currentPlayerId, phase, laserBeams, beamKey, nextCheckpoint, onShown, revealed } =
+    props;
   const board = useMemo(() => {
     if (!webgl) return null;
     if (!layout) return gridBoard(width, height, tiles);

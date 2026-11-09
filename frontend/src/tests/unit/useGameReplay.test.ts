@@ -155,9 +155,7 @@ const fallResolution = (extra: Record<string, unknown> = { fellX: 5, fellY: 1 })
       phases: [
         {
           phase: 'CARD',
-          robots: [
-            { playerId: 'A', card: 'MOVE_3', x: 1, y: 1, direction: 'EAST', damageTaken: 2, rebooted: true, ...extra },
-          ],
+          robots: [{ playerId: 'A', card: 'MOVE_3', x: 1, y: 1, direction: 'EAST', damageTaken: 2, rebooted: true, ...extra }],
         },
       ],
     },

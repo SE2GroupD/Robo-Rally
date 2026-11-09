@@ -393,7 +393,10 @@ describe('Reboot tokens, lasers and falling robots', () => {
     expect(find<Group>('reboot token east').rotation.y).toBeCloseTo(directionYaw('EAST'));
     const laser = find<Group>('laser south x2');
     expect(laser.rotation.y).toBeCloseTo(directionYaw('SOUTH'));
-    expect(renderer.scene.findAll((node) => node.type === 'Mesh' && (node.instance as Mesh).geometry.type === 'CylinderGeometry').length).toBeGreaterThan(3);
+    expect(
+      renderer.scene.findAll((node) => node.type === 'Mesh' && (node.instance as Mesh).geometry.type === 'CylinderGeometry')
+        .length,
+    ).toBeGreaterThan(3);
     await renderer.unmount();
   });
 
