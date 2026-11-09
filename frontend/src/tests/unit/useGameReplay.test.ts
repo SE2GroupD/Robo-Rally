@@ -5,7 +5,7 @@ import type { BoardStateDto, TurnResolutionDto } from '../../features/game/types
 
 const start = { playerId: 'A', x: 1, y: 1, direction: 'EAST' as const };
 
-const resolution: TurnResolutionDto = {
+const stepResolution: TurnResolutionDto = {
   round: 1,
   startingRobots: [start],
   steps: [
@@ -37,7 +37,7 @@ const after: BoardStateDto = {
   ...before,
   round: 2,
   robots: [{ playerId: 'A', x: 3, y: 2, direction: 'SOUTH' }],
-  lastResolution: resolution,
+  lastResolution: stepResolution,
 };
 
 const tick = () => act(async () => void (await vi.advanceTimersByTimeAsync(350)));
@@ -88,7 +88,7 @@ it('settles on no robots if the state disappears during a replay, and places rob
   const joiner = { playerId: 'B', card: 'MOVE_1' as const, x: 5, y: 5, direction: 'NORTH' as const };
   const withJoiner: BoardStateDto = {
     ...after,
-    lastResolution: { ...resolution, steps: [{ registerNumber: 1, phases: [{ phase: 'CARD', robots: [joiner] }] }] },
+    lastResolution: { ...stepResolution, steps: [{ registerNumber: 1, phases: [{ phase: 'CARD', robots: [joiner] }] }] },
   };
   const { result, rerender } = renderHook(({ s }: { s: BoardStateDto | null }) => useGameReplay(s), {
     initialProps: { s: before } as { s: BoardStateDto | null },
@@ -162,11 +162,11 @@ const fallResolution = (extra: Record<string, unknown> = { fellX: 5, fellY: 1 })
   ],
 });
 
-function replayFall(resolution: TurnResolutionDto) {
+function replayFall(stepResolution: TurnResolutionDto) {
   const far = { playerId: 'A', x: 4, y: 1, direction: 'EAST' as const };
   const hook = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: { ...before, robots: [far] } } });
   hook.rerender({
-    s: { ...before, round: 2, robots: [{ ...far, x: 1 }], lastResolution: resolution },
+    s: { ...before, round: 2, robots: [{ ...far, x: 1 }], lastResolution: stepResolution },
   });
   return hook;
 }

@@ -8,10 +8,9 @@ import type { CameraHandle } from '../../features/game/components/map/board-3d/C
 import { beltMaterial } from '../../features/game/components/map/board-3d/sceneKit';
 import type { AvatarId } from '../../features/game/types/Board';
 import { directionYaw, gridBoard, layoutBoard } from '../../features/game/data/board3d';
-import { beamReach } from '../../features/game/components/map/board-3d/LaserBeamFx';
+import { beamReach } from '../../features/game/data/board3d';
 import { stubCanvas2d } from '../fixtures/canvas2d';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
-
 const compiling = vi.hoisted(() => ({ next: () => Promise.resolve() as Promise<unknown> }));
 
 // The test renderer's stand-in WebGL cannot compile shaders, so each test decides when compiling ends.

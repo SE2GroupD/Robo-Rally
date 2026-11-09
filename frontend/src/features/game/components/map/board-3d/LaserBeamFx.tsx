@@ -1,9 +1,10 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { type Group, type Mesh, type MeshStandardMaterial } from 'three';
-import type { LaserBeamDto } from '../../../types/GameStateDto';
-import { directionYaw, tileCenter, type Board3DData } from '../../../data/board3d';
+import { directionYaw, tileCenter, beamReach, type Board3DData } from '../../../data/board3d';
 import { FLOOR_TOP, useSceneSettings } from './sceneKit';
+import type { LaserBeamDto } from '../../../types/GameStateDto';
+
 
 const BEAM_HEIGHT = FLOOR_TOP + 0.17;
 const BEAM_RED = '#ff3b30';
@@ -11,12 +12,7 @@ const BEAM_RED = '#ff3b30';
 const MUZZLE_Z = 0.225;
 const FIRE_SECONDS = 0.55;
 
-/** How far, in tiles from the laser's own centre, the beam reaches along its direction. */
-export function beamReach(beam: LaserBeamDto) {
-  const length = Math.abs(beam.endX - beam.x) + Math.abs(beam.endY - beam.y);
-  // A beam that hit a robot ends at the middle of its tile; one stopped by a wall, the antenna or the edge, at the tile's edge.
-  return length + (beam.hitPlayerId ? 0 : 0.5);
-}
+
 
 /**
  * One laser firing: a hot core and a soft red glow shoot out along the beam, flash at its end and fade.
