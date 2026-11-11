@@ -104,6 +104,49 @@ it('limits selection to five and submits only that sequence', async () => {
   expect(handSlot(9).queryByRole('button')).not.toBeInTheDocument();
 });
 
+it('replaces a chosen register with the keyboard in a full program and submits the new sequence', async () => {
+  const user = userEvent.setup();
+  render(<ProgrammingPhase roomId="room" round={1} />);
+  await handSlot(1).findByRole('button');
+  for (const index of [1, 2, 3, 4, 5]) await user.click(handSlot(index).getByRole('button'));
+
+  const registers = screen.getByRole('region', { name: 'Program registers' });
+  const header = within(registers).getByRole('heading', { name: 'Program registers' }).closest('header')!;
+  const replace = within(header).getByRole('button', { name: 'Replace' });
+  expect(
+    within(screen.getByRole('region', { name: 'Your hand and piles' })).queryByRole('button', { name: 'Replace' }),
+  ).toBeNull();
+  expect(replace).toBeEnabled();
+  await user.tab();
+  expect(replace).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(replace).toHaveAttribute('aria-pressed', 'true');
+  await user.tab(); // Ready
+  await user.tab(); // Clear
+  await user.tab(); // First available card
+  const incoming = handSlot(6).getByRole('button', { name: 'Move 3' });
+  expect(incoming).toHaveFocus();
+  await user.keyboard(' ');
+  expect(incoming).toHaveAttribute('aria-pressed', 'true');
+  await waitFor(() => expect(programSlot(1).getByRole('button', { name: 'Replace register 1: Move 1' })).toHaveFocus());
+  await user.tab();
+  expect(programSlot(2).getByRole('button', { name: 'Replace register 2: Move 1' })).toHaveFocus();
+  await user.keyboard('{Enter}');
+
+  expect(replace).toHaveAttribute('aria-pressed', 'false');
+  expect(handSlot(2).getByRole('button', { name: 'Move 1' })).toBeInTheDocument();
+  expect(handSlot(1).queryByRole('button')).not.toBeInTheDocument();
+  expect(handSlot(6).queryByRole('button')).not.toBeInTheDocument();
+  expect(programSlot(2).getByRole('button', { name: 'Move 3' })).toBeInTheDocument();
+  expect(submitProgramRegister).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Ready' }));
+  expect(submitProgramRegister).toHaveBeenCalledExactlyOnceWith('room', {
+    registers: ['MOVE_1', 'MOVE_3', 'TURN_LEFT', 'TURN_RIGHT', 'MOVE_2'],
+    expectedRound: 1,
+  });
+  expect(replace).toBeDisabled();
+});
+
 it('keeps a failed submission editable and does not execute it', async () => {
   const user = userEvent.setup();
   vi.spyOn(console, 'error').mockImplementation(() => {});

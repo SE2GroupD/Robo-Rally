@@ -223,7 +223,8 @@ describe('cards flying into registers', () => {
     await nextFrame();
     expect(started).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
-    await userEvent.click(handCard(1));
+    // Unmount before the frame queued by the click can run.
+    fireEvent.click(handCard(1), { detail: 1 });
     unmount();
     await nextFrame();
     expect(started).toHaveLength(0);

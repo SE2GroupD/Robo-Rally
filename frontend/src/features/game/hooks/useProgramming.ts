@@ -85,15 +85,17 @@ export function useProgramming(
 
   const locked = isLockedIn || round === null || !enabled || (recovered !== undefined && recovered?.round !== round);
 
-  const placeCardInRegister = (handIndex: number) => {
+  const placeCardInRegister = (handIndex: number, targetIndex?: number) => {
     if (locked || submissionPending.current) return;
     setSelection((current) => {
       const card = current.hand[handIndex];
-      const registerIndex = current.registers.findIndex((slot) => slot === null);
-      if (!card || registerIndex === -1) return current;
+      const registerIndex = targetIndex ?? current.registers.findIndex((slot) => slot === null);
+      const previous = current.registers[registerIndex];
+      if (!card || registerIndex === -1 || (targetIndex !== undefined && !previous)) return current;
       const hand = [...current.hand];
       const registers = [...current.registers];
       hand[handIndex] = null;
+      if (previous) hand[previous.handIndex] = previous.card;
       registers[registerIndex] = { card, handIndex };
       return { hand, registers };
     });

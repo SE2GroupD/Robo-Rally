@@ -1,6 +1,7 @@
 import { RegisterSlot } from './RegisterSlot';
 import { ProgrammingCard } from '../ProgrammingCard';
 import type { CardType } from '../../../types/CardType';
+import { CARD_LABELS } from '../../../data/cardLabels';
 import { cn } from '../../../../../utils/cn';
 
 interface ProgramRegistersProps {
@@ -11,6 +12,7 @@ interface ProgramRegistersProps {
   /** The register being run in the replay, which lights up; earlier ones have already run. */
   activeIndex?: number;
   onRemoveCard?: (registerIndex: number, keyboard: boolean) => void;
+  onReplaceCard?: (registerIndex: number, keyboard: boolean) => void;
   className?: string;
 }
 
@@ -20,6 +22,7 @@ export function ProgramRegisters({
   waitingIndex,
   activeIndex,
   onRemoveCard,
+  onReplaceCard,
   className,
 }: ProgramRegistersProps) {
   return (
@@ -61,7 +64,8 @@ export function ProgramRegisters({
                 <ProgrammingCard
                   type={cards[index]}
                   disabled={disabled}
-                  onClick={(event) => onRemoveCard?.(index, event.detail === 0)}
+                  actionLabel={onReplaceCard ? `Replace register ${index + 1}: ${CARD_LABELS[cards[index]]}` : undefined}
+                  onClick={(event) => (onReplaceCard ?? onRemoveCard)?.(index, event.detail === 0)}
                 />
               ) : null}
             </RegisterSlot>

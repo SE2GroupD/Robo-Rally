@@ -1,5 +1,5 @@
 import type { RecoveredHand } from '../../types/GameRecoveryResponse';
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ProgramRegisters } from './register/ProgramRegisters';
 import { RegisterButtons } from './register/RegisterButtons';
 import { CardPiles } from './CardPiles';
@@ -53,6 +53,24 @@ export function ProgrammingPhase({
 
   const isDisabled = completed || isLockedIn || isSubmitting;
   const selectedCount = registers.filter(Boolean).length;
+  const canReplace = !isDisabled && !pendingAction && selectedCount > 0 && hand.some(Boolean);
+  const programmingKey = `${roomId}/${round}`;
+  const [replacement, setReplacement] = useState<{ key: string; hand: typeof hand; index: number | null } | null>(null);
+  const activeReplacement = canReplace && replacement?.key === programmingKey && replacement.hand === hand ? replacement : null;
+  if (replacement && !activeReplacement) setReplacement(null);
+  const replacementIndex = activeReplacement?.index ?? null;
+
+  const selectHandCard = (index: number, keyboard: boolean) => {
+    if (!activeReplacement) {
+      restoreFocus(() => flyIntoRegister(index), keyboard);
+      return;
+    }
+    setReplacement({ ...activeReplacement, index });
+    if (keyboard)
+      requestAnimationFrame(() => {
+        root.current?.querySelector<HTMLButtonElement>('[aria-label="Program Register"] button:not(:disabled)')?.focus();
+      });
+  };
 
   const restoreFocus = (action: () => void, keyboard: boolean) => {
     action();
@@ -95,6 +113,7 @@ export function ProgrammingPhase({
   };
 
   const handleSubmit = async () => {
+    setReplacement(null);
     if (await submitProgram()) {
       playSound('lockIn');
       onCardsLocked?.();
@@ -129,17 +148,36 @@ export function ProgrammingPhase({
             isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-transparent',
           )}
         >
-          <div className="flex items-center gap-3 text-xs font-bold">
-            <GameHeading>Program registers</GameHeading>
-            <span className="tabular-nums text-text-muted">{selectedCount} / 5</span>
-          </div>
+          <header className="flex min-w-0 items-center gap-2 text-xs font-bold">
+            <GameHeading className="min-w-0">
+              <span className="truncate">Program registers</span>
+            </GameHeading>
+            <span className="shrink-0 tabular-nums text-text-muted">{selectedCount} / 5</span>
+            <button
+              type="button"
+              aria-pressed={activeReplacement !== null}
+              disabled={!canReplace}
+              onClick={() => setReplacement(activeReplacement ? null : { key: programmingKey, hand, index: null })}
+              className="ml-auto shrink-0 rounded-md border border-hazard bg-hazard px-3 py-1.5 text-xs font-bold text-text-dark enabled:cursor-pointer enabled:hover:bg-hazard/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard disabled:border-white/10 disabled:bg-slate-800 disabled:text-text-muted aria-pressed:ring-2 aria-pressed:ring-cyan-300"
+            >
+              Replace
+            </button>
+          </header>
           <div className="flex min-h-0 flex-1 items-center justify-center">
             <ProgramRegisters
               cards={registers}
-              disabled={isDisabled}
-              waitingIndex={isDisabled ? undefined : registers.indexOf(null)}
+              disabled={isDisabled || (activeReplacement !== null && replacementIndex === null)}
+              waitingIndex={isDisabled || activeReplacement ? undefined : registers.indexOf(null)}
               activeIndex={activeRegister === undefined ? undefined : activeRegister - 1}
               onRemoveCard={(index, keyboard) => restoreFocus(() => returnCardToHand(index), keyboard)}
+              onReplaceCard={
+                replacementIndex === null
+                  ? undefined
+                  : (index, keyboard) => {
+                      setReplacement(null);
+                      restoreFocus(() => placeCardInRegister(replacementIndex, index), keyboard);
+                    }
+              }
             />
           </div>
           <RegisterButtons
@@ -158,12 +196,19 @@ export function ProgrammingPhase({
           >
             <div className="flex min-w-0 items-center gap-3 text-xs">
               <GameHeading className="shrink-0">Your hand</GameHeading>
-              <span className="truncate text-text-muted">{hand.filter(Boolean).length} cards · Select to fill a register</span>
+              <span aria-live="polite" className="truncate text-text-muted">
+                {activeReplacement
+                  ? replacementIndex === null
+                    ? 'Choose a card from your hand'
+                    : 'Choose a filled register'
+                  : `${hand.filter(Boolean).length} cards · Select to fill a register`}
+              </span>
             </div>
             <DrawRegister
               cards={hand}
               disabled={isDisabled}
-              onSelectCard={(index, keyboard) => restoreFocus(() => flyIntoRegister(index), keyboard)}
+              replacementIndex={activeReplacement ? replacementIndex : undefined}
+              onSelectCard={selectHandCard}
             />
             <div className="col-start-2 row-span-2 row-start-1 flex">
               <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />

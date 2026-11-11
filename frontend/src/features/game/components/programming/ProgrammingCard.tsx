@@ -19,9 +19,11 @@ interface ProgrammingCardProps {
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   variant?: 'hand' | 'program';
+  actionLabel?: string;
+  selected?: boolean;
 }
 
-export function ProgrammingCard({ type, onClick, disabled, variant = 'program' }: ProgrammingCardProps) {
+export function ProgrammingCard({ type, onClick, disabled, variant = 'program', actionLabel, selected }: ProgrammingCardProps) {
   // Damage cards (SPAM/WORM/VIRUS/TROJAN_HORSE) have no artwork yet, fall back to text.
   const cardImages: Partial<Record<CardType, string>> = {
     MOVE_1: move1Image,
@@ -46,7 +48,8 @@ export function ProgrammingCard({ type, onClick, disabled, variant = 'program' }
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={label}
+      aria-label={actionLabel ?? label}
+      aria-pressed={selected}
       className={cn(
         'pointer-events-auto flex h-full w-full min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300',
         image ? 'bg-transparent p-1' : 'border-2 p-2 text-center font-bold',
@@ -57,6 +60,7 @@ export function ProgrammingCard({ type, onClick, disabled, variant = 'program' }
           ? 'game-card-deal origin-center enabled:hover:-translate-y-2 enabled:focus-visible:-translate-y-2'
           : 'origin-bottom',
         disabled && 'cursor-not-allowed brightness-75 saturate-50',
+        selected && 'ring-2 ring-cyan-300',
       )}
     >
       {image ? (
