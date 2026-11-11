@@ -114,6 +114,19 @@ export function useProgramming(
     });
   };
 
+  const moveRegisterCard = (sourceIndex: number, targetIndex: number) => {
+    if (locked || submissionPending.current || sourceIndex === targetIndex) return;
+    setSelection((current) => {
+      const source = current.registers[sourceIndex];
+      const target = current.registers[targetIndex];
+      if (!source || target === undefined) return current;
+      const registers = [...current.registers];
+      registers[sourceIndex] = target;
+      registers[targetIndex] = source;
+      return { ...current, registers };
+    });
+  };
+
   const clearProgram = () => {
     if (locked || submissionPending.current) return;
     setSelection((current) => {
@@ -162,6 +175,7 @@ export function useProgramming(
     discardPileCount,
     placeCardInRegister,
     returnCardToHand,
+    moveRegisterCard,
     clearProgram,
     submitProgram,
   };
