@@ -12,6 +12,7 @@ import com.groupd.roborally.room.service.RoomService;
 
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.dto.response.PendingChoiceResultResponse;
+import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
 import com.groupd.roborally.game.model.CardType;
@@ -56,8 +57,8 @@ class GameServiceSandboxTests {
         GameSession session = new GameSession(new GameMap(8, 8, List.of(), List.of()));
         session.addPlayer("a", new Position(0, 1), Direction.EAST);
         session.addPlayer("b", new Position(0, 5), Direction.EAST);
-        session.getPlayerMat("a").getCurrentHand().addAll(sandboxFirst.registers());
-        session.getPlayerMat("b").getCurrentHand().addAll(plain.registers());
+        session.getPlayerMat("a").getCurrentHand().addAll(Card.allOf(sandboxFirst.registers()));
+        session.getPlayerMat("b").getCurrentHand().addAll(Card.allOf(plain.registers()));
         games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR);
         ((GameSessionRepository) ReflectionTestUtils.getField(games, "sessionRepository")).save(gameId, session);
     }

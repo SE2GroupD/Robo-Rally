@@ -1,5 +1,6 @@
 package com.groupd.roborally.game.model;
 
+import static com.groupd.roborally.support.MapTiles.withoutCourseRebootTokens;
 import static com.groupd.roborally.support.TestBackend.COORDINATOR;
 
 import com.groupd.roborally.game.service.engine.GameEngine;
@@ -26,7 +27,9 @@ class RiskyCrossingTests {
         var tiles = layout.boards().get(1).tiles();
         var board = GameMap.createFromLayout(layout);
 
-        assertEquals(new DefaultMapLayoutService().getDefaultLayout().boards().getFirst().tiles(), layout.boards().getFirst().tiles());
+        // the same start board; each course may put its own reboot token on it
+        assertEquals(withoutCourseRebootTokens(new DefaultMapLayoutService().getDefaultLayout().boards().getFirst().tiles()),
+                withoutCourseRebootTokens(layout.boards().getFirst().tiles()));
         assertEquals(13, board.getWidth());
         assertEquals(10, board.getHeight());
         assertEquals(47, tiles.size());

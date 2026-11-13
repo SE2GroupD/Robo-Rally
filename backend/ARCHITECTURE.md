@@ -198,7 +198,9 @@ its rules or dependencies change independently.
 
 GameEngine is a target orchestration role, not a replacement giant class.
 Reuse MovementResolver, PriorityResolver and other focused rule components.
-Do not add unsupported mechanics such as lasers as part of structural work.
+Structural work does not add mechanics. SPAM damage cards, rebooting and board lasers
+(described under "Damage, rebooting and board lasers") are the exception and are
+specified by their own user stories.
 
 Use constructor injection for Spring-managed collaborators. Define interfaces
 at meaningful boundaries such as storage and event publication; do not create
@@ -337,7 +339,8 @@ class for every diagram box.
 | Phase / ActivationStep | The diagram's two phases are round stages; ActivationStep enumerates activation substeps, not the diagram's ProgrammingPhase/ActivationPhase types |
 | Map / StartBoard / GameBoard | MapLayout contains placed board definitions; the Java GameMap is the compiled playable map, not one 10×10 physical board |
 | Tile / active objects / checkpoints | Existing domain tile values and resolvers implement available mechanics; GameSession tracks each player's checkpoint progress |
-| Card hierarchy | CardType represents implemented card choices; this refactor does not introduce the diagram's unimplemented Laser or DamageCard/Spam behavior |
+| Card hierarchy | Card is a sealed interface: ProgrammingCard (Move, BackUp, Turn, Again, plus PowerUp, an existing card the diagram does not show), SpecialProgrammingCard (WeaselRoutine, SandboxRoutine) and DamageCard (Spam). CardType is only the API identifier of a card; domain code uses Card |
+| Laser / PriorityAntenna / Pit | Tile.laser (Laser: direction and beams) fires in the board laser step; reboot tokens (Tile.rebootToken) belong to game boards |
 
 The diagram specifies 2–6 players for multiplayer. Solo training is an existing
 product exception and remains supported. Board-size definitions and the
@@ -416,7 +419,7 @@ Keep these existing routes and messages during structural refactoring:
 | Public rooms | GET /api/games/public; POST /api/games/public/{gameId}/join |
 | Lobby configuration | PUT suffixes /visibility, /max-players, /robot-name; POST suffixes /robot, /robot-name/suggestion, /map, /start-tile |
 | Gameplay queries | GET /api/game/{roomId}/hand and /state; additive /snapshot for reconnect recovery |
-| Gameplay commands | POST /api/game/{roomId}/registers and /choice |
+| Gameplay commands | POST /api/game/{roomId}/registers and /choice (interactive card `choice`, or reboot `direction`) |
 | Map catalog | GET /api/maps |
 | SockJS/STOMP connection | /api/ws-roborally |
 | Ready command | /app/game/{roomId}/player-ready |
@@ -500,6 +503,52 @@ Room membership and public-room listings retain their existing polling.
 
 The transport wiring follows Spring's [token authentication guidance](https://docs.spring.io/spring-framework/reference/web/websocket/stomp/authentication-token-based.html)
 and [message ordering guidance](https://docs.spring.io/spring-framework/reference/web/websocket/stomp/ordered-messages.html).
+
+## Damage, rebooting and board lasers
+
+Cards follow domainModel.md: `Card` permits `ProgrammingCard`, `SpecialProgrammingCard` and
+`DamageCard`; `Spam` is the only damage card and its supply is unlimited. Domain code (PlayerMat,
+RoundResolution, MovementResolver, GameEngine) works on `Card`; `CardType` is the identifier that
+travels over the API, so JSON card names are unchanged and WORM, VIRUS and TROJAN_HORSE no longer exist.
+
+- Damage: `PlayerMat.takeDamage` puts SPAM cards in the discard pile; they are shuffled into the draw
+  pile with it and can be drawn, programmed in any register and are discarded unplayed like other cards.
+- A SPAM card in an activating register is removed from the deck. The top card of the draw pile (the
+  discard pile is reshuffled in if it is empty) is played in its place; replacement SPAM cards are removed
+  the same way until a non-damage card is played. `RobotActionSnapshot.replacement` and
+  `RobotStepResponse.replacement` tell all players which card was played. A replacement that needs a choice
+  (Weasel/Sandbox Routine) pauses the round like a programmed one, and AGAIN repeats what the replacement did.
+  The replacement is discarded with the round's other played cards.
+- Falling: moving (by card, push, belt or push panel) off the map or onto a pit is not blocked; the robot stops
+  and reboots. `GameMap.isBlocked` (walls, antenna) and `GameMap.isFallPosition` (off the map, pit) replace the old
+  "the edge is a wall" rule; `canMove` keeps its meaning for tile-to-tile steps.
+- Reboot: the player gets 2 SPAM cards in the discard pile and discards the registers that have not activated.
+  The robot goes to a reboot token of the board it fell from (the nearest one if the board has several), or to its
+  own start space if that board has no token. Tokens belong to the course, like checkpoints: `rebootTokens` in the
+  course file (`boardId`, `x`, `y`, `direction`) on start boards and game boards alike. Board templates cannot carry
+  tokens. Special rule "reboot token on the start board": a course with a token on its start board (at most one) sends
+  every rebooting robot to it, whichever board it fell from. A robot that lands on any token faces the way its arrow
+  points, so no facing is chosen and the round does not pause; the arrow also pushes an occupant. Only a robot that
+  goes back to its start space (no token) lets its player pick the facing. (The other special rule, checkpoints on conveyor belts, is not implemented yet.) An occupant of the
+  token is pushed one space in the arrow direction if that is possible (no wall, no pit, no map edge, and robots in the
+  way can be pushed too); otherwise it goes to its own start space, or to another free start space. The robot
+  takes no further turns this round (it can still be hit or pushed). When the facing is not fixed by the token the round pauses after the step in which the
+  robot fell until its player picks the facing: `POST /api/game/{roomId}/choice` with `{"direction": "NORTH"}`
+  (and optional `expectedRound`). `PendingChoiceResponse.kind` is `CARD` or `REBOOT_DIRECTION`; for the latter
+  `directions` lists the options and `card` is null.
+- Board lasers: `ActivationStep.BOARD_LASER` follows GEAR in every register. Each laser fires from its own tile
+  in its direction; the beam stops at the first robot, a wall or the priority antenna. That robot's player takes
+  one SPAM card per beam (`Laser.beams`: 2 for a double laser); robots behind it are not hit. Beams of different
+  lasers that hit the same robot add up. Replay phases are kept when a robot took damage or rebooted.
+- The rules reach the players' mats only through the `PlayerDecks` port (`SessionPlayerDecks` in the engine package),
+  so the resolver stays independent of storage.
+- Board data: `laser` (`{"direction": "EAST", "beams": 1}`) is an optional tile field in board templates; it sits on a
+  tile whose back wall is in the template's `walls`. Reboot tokens come from the course (see above); the assembler puts
+  them on the tiles (`Tile.rebootToken`), so the game state shows them like any other tile feature.
+- Replay: a robot step carries `fellX`/`fellY`, the pit or off-board space it fell into (possibly outside the map), so a
+  client can show the fall before the robot reappears on its token. A BOARD_LASER phase carries `beams`: every laser that
+  fired with its end tile and the player it hit (null if nobody). Phases without damage are not kept, so beams that hit
+  nobody are only reported alongside a hit.
 
 ## Ordered implementation checklist
 

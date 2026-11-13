@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static com.groupd.roborally.support.MapTiles.withoutCourseRebootTokens;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ChopShopChallengeTests {
@@ -21,7 +22,9 @@ class ChopShopChallengeTests {
         assertEquals(3, layout.boards().size());
         assertEquals(23, board.getWidth());
         assertEquals(10, board.getHeight());
-        assertEquals(catalog.getDefaultLayout().boards().getFirst().tiles(), layout.boards().getFirst().tiles());
+        // the same start board; each course may put its own reboot token on it
+        assertEquals(withoutCourseRebootTokens(catalog.getDefaultLayout().boards().getFirst().tiles()),
+                withoutCourseRebootTokens(layout.boards().getFirst().tiles()));
         assertEquals(6, board.getSpawnPositions().size());
         assertEquals(new Position(1, 1), board.getSpawnPositions().getFirst());
 

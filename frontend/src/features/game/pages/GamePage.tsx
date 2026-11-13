@@ -12,6 +12,7 @@ import { ProgrammingPhase } from '../components/programming/ProgrammingPhase';
 import { RaceProgress } from '../components/gameplay/race-progress/RaceProgress';
 import { RoundStatus } from '../components/gameplay/RoundStatus';
 import { RoutineChoice } from '../components/gameplay/RoutineChoice';
+import { RebootChoice } from '../components/gameplay/RebootChoice';
 import { GameHeading } from '../components/gameplay/GameHeading';
 import { PhaseTrack } from '../components/gameplay/PhaseTrack';
 import { SoundToggle } from '../components/gameplay/SoundToggle';
@@ -76,7 +77,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   const kickTarget = room.players.find((player) => player.playerId === kickTargetId);
   const started = room.status === 'STARTED';
   const { state, hand, synchronized, unavailable, refresh, error: gameError } = useGameState(room.gameId, started && !closed);
-  const { robots, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
+  const { robots, robotFx, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
   const celebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const showResultsRef = useRef<HTMLButtonElement>(null);
   const results = useMatchResults(state, room.players, isReplaying);
@@ -122,6 +123,10 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
       avatarId: playerAvatar(robot.playerId, room.players) ?? 1,
       hue: index * 60,
       playedCard: playback?.cards[robot.playerId],
+      replacementCard: playback?.replacements?.[robot.playerId],
+      damageTaken: playback?.damage?.[robot.playerId],
+      rebooted: playback?.rebooted?.includes(robot.playerId),
+      fx: robotFx[robot.playerId],
       celebrating: celebrating.has(robot.playerId),
     };
   });
@@ -264,7 +269,17 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
               onCardsLocked={() => sendReadyStatus(true)}
               activeRegister={playback?.registerNumber}
               pendingAction={
-                myChoice && (
+                myChoice &&
+                (myChoice.kind === 'REBOOT_DIRECTION' ? (
+                  <RebootChoice
+                    key={`${state.round}/${myChoice.registerNumber}/reboot`}
+                    roomId={room.gameId}
+                    choice={myChoice}
+                    expectedRound={state.round}
+                    disabled={!synchronized}
+                    onSettled={refresh}
+                  />
+                ) : (
                   <RoutineChoice
                     key={`${state.round}/${myChoice.registerNumber}`}
                     roomId={room.gameId}
@@ -273,7 +288,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                     disabled={!synchronized}
                     onSettled={refresh}
                   />
-                )
+                ))
               }
               board={
                 <Map
@@ -284,6 +299,8 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                   robots={mapRobots}
                   currentPlayerId={room.playerId}
                   phase={playback?.phase}
+                  laserBeams={playback?.beams}
+                  beamKey={`${state.round}/${playback?.registerNumber}/${playback?.phase}`}
                   onShown={onBoardShown}
                   revealed={revealed}
                   nextCheckpoint={

@@ -24,7 +24,7 @@ class ExtraCrispyTests {
         assertTrue(at(tiles, 0, 4).hasAntenna());
         assertEquals(List.of(new Position(1, 1), new Position(0, 3), new Position(1, 4),
                 new Position(1, 5), new Position(0, 6), new Position(1, 8)), spawns);
-        assertEquals(13, tiles.size());
+        assertEquals(14, tiles.size());
         assertEquals(new Conveyor(Direction.EAST, false), at(tiles, 2, 0).conveyor());
         assertEquals(new Conveyor(Direction.EAST, false), at(tiles, 2, 9).conveyor());
         assertEquals(new Walls(true, false, false, false), at(tiles, 1, 2).walls());

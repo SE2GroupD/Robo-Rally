@@ -228,17 +228,23 @@
       "gear": "COUNTERCLOCKWISE"
     },
     {
-      "x": 5,
+      "x": 6,
       "y": 0,
       "walls": {
-        "east": true
+        "west": true
+      },
+      "laser": {
+        "direction": "EAST", "beams": 1
       }
     },
     {
       "x": 8,
       "y": 0,
       "walls": {
-        "west": true
+        "east": true
+      },
+      "laser": {
+        "direction": "WEST", "beams": 1
       }
     },
     {
@@ -246,6 +252,9 @@
       "y": 3,
       "walls": {
         "west": true
+      },
+      "laser": {
+        "direction": "EAST", "beams": 1
       }
     },
     {
@@ -253,6 +262,9 @@
       "y": 3,
       "walls": {
         "east": true
+      },
+      "laser": {
+        "direction": "WEST", "beams": 1
       }
     },
     {
@@ -302,6 +314,9 @@
       "y": 6,
       "walls": {
         "west": true
+      },
+      "laser": {
+        "direction": "EAST", "beams": 1
       }
     },
     {
@@ -309,6 +324,9 @@
       "y": 6,
       "walls": {
         "east": true
+      },
+      "laser": {
+        "direction": "WEST", "beams": 1
       }
     },
     {
@@ -316,6 +334,9 @@
       "y": 9,
       "walls": {
         "west": true
+      },
+      "laser": {
+        "direction": "EAST", "beams": 1
       }
     },
     {
@@ -323,6 +344,43 @@
       "y": 9,
       "walls": {
         "east": true
+      },
+      "laser": {
+        "direction": "WEST", "beams": 1
+      }
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "walls": {
+        "north": true
+      },
+      "laser": {
+        "direction": "SOUTH", "beams": 1
+      }
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "walls": {
+        "south": true
+      }
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "walls": {
+        "north": true
+      }
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "walls": {
+        "south": true
+      },
+      "laser": {
+        "direction": "NORTH", "beams": 1
       }
     }
   ]

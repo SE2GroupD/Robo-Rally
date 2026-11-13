@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react';
 import { Map, type MapRobot } from '../../features/game/components/map/Map';
 import { Tile } from '../../features/game/components/map/boards/Tile';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
-
 const robots: MapRobot[] = [
   { playerId: 'me', x: 0, y: 0, direction: 'EAST', avatarId: 2, hue: 0 },
   { playerId: 'rival', x: 3, y: 2, direction: 'NORTH', avatarId: 5, hue: 60 },

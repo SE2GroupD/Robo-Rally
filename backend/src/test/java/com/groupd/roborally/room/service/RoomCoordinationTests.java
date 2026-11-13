@@ -4,6 +4,7 @@ import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.GameSession;
 import com.groupd.roborally.game.repository.InMemoryGameSessionRepository;
+import com.groupd.roborally.support.SafeHands;
 import com.groupd.roborally.game.service.GameApplicationService;
 import com.groupd.roborally.game.service.ProgramSubmission;
 import com.groupd.roborally.game.service.engine.GameEngine;
@@ -232,9 +233,9 @@ class RoomCoordinationTests {
     }
 
     private ProgramSubmission createProgram(GameRoom room, String playerId) {
-        return new ProgramSubmission(games.getPlayerHand(room.gameId(), playerId).cards().stream()
-                .filter(card -> card != CardType.WEASEL_ROUTINE && card != CardType.SANDBOX_ROUTINE)
-                .limit(5).toList());
+        games.getPlayerHand(room.gameId(), playerId); // deals the hand
+        // Only turn cards: they cannot move a robot off the board (it would reboot and stop the round) or need a choice.
+        return SafeHands.replaceHand(sessions.find(room.gameId()).getPlayerMat(playerId));
     }
 
     @Test

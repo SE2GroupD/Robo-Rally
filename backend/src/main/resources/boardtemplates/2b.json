@@ -52,6 +52,9 @@
       "y": 2,
       "walls": {
         "west": true
+      },
+      "laser": {
+        "direction": "EAST", "beams": 1
       }
     },
     {
@@ -98,6 +101,9 @@
       "y": 3,
       "walls": {
         "north": true
+      },
+      "laser": {
+        "direction": "SOUTH", "beams": 1
       }
     },
     {
@@ -152,6 +158,9 @@
       "y": 6,
       "walls": {
         "south": true
+      },
+      "laser": {
+        "direction": "NORTH", "beams": 1
       }
     },
     {
@@ -198,6 +207,9 @@
       "y": 7,
       "walls": {
         "east": true
+      },
+      "laser": {
+        "direction": "WEST", "beams": 1
       }
     },
     {
