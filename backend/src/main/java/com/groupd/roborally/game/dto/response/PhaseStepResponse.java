@@ -6,11 +6,11 @@ import java.util.List;
 
 /**
  * Every robot's state right after one phase of a register. `card` is only set in the CARD phase;
- * `beams` lists the board lasers that fired in the BOARD_LASER phase.
+ * `checkpointEvents` lists claimed checkpoints and `beams` lists the board lasers that fired.
  */
-public record PhaseStepResponse(ActivationStep phase, List<RobotStepResponse> robots, List<LaserBeamResponse> beams) {
-
+public record PhaseStepResponse(ActivationStep phase, List<RobotStepResponse> robots,
+                                List<CheckpointEventResponse> checkpointEvents, List<LaserBeamResponse> beams) {
     public PhaseStepResponse(ActivationStep phase, List<RobotStepResponse> robots) {
-        this(phase, robots, List.of());
+        this(phase, robots, List.of(), List.of());
     }
 }

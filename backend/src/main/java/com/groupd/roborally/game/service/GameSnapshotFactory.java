@@ -44,6 +44,7 @@ public final class GameSnapshotFactory {
                 getWinner(session),
                 session.isStopped(),
                 session.getLastResolution(),
+                session.getReplayHistory(),
                 getPendingChoices(session),
                 gameMap.getLayout(),
                 gameMap.getAntenna().map(AntennaResultResponse::mapToAntennaResultResponse).orElse(null),

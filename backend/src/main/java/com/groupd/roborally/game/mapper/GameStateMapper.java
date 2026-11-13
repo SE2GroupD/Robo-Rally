@@ -26,6 +26,7 @@ public final class GameStateMapper {
                                 progress.completedCheckpoints())).toList(),
                 view.totalCheckpoints(), view.winner() == null ? null : new WinnerResponse(view.winner().playerId()),
                 view.stopped(), RoundReplayMapper.mapToRoundReplayResponse(view.lastResolution()),
+                view.matchReplay().stream().map(RoundReplayMapper::mapToRoundReplayResponse).toList(),
                 view.pendingChoices().stream().map(choice -> new PendingChoiceResponse(choice.playerId(),
                         choice.registerNumber(), choice.card(), choice.options(), choice.kind(), choice.directions())).toList(),
                 view.layout(), view.antenna() == null ? null : new AntennaResponse(view.antenna().x(),

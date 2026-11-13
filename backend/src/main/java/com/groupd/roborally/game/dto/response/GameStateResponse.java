@@ -11,7 +11,8 @@ import java.util.UUID;
 /**
  * Polled by every client. `robots` are the current (post-resolution) positions,
  * `round` is the round currently being programmed, and `lastResolution` is the
- * replay of the round that just finished (null before the first one). While a
+ * replay of the round that just finished (null before the first one), and
+ * `matchReplay` contains every completed round in order. While a
  * round is stopped for a choice, `lastResolution` is that round so far (same
  * `round` number) and `pendingChoices` names who the game is waiting on.
  * `stopped` means the race ended without a winner because fewer than 2 players are left.
@@ -29,6 +30,7 @@ public record GameStateResponse(
         WinnerResponse winner,
         boolean stopped,
         RoundReplayResponse lastResolution,
+        List<RoundReplayResponse> matchReplay,
         List<PendingChoiceResponse> pendingChoices,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         MapLayout layout,

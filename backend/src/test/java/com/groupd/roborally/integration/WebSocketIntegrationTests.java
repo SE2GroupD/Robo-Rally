@@ -2,6 +2,7 @@ package com.groupd.roborally.integration;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
@@ -37,7 +38,14 @@ class WebSocketIntegrationTests extends IntegrationTestBase {
     @AfterEach
     void disconnect() {
         sessions.forEach(session -> {
-            if (session.isConnected()) session.disconnect();
+            if (session.isConnected()) {
+                try {
+                    session.disconnect();
+                } catch (MessageDeliveryException ignored) {
+                    // An authorization failure can close the SockJS transport between
+                    // the connection check and teardown. The session is already clean.
+                }
+            }
         });
         clients.forEach(WebSocketStompClient::stop);
         schedulers.forEach(org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler::shutdown);

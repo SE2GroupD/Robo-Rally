@@ -15,6 +15,7 @@ import com.groupd.roborally.game.model.RobotActionSnapshot;
 import com.groupd.roborally.game.model.RobotSnapshot;
 import com.groupd.roborally.game.model.RoundReplay;
 import com.groupd.roborally.game.model.RoundResolution;
+import com.groupd.roborally.game.model.CheckpointEvent;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -93,13 +94,15 @@ public final class GameEngine {
         PlayerDecks decks = new SessionPlayerDecks(session);
 
         movementResolver.advance(session.getGameMap(), round, decks, (registerNumber, phase, cardsPlayed) -> {
+            List<CheckpointEvent> checkpointEvents = List.of();
             if (phase == ActivationStep.GEAR) {
-                session.claimCheckpointsForRobots();
+                checkpointEvents = session.claimCheckpointsForRobots();
             }
             RoundResolution.StepEvents events = round.drainStepEvents();
             List<RobotSnapshot> now = captureRobotStates(session);
-            // Always keep the CARD phase; keep later phases only if something moved, turned or took damage.
-            boolean somethingHappened = !now.equals(previous.get()) || !events.damage().isEmpty() || !events.rebooted().isEmpty();
+            // Always keep cards; keep board phases when movement, damage, lasers or checkpoint claims occurred.
+            boolean somethingHappened = !now.equals(previous.get()) || !events.damage().isEmpty()
+                    || !events.rebooted().isEmpty() || !events.beams().isEmpty() || !checkpointEvents.isEmpty();
             if (phase == ActivationStep.CARD || somethingHappened) {
                 List<RobotActionSnapshot> robotSteps = round.getProgrammed().keySet().stream()
                         .map(robot -> {
@@ -120,7 +123,7 @@ public final class GameEngine {
                         })
                         .toList();
                 phasesByRegister.computeIfAbsent(registerNumber, registerIndex -> new ArrayList<>())
-                        .add(new PhaseReplay(phase, robotSteps, events.beams()));
+                        .add(new PhaseReplay(phase, robotSteps, checkpointEvents, events.beams()));
                 previous.set(now);
             }
         }, () -> !session.hasWinner());

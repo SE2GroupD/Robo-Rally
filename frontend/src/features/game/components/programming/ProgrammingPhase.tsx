@@ -22,6 +22,8 @@ interface ProgrammingPhaseProps {
   pendingAction?: ReactNode;
   /** The register (1 to 5) the round replay is running, which lights up. */
   activeRegister?: number;
+  /** Replaces the programming console while a completed match replay is open. */
+  footer?: ReactNode;
 }
 
 export function ProgrammingPhase({
@@ -35,6 +37,7 @@ export function ProgrammingPhase({
   onCardsLocked,
   pendingAction,
   activeRegister,
+  footer,
 }: ProgrammingPhaseProps) {
   const root = useRef<HTMLDivElement>(null);
   const moveButton = useRef<HTMLButtonElement>(null);
@@ -174,104 +177,106 @@ export function ProgrammingPhase({
           </p>
         )}
       </div>
-      <footer
-        aria-label="Programming controls"
-        className="game-console relative z-10 grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-clip p-3"
-      >
-        <section
-          aria-label="Program registers"
-          className={cn(
-            'game-panel lobby-fade-in flex min-h-0 min-w-0 flex-col gap-2 p-3 ring-1 transition-[box-shadow] duration-300',
-            isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-transparent',
-          )}
+      {footer ?? (
+        <footer
+          aria-label="Programming controls"
+          className="game-console relative z-10 grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-clip p-3"
         >
-          <header className="flex min-w-0 items-center gap-2 text-xs font-bold">
-            <GameHeading className="min-w-0">
-              <span className="truncate">Program registers</span>
-            </GameHeading>
-            <span className="shrink-0 tabular-nums text-text-muted">{selectedCount} / 5</span>
-            <button
-              type="button"
-              aria-pressed={activeReplacement !== null}
-              disabled={!canReplace}
-              onClick={() => toggleEdit('replace')}
-              className="ml-auto shrink-0 rounded-md border border-hazard bg-hazard px-3 py-1.5 text-xs font-bold text-text-dark enabled:cursor-pointer enabled:hover:bg-hazard/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard disabled:border-white/10 disabled:bg-slate-800 disabled:text-text-muted aria-pressed:ring-2 aria-pressed:ring-cyan-300"
-            >
-              Replace
-            </button>
-            <button
-              ref={moveButton}
-              type="button"
-              aria-pressed={isMoving}
-              disabled={!canMove}
-              onClick={() => toggleEdit('move')}
-              className="shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-slate-800 px-3 py-1.5 text-xs font-bold text-text-light enabled:cursor-pointer enabled:hover:border-cyan-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:text-text-muted aria-pressed:border-cyan-300 aria-pressed:bg-cyan-300 aria-pressed:text-text-dark"
-            >
-              Move / Swap
-            </button>
-          </header>
-          <div className="flex min-h-0 flex-1 items-center justify-center">
-            <ProgramRegisters
-              cards={registers}
-              disabled={isDisabled || (activeReplacement !== null && replacementIndex === null)}
-              waitingIndex={isDisabled || activeEdit ? undefined : registers.indexOf(null)}
-              activeIndex={activeRegister === undefined ? undefined : activeRegister - 1}
-              onMoveCard={activeMove ? selectMoveRegister : undefined}
-              moveSourceIndex={activeMove?.index}
-              onRemoveCard={(index, keyboard) => restoreFocus(() => returnCardToHand(index), keyboard)}
-              onReplaceCard={
-                replacementIndex === null
-                  ? undefined
-                  : (index, keyboard) => {
-                      setEdit(null);
-                      restoreFocus(() => placeCardInRegister(replacementIndex, index), keyboard);
-                    }
-              }
-            />
-          </div>
-          <RegisterButtons
-            completed={completed}
-            onSubmit={handleSubmit}
-            onClear={() => {
-              setEdit(null);
-              clearProgram();
-            }}
-            selectedCount={selectedCount}
-            isSubmitting={isSubmitting}
-            isLockedIn={isLockedIn}
-          />
-        </section>
-        {pendingAction ?? (
           <section
-            aria-label="Your hand and piles"
-            className="game-panel lobby-fade-in grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-3 [animation-delay:80ms]"
+            aria-label="Program registers"
+            className={cn(
+              'game-panel lobby-fade-in flex min-h-0 min-w-0 flex-col gap-2 p-3 ring-1 transition-[box-shadow] duration-300',
+              isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-transparent',
+            )}
           >
-            <div className="flex min-w-0 items-center gap-3 text-xs">
-              <GameHeading className="shrink-0">Your hand</GameHeading>
-              <span aria-live="polite" className="truncate text-text-muted">
-                {activeMove
-                  ? activeMove.index === null
-                    ? 'Choose a source register'
-                    : `Register ${activeMove.index + 1} selected · Choose a destination`
-                  : activeReplacement
-                    ? replacementIndex === null
-                      ? 'Choose a card from your hand'
-                      : 'Choose a filled register'
-                    : `${hand.filter(Boolean).length} cards · Select to fill a register`}
-              </span>
+            <header className="flex min-w-0 items-center gap-2 text-xs font-bold">
+              <GameHeading className="min-w-0">
+                <span className="truncate">Program registers</span>
+              </GameHeading>
+              <span className="shrink-0 tabular-nums text-text-muted">{selectedCount} / 5</span>
+              <button
+                type="button"
+                aria-pressed={activeReplacement !== null}
+                disabled={!canReplace}
+                onClick={() => toggleEdit('replace')}
+                className="ml-auto shrink-0 rounded-md border border-hazard bg-hazard px-3 py-1.5 text-xs font-bold text-text-dark enabled:cursor-pointer enabled:hover:bg-hazard/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard disabled:border-white/10 disabled:bg-slate-800 disabled:text-text-muted aria-pressed:ring-2 aria-pressed:ring-cyan-300"
+              >
+                Replace
+              </button>
+              <button
+                ref={moveButton}
+                type="button"
+                aria-pressed={isMoving}
+                disabled={!canMove}
+                onClick={() => toggleEdit('move')}
+                className="shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-slate-800 px-3 py-1.5 text-xs font-bold text-text-light enabled:cursor-pointer enabled:hover:border-cyan-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:text-text-muted aria-pressed:border-cyan-300 aria-pressed:bg-cyan-300 aria-pressed:text-text-dark"
+              >
+                Move / Swap
+              </button>
+            </header>
+            <div className="flex min-h-0 flex-1 items-center justify-center">
+              <ProgramRegisters
+                cards={registers}
+                disabled={isDisabled || (activeReplacement !== null && replacementIndex === null)}
+                waitingIndex={isDisabled || activeEdit ? undefined : registers.indexOf(null)}
+                activeIndex={activeRegister === undefined ? undefined : activeRegister - 1}
+                onMoveCard={activeMove ? selectMoveRegister : undefined}
+                moveSourceIndex={activeMove?.index}
+                onRemoveCard={(index, keyboard) => restoreFocus(() => returnCardToHand(index), keyboard)}
+                onReplaceCard={
+                  replacementIndex === null
+                    ? undefined
+                    : (index, keyboard) => {
+                        setEdit(null);
+                        restoreFocus(() => placeCardInRegister(replacementIndex, index), keyboard);
+                      }
+                }
+              />
             </div>
-            <DrawRegister
-              cards={hand}
-              disabled={isDisabled || isMoving}
-              replacementIndex={activeReplacement ? replacementIndex : undefined}
-              onSelectCard={selectHandCard}
+            <RegisterButtons
+              completed={completed}
+              onSubmit={handleSubmit}
+              onClear={() => {
+                setEdit(null);
+                clearProgram();
+              }}
+              selectedCount={selectedCount}
+              isSubmitting={isSubmitting}
+              isLockedIn={isLockedIn}
             />
-            <div className="col-start-2 row-span-2 row-start-1 flex">
-              <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
-            </div>
           </section>
-        )}
-      </footer>
+          {pendingAction ?? (
+            <section
+              aria-label="Your hand and piles"
+              className="game-panel lobby-fade-in grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-3 [animation-delay:80ms]"
+            >
+              <div className="flex min-w-0 items-center gap-3 text-xs">
+                <GameHeading className="shrink-0">Your hand</GameHeading>
+                <span aria-live="polite" className="truncate text-text-muted">
+                  {activeMove
+                    ? activeMove.index === null
+                      ? 'Choose a source register'
+                      : `Register ${activeMove.index + 1} selected · Choose a destination`
+                    : activeReplacement
+                      ? replacementIndex === null
+                        ? 'Choose a card from your hand'
+                        : 'Choose a filled register'
+                      : `${hand.filter(Boolean).length} cards · Select to fill a register`}
+                </span>
+              </div>
+              <DrawRegister
+                cards={hand}
+                disabled={isDisabled || isMoving}
+                replacementIndex={activeReplacement ? replacementIndex : undefined}
+                onSelectCard={selectHandCard}
+              />
+              <div className="col-start-2 row-span-2 row-start-1 flex">
+                <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
+              </div>
+            </section>
+          )}
+        </footer>
+      )}
     </div>
   );
 }

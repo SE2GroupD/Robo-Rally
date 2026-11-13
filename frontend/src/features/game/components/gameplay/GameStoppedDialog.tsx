@@ -2,8 +2,25 @@ import { useEffect, useRef } from 'react';
 import { Button } from '../../../../foundation/components/button/Button';
 
 /** Shown when the race ends without a winner because fewer than 2 players are left. */
-export function GameStoppedDialog({ busy, error, onLeave }: { busy: boolean; error: string; onLeave: () => void }) {
+export function GameStoppedDialog({
+  busy,
+  error,
+  canReplay,
+  onWatchReplay,
+  onLeave,
+  variant = 'stopped',
+  description,
+}: {
+  busy: boolean;
+  error: string;
+  canReplay: boolean;
+  onWatchReplay: () => void;
+  onLeave: () => void;
+  variant?: 'stopped' | 'replay-available';
+  description?: string;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const replayAvailable = variant === 'replay-available';
 
   useEffect(() => {
     const dialog = dialogRef.current!;
@@ -27,25 +44,36 @@ export function GameStoppedDialog({ busy, error, onLeave }: { busy: boolean; err
       <div className="flex flex-col items-center gap-4 px-6 py-8">
         <p className="m-0 inline-flex items-center gap-2 rounded-full bg-hazard/10 px-4 py-1 text-xs font-black uppercase tracking-[0.25em] text-hazard ring-1 ring-hazard/40">
           <span className="h-2 w-2 rounded-full bg-hazard shadow-[0_0_8px_rgba(246,201,69,0.9)]" aria-hidden="true" />
-          Race over
+          {replayAvailable ? 'Replay saved' : 'Race over'}
         </p>
         <h2
           id="game-stopped-title"
           className="game-title-shine m-0 bg-clip-text text-4xl font-black uppercase tracking-[0.06em] text-transparent drop-shadow-[0_4px_0_rgba(0,0,0,0.6)]"
         >
-          Battle stopped
+          {replayAvailable ? 'Replay available' : 'Battle stopped'}
         </h2>
         <p id="game-stopped-description" className="m-0 text-text-muted">
-          Not enough pilots are left to race. A battle needs at least 2 players.
+          {description ?? 'Not enough pilots are left to race. A battle needs at least 2 players.'}
         </p>
         {error && (
           <p role="alert" className="m-0 text-sm text-hazard">
             {error}
           </p>
         )}
-        <Button className="w-full max-w-sm" size="large" disabled={busy} onClick={onLeave}>
-          Back to Menu
-        </Button>
+        <div className="flex w-full max-w-sm flex-col gap-3 sm:flex-row">
+          {canReplay && (
+            <Button
+              className="flex-1 border-hazard bg-hazard text-text-dark hover:bg-[#ffda63] focus-visible:bg-[#ffda63]"
+              disabled={busy}
+              onClick={onWatchReplay}
+            >
+              Watch replay
+            </Button>
+          )}
+          <Button className="flex-1" variant={canReplay ? 'secondary' : 'primary'} disabled={busy} onClick={onLeave}>
+            Back to Menu
+          </Button>
+        </div>
       </div>
     </dialog>
   );

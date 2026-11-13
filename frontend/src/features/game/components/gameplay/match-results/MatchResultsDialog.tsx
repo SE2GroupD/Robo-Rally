@@ -13,6 +13,7 @@ interface MatchResultsDialogProps {
   error: string;
   returnFocusRef: RefObject<HTMLButtonElement | null>;
   onDismiss: () => void;
+  onWatchReplay: () => void;
   onLeave: () => void;
 }
 
@@ -24,6 +25,7 @@ export function MatchResultsDialog({
   error,
   returnFocusRef,
   onDismiss,
+  onWatchReplay,
   onLeave,
 }: MatchResultsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -88,6 +90,16 @@ export function MatchResultsDialog({
         <footer className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Button variant="secondary" disabled={busy} onClick={onDismiss}>
             View board
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              onDismiss();
+              onWatchReplay();
+            }}
+            className="border-hazard bg-hazard text-text-dark hover:bg-[#ffda63] focus-visible:bg-[#ffda63] active:border-hazard active:bg-[#d8aa25]"
+          >
+            Watch replay
           </Button>
           <Button
             disabled={busy}
