@@ -68,6 +68,9 @@ class GameServiceWinnerTest {
         assertEquals(Direction.SOUTH, state.robots().getFirst().direction());
         assertEquals(1, state.lastResolution().steps().size());
         assertEquals(ActivationStep.GEAR, state.lastResolution().steps().getFirst().phases().getLast().phase());
+        assertEquals(1, state.matchReplay().size());
+        assertEquals(1, state.matchReplay().getFirst().steps().getFirst().phases().getLast()
+                .checkpointEvents().getFirst().checkpointNumber());
         assertThrows(IllegalStateException.class, () -> games.getPlayerHand(gameId, playerId));
         assertThrows(IllegalStateException.class, () -> games.submitPlayerRegisters(gameId, playerId, program));
         assertEquals(state, games.getGameState(gameId, playerId));
@@ -85,6 +88,7 @@ class GameServiceWinnerTest {
         assertNull(state.winner());
         assertEquals(List.of(), state.checkpointProgress().getFirst().completedCheckpoints());
         assertEquals(5, state.lastResolution().steps().size());
+        assertEquals(1, state.matchReplay().size());
         assertEquals(5, state.robots().getFirst().x());
     }
 
@@ -100,6 +104,8 @@ class GameServiceWinnerTest {
         assertEquals(playerId, state.winner().playerId());
         assertEquals(1, state.robots().getFirst().x());
         assertEquals(1, state.lastResolution().steps().size());
-        assertEquals(ActivationStep.BELT, state.lastResolution().steps().getFirst().phases().getLast().phase());
+        assertEquals(ActivationStep.GEAR, state.lastResolution().steps().getFirst().phases().getLast().phase());
+        assertEquals(1, state.lastResolution().steps().getFirst().phases().getLast()
+                .checkpointEvents().getFirst().checkpointNumber());
     }
 }

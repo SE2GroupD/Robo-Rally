@@ -10,6 +10,7 @@ import com.groupd.roborally.game.model.RobotActionSnapshot;
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.ActivationStep;
 import com.groupd.roborally.game.model.RobotSnapshot;
+import com.groupd.roborally.game.model.CheckpointEvent;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -75,12 +76,13 @@ public final class GameEngine {
         AtomicReference<List<RobotSnapshot>> previous = new AtomicReference<>(captureRobotStates(session));
 
         movementResolver.advance(session.getGameMap(), round, (registerNumber, phase, cardsPlayed) -> {
+            List<CheckpointEvent> checkpointEvents = List.of();
             if (phase == ActivationStep.GEAR) {
-                session.claimCheckpointsForRobots();
+                checkpointEvents = session.claimCheckpointsForRobots();
             }
             List<RobotSnapshot> now = captureRobotStates(session);
-            // Always keep the CARD phase; keep later phases only if something moved or turned.
-            if (phase == ActivationStep.CARD || !now.equals(previous.get())) {
+            // Always keep cards and checkpoint claims; keep other board effects when a robot moved or turned.
+            if (phase == ActivationStep.CARD || !checkpointEvents.isEmpty() || !now.equals(previous.get())) {
                 List<RobotActionSnapshot> robotSteps = round.getProgrammed().keySet().stream()
                         .map(robot -> new RobotActionSnapshot(
                                 robot.getPlayerId(),
@@ -90,7 +92,7 @@ public final class GameEngine {
                                 robot.getDirection()))
                         .toList();
                 phasesByRegister.computeIfAbsent(registerNumber, registerIndex -> new ArrayList<>())
-                        .add(new PhaseReplay(phase, robotSteps));
+                        .add(new PhaseReplay(phase, robotSteps, checkpointEvents));
                 previous.set(now);
             }
         }, () -> !session.hasWinner());

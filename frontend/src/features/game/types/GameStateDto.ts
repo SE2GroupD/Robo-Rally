@@ -9,7 +9,12 @@ export interface RobotStateDto {
   direction: Direction;
 }
 
-export type ResolutionPhase = 'CARD' | 'EXPRESS_BELT' | 'BELT' | 'PUSH_PANEL';
+export type ResolutionPhase = 'CARD' | 'EXPRESS_BELT' | 'BELT' | 'PUSH_PANEL' | 'GEAR';
+
+export interface CheckpointEventDto {
+  playerId: string;
+  checkpointNumber: number;
+}
 
 // `card` is only set in the CARD phase.
 export interface RobotStepDto extends RobotStateDto {
@@ -20,6 +25,7 @@ export interface RobotStepDto extends RobotStateDto {
 export interface PhaseStepDto {
   phase: ResolutionPhase;
   robots: RobotStepDto[];
+  checkpointEvents?: CheckpointEventDto[];
 }
 
 export interface RegisterStepDto {
@@ -86,6 +92,8 @@ export interface BoardStateDto {
   checkpointProgress: CheckpointProgressDto[];
   totalCheckpoints: number;
   lastResolution: TurnResolutionDto | null;
+  /** Immutable completed rounds, in the order they occurred. */
+  matchReplay?: TurnResolutionDto[];
   pendingChoices: PendingChoiceDto[];
 }
 

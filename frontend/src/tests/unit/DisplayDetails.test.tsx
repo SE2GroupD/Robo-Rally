@@ -122,6 +122,7 @@ describe('match results dialog', () => {
 
   function dialog(busy: boolean) {
     const onDismiss = vi.fn();
+    const onWatchReplay = vi.fn();
     render(
       <MatchResultsDialog
         results={results}
@@ -131,10 +132,11 @@ describe('match results dialog', () => {
         error=""
         returnFocusRef={createRef()}
         onDismiss={onDismiss}
+        onWatchReplay={onWatchReplay}
         onLeave={vi.fn()}
       />,
     );
-    return onDismiss;
+    return { onDismiss, onWatchReplay };
   }
 
   it('names an unknown winner when they already left the room', () => {
@@ -143,9 +145,16 @@ describe('match results dialog', () => {
   });
 
   it('closes on Escape, unless an action is still running', () => {
-    const onDismiss = dialog(true);
+    const { onDismiss } = dialog(true);
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
     expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  it('starts the read-only match replay from the completed results', () => {
+    const { onDismiss, onWatchReplay } = dialog(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Watch replay' }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+    expect(onWatchReplay).toHaveBeenCalledOnce();
   });
 });
 

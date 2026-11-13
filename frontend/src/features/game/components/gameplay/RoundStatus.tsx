@@ -9,6 +9,7 @@ const PHASE_LABELS: Record<ResolutionPhase, string> = {
   EXPRESS_BELT: 'Express belts',
   BELT: 'Belts',
   PUSH_PANEL: 'Push panels',
+  GEAR: 'Gears & checkpoints',
 };
 
 // What the round asks of a player holding each interactive card.
@@ -24,6 +25,8 @@ interface RoundStatusProps {
   isReplaying: boolean;
   /** The register and phase the replay is showing. */
   playback?: Playback | null;
+  isMatchReplay?: boolean;
+  replayRound?: number;
 }
 
 type StatusTone = 'act' | 'wait' | 'busy' | 'done';
@@ -55,13 +58,21 @@ function RoundLabel({ round }: { round?: number }) {
   return <span className="font-black uppercase tracking-wider text-hazard">Round {round}</span>;
 }
 
-export function RoundStatus({ state, players, currentPlayerId, isReplaying, playback }: RoundStatusProps) {
+export function RoundStatus({
+  state,
+  players,
+  currentPlayerId,
+  isReplaying,
+  playback,
+  isMatchReplay,
+  replayRound,
+}: RoundStatusProps) {
   if (isReplaying) {
     return (
       <StatusPill tone="busy">
-        <RoundLabel round={state.lastResolution?.round} />
+        <RoundLabel round={replayRound ?? state.lastResolution?.round} />
         <span className="text-slate-500">•</span>
-        Resolving moves…
+        {isMatchReplay ? 'Watching replay' : 'Resolving moves…'}
         {playback && (
           <span className="font-bold text-text-light">
             Register {playback.registerNumber} · {PHASE_LABELS[playback.phase]}

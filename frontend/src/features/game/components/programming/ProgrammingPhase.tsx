@@ -22,6 +22,8 @@ interface ProgrammingPhaseProps {
   pendingAction?: ReactNode;
   /** The register (1 to 5) the round replay is running, which lights up. */
   activeRegister?: number;
+  /** Replaces the programming console for read-only modes such as a completed-match replay. */
+  footer?: ReactNode;
 }
 
 export function ProgrammingPhase({
@@ -35,6 +37,7 @@ export function ProgrammingPhase({
   onCardsLocked,
   pendingAction,
   activeRegister,
+  footer,
 }: ProgrammingPhaseProps) {
   const root = useRef<HTMLDivElement>(null);
   const {
@@ -118,59 +121,61 @@ export function ProgrammingPhase({
           </p>
         )}
       </div>
-      <footer
-        aria-label="Programming controls"
-        className="game-console relative z-10 grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-clip p-3"
-      >
-        <section
-          aria-label="Program registers"
-          className={cn(
-            'game-panel lobby-fade-in flex min-h-0 min-w-0 flex-col gap-2 p-3 ring-1 transition-[box-shadow] duration-300',
-            isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-transparent',
-          )}
+      {footer ?? (
+        <footer
+          aria-label="Programming controls"
+          className="game-console relative z-10 grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-clip p-3"
         >
-          <div className="flex items-center gap-3 text-xs font-bold">
-            <GameHeading>Program registers</GameHeading>
-            <span className="tabular-nums text-text-muted">{selectedCount} / 5</span>
-          </div>
-          <div className="flex min-h-0 flex-1 items-center justify-center">
-            <ProgramRegisters
-              cards={registers}
-              disabled={isDisabled}
-              waitingIndex={isDisabled ? undefined : registers.indexOf(null)}
-              activeIndex={activeRegister === undefined ? undefined : activeRegister - 1}
-              onRemoveCard={(index, keyboard) => restoreFocus(() => returnCardToHand(index), keyboard)}
-            />
-          </div>
-          <RegisterButtons
-            completed={completed}
-            onSubmit={handleSubmit}
-            onClear={clearProgram}
-            selectedCount={selectedCount}
-            isSubmitting={isSubmitting}
-            isLockedIn={isLockedIn}
-          />
-        </section>
-        {pendingAction ?? (
           <section
-            aria-label="Your hand and piles"
-            className="game-panel lobby-fade-in grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-3 [animation-delay:80ms]"
+            aria-label="Program registers"
+            className={cn(
+              'game-panel lobby-fade-in flex min-h-0 min-w-0 flex-col gap-2 p-3 ring-1 transition-[box-shadow] duration-300',
+              isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-transparent',
+            )}
           >
-            <div className="flex min-w-0 items-center gap-3 text-xs">
-              <GameHeading className="shrink-0">Your hand</GameHeading>
-              <span className="truncate text-text-muted">{hand.filter(Boolean).length} cards · Select to fill a register</span>
+            <div className="flex items-center gap-3 text-xs font-bold">
+              <GameHeading>Program registers</GameHeading>
+              <span className="tabular-nums text-text-muted">{selectedCount} / 5</span>
             </div>
-            <DrawRegister
-              cards={hand}
-              disabled={isDisabled}
-              onSelectCard={(index, keyboard) => restoreFocus(() => flyIntoRegister(index), keyboard)}
+            <div className="flex min-h-0 flex-1 items-center justify-center">
+              <ProgramRegisters
+                cards={registers}
+                disabled={isDisabled}
+                waitingIndex={isDisabled ? undefined : registers.indexOf(null)}
+                activeIndex={activeRegister === undefined ? undefined : activeRegister - 1}
+                onRemoveCard={(index, keyboard) => restoreFocus(() => returnCardToHand(index), keyboard)}
+              />
+            </div>
+            <RegisterButtons
+              completed={completed}
+              onSubmit={handleSubmit}
+              onClear={clearProgram}
+              selectedCount={selectedCount}
+              isSubmitting={isSubmitting}
+              isLockedIn={isLockedIn}
             />
-            <div className="col-start-2 row-span-2 row-start-1 flex">
-              <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
-            </div>
           </section>
-        )}
-      </footer>
+          {pendingAction ?? (
+            <section
+              aria-label="Your hand and piles"
+              className="game-panel lobby-fade-in grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-3 [animation-delay:80ms]"
+            >
+              <div className="flex min-w-0 items-center gap-3 text-xs">
+                <GameHeading className="shrink-0">Your hand</GameHeading>
+                <span className="truncate text-text-muted">{hand.filter(Boolean).length} cards · Select to fill a register</span>
+              </div>
+              <DrawRegister
+                cards={hand}
+                disabled={isDisabled}
+                onSelectCard={(index, keyboard) => restoreFocus(() => flyIntoRegister(index), keyboard)}
+              />
+              <div className="col-start-2 row-span-2 row-start-1 flex">
+                <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
+              </div>
+            </section>
+          )}
+        </footer>
+      )}
     </div>
   );
 }

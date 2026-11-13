@@ -5,5 +5,9 @@ import com.groupd.roborally.game.model.ActivationStep;
 import java.util.List;
 
 /** Every robot's state right after one phase of a register. `card` is only set in the CARD phase. */
-public record PhaseStepResponse(ActivationStep phase, List<RobotStepResponse> robots) {
+public record PhaseStepResponse(ActivationStep phase, List<RobotStepResponse> robots,
+                                List<CheckpointEventResponse> checkpointEvents) {
+    public PhaseStepResponse(ActivationStep phase, List<RobotStepResponse> robots) {
+        this(phase, robots, List.of());
+    }
 }

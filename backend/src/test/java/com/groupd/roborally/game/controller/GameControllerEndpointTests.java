@@ -92,7 +92,7 @@ class GameControllerEndpointTests {
     @Test
     void verifyBoardStateIsReturnedForTheAuthenticatedPlayer() throws Exception {
         when(service.getGameState(roomId, "player-1")).thenReturn(new GameStateResultResponse(
-                roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, false, null, List.of(), null,
+                roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), 2, null, false, null, List.of(), List.of(), null,
                 new AntennaResultResponse(0, 4, Direction.EAST), 1, java.util.Map.of()));
 
         mvc.perform(get("/api/game/" + roomId + "/state"))
