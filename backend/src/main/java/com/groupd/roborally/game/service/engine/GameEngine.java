@@ -1,15 +1,20 @@
 package com.groupd.roborally.game.service.engine;
 
+import com.groupd.roborally.game.model.ActivationStep;
+import com.groupd.roborally.game.model.Card;
+import com.groupd.roborally.game.model.CardType;
+import com.groupd.roborally.game.model.Direction;
+import com.groupd.roborally.game.model.GameSession;
+import com.groupd.roborally.game.model.PhaseReplay;
+import com.groupd.roborally.game.model.PlayerDecks;
+import com.groupd.roborally.game.model.PlayerMat;
+import com.groupd.roborally.game.model.Position;
+import com.groupd.roborally.game.model.RegisterReplay;
+import com.groupd.roborally.game.model.Robot;
+import com.groupd.roborally.game.model.RobotActionSnapshot;
+import com.groupd.roborally.game.model.RobotSnapshot;
 import com.groupd.roborally.game.model.RoundReplay;
 import com.groupd.roborally.game.model.RoundResolution;
-import com.groupd.roborally.game.model.PhaseReplay;
-import com.groupd.roborally.game.model.GameSession;
-import com.groupd.roborally.game.model.PlayerMat;
-import com.groupd.roborally.game.model.RegisterReplay;
-import com.groupd.roborally.game.model.RobotActionSnapshot;
-import com.groupd.roborally.game.model.CardType;
-import com.groupd.roborally.game.model.ActivationStep;
-import com.groupd.roborally.game.model.RobotSnapshot;
 import com.groupd.roborally.game.model.CheckpointEvent;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
@@ -22,7 +27,7 @@ public final class GameEngine {
     private static final int HAND_SIZE = 9;
     private final MovementResolver movementResolver = new MovementResolver();
 
-    public List<CardType> dealHand(GameSession session, String playerId) {
+    public List<Card> dealHand(GameSession session, String playerId) {
         if (session.isOver()) throw new IllegalStateException("The match is already complete.");
         PlayerMat playerMat = session.getPlayerMat(playerId);
         if (playerMat.isLockedIn()) return List.of();
@@ -31,10 +36,11 @@ public final class GameEngine {
     }
 
     public void submitRegisters(GameSession session, String playerId, List<CardType> input) {
-        List<CardType> registers = new ArrayList<>(input);
-        if (registers.size() != 5 || registers.contains(null)) {
+        List<CardType> registerTypes = new ArrayList<>(input);
+        if (registerTypes.size() != 5 || registerTypes.contains(null)) {
             throw new IllegalArgumentException("Exactly 5 non-null registers are required.");
         }
+        List<Card> registers = Card.allOf(registerTypes);
         if (session.isOver()) throw new IllegalStateException("The match is already complete.");
         PlayerMat playerMat = session.getPlayerMat(playerId);
         if (playerMat.isLockedIn()) throw new IllegalStateException("Registers are already locked in for this round.");
@@ -44,10 +50,21 @@ public final class GameEngine {
         if (session.haveAllPlayersSubmitted()) startRound(session);
     }
 
+    /** The player's pick for the Weasel or Sandbox Routine the round is waiting on. */
     public void chooseAction(GameSession session, String playerId, CardType choice) {
         RoundResolution round = session.getActiveRound();
-        if (round == null) throw new IllegalStateException("There is no choice to make right now.");
-        round.choose(session.getRobots().get(playerId), choice);
+        Robot robot = session.getRobots().get(playerId);
+        if (round == null || robot == null) throw new IllegalStateException("There is no choice to make right now.");
+        round.choose(robot, choice == null ? null : Card.of(choice));
+        continueRound(session);
+    }
+
+    /** The player of a rebooted robot picks which way it faces. */
+    public void chooseRebootDirection(GameSession session, String playerId, Direction direction) {
+        RoundResolution round = session.getActiveRound();
+        Robot robot = session.getRobots().get(playerId);
+        if (round == null || robot == null) throw new IllegalStateException("There is no choice to make right now.");
+        round.chooseRebootDirection(robot, direction);
         continueRound(session);
     }
 
@@ -74,25 +91,39 @@ public final class GameEngine {
         RoundReplay soFar = session.getLastResolution();
         Map<Integer, List<PhaseReplay>> phasesByRegister = new TreeMap<>();
         AtomicReference<List<RobotSnapshot>> previous = new AtomicReference<>(captureRobotStates(session));
+        PlayerDecks decks = new SessionPlayerDecks(session);
 
-        movementResolver.advance(session.getGameMap(), round, (registerNumber, phase, cardsPlayed) -> {
+        movementResolver.advance(session.getGameMap(), round, decks, (registerNumber, phase, cardsPlayed) -> {
             List<CheckpointEvent> checkpointEvents = List.of();
             if (phase == ActivationStep.GEAR) {
                 checkpointEvents = session.claimCheckpointsForRobots();
             }
+            RoundResolution.StepEvents events = round.drainStepEvents();
             List<RobotSnapshot> now = captureRobotStates(session);
-            // Always keep cards and checkpoint claims; keep other board effects when a robot moved or turned.
-            if (phase == ActivationStep.CARD || !checkpointEvents.isEmpty() || !now.equals(previous.get())) {
+            // Always keep cards; keep board phases when movement, damage, lasers or checkpoint claims occurred.
+            boolean somethingHappened = !now.equals(previous.get()) || !events.damage().isEmpty()
+                    || !events.rebooted().isEmpty() || !events.beams().isEmpty() || !checkpointEvents.isEmpty();
+            if (phase == ActivationStep.CARD || somethingHappened) {
                 List<RobotActionSnapshot> robotSteps = round.getProgrammed().keySet().stream()
-                        .map(robot -> new RobotActionSnapshot(
-                                robot.getPlayerId(),
-                                cardsPlayed.get(robot),
-                                robot.getPosition().x(),
-                                robot.getPosition().y(),
-                                robot.getDirection()))
+                        .map(robot -> {
+                            Card card = cardsPlayed.get(robot);
+                            Card replacement = card != null && card.isDamage() ? round.getReplacement(robot) : null;
+                            Position fell = events.rebooted().get(robot);
+                            return new RobotActionSnapshot(
+                                    robot.getPlayerId(),
+                                    card == null ? null : card.type(),
+                                    robot.getPosition().x(),
+                                    robot.getPosition().y(),
+                                    robot.getDirection(),
+                                    replacement == null ? null : replacement.type(),
+                                    events.damage().getOrDefault(robot, 0),
+                                    fell != null,
+                                    fell == null ? null : fell.x(),
+                                    fell == null ? null : fell.y());
+                        })
                         .toList();
                 phasesByRegister.computeIfAbsent(registerNumber, registerIndex -> new ArrayList<>())
-                        .add(new PhaseReplay(phase, robotSteps, checkpointEvents));
+                        .add(new PhaseReplay(phase, robotSteps, checkpointEvents, events.beams()));
                 previous.set(now);
             }
         }, () -> !session.hasWinner());

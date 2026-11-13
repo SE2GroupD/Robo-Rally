@@ -68,6 +68,20 @@ describe('game requests', () => {
     await expect(api.submitChoice('g1', 'MOVE_1')).rejects.toThrow('Failed to submit choice');
   });
 
+  it('submits the facing of a rebooted robot', async () => {
+    const api = await loadApi('https://api.test/api');
+    reply(204);
+    await api.submitRebootDirection('g1', 'WEST', 4);
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/choice');
+    expect(lastCall().init).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ direction: 'WEST', expectedRound: 4 }),
+    });
+
+    reply(409);
+    await expect(api.submitRebootDirection('g1', 'NORTH')).rejects.toThrow('Failed to submit direction');
+  });
+
   it('fetches the board state', async () => {
     const api = await loadApi('https://api.test/api');
     reply(200, { round: 3 });

@@ -28,7 +28,7 @@ public final class GameStateMapper {
                 view.stopped(), RoundReplayMapper.mapToRoundReplayResponse(view.lastResolution()),
                 view.matchReplay().stream().map(RoundReplayMapper::mapToRoundReplayResponse).toList(),
                 view.pendingChoices().stream().map(choice -> new PendingChoiceResponse(choice.playerId(),
-                        choice.registerNumber(), choice.card(), choice.options())).toList(),
+                        choice.registerNumber(), choice.card(), choice.options(), choice.kind(), choice.directions())).toList(),
                 view.layout(), view.antenna() == null ? null : new AntennaResponse(view.antenna().x(),
                         view.antenna().y(), view.antenna().facing()), view.revision(), view.readyPlayers());
     }

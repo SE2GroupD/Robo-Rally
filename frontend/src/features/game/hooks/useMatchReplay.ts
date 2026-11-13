@@ -3,6 +3,7 @@ import type { CardType } from '../types/CardType';
 import type {
   CheckpointEventDto,
   CheckpointProgressDto,
+  LaserBeamDto,
   ResolutionPhase,
   RobotStateDto,
   TurnResolutionDto,
@@ -15,6 +16,10 @@ export interface MatchReplayFrame {
   phase: ResolutionPhase | null;
   robots: RobotStateDto[];
   cards: Record<string, CardType>;
+  replacements: Record<string, CardType>;
+  damage: Record<string, number>;
+  rebooted: string[];
+  beams: LaserBeamDto[];
   checkpointEvents: CheckpointEventDto[];
   checkpointProgress: CheckpointProgressDto[];
 }
@@ -52,6 +57,10 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
       phase: null,
       robots: [...current.values()],
       cards: {},
+      replacements: {},
+      damage: {},
+      rebooted: [],
+      beams: [],
       checkpointEvents: [],
       checkpointProgress: progress(current.values()),
     });
@@ -59,16 +68,26 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
     for (const register of round.steps) {
       for (const phase of register.phases) {
         const cards = Object.fromEntries(phase.robots.flatMap((robot) => (robot.card ? [[robot.playerId, robot.card]] : [])));
+        const replacements = Object.fromEntries(
+          phase.robots.flatMap((robot) => (robot.replacement ? [[robot.playerId, robot.replacement]] : [])),
+        );
+        const damage = Object.fromEntries(
+          phase.robots.flatMap((robot) => (robot.damageTaken ? [[robot.playerId, robot.damageTaken]] : [])),
+        );
+        const rebooted = phase.robots.filter((robot) => robot.rebooted).map((robot) => robot.playerId);
         const paths = phase.robots.map((robot) => ({
           robot,
-          tiles: tilesBetween(current.get(robot.playerId) ?? robot, robot),
+          tiles:
+            robot.rebooted && robot.fellX != null && robot.fellY != null
+              ? tilesBetween(current.get(robot.playerId) ?? robot, { ...robot, x: robot.fellX, y: robot.fellY })
+              : tilesBetween(current.get(robot.playerId) ?? robot, robot),
         }));
         const frameCount = Math.max(1, ...paths.map(({ tiles }) => tiles.length));
 
         for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
           const isLast = frameIndex === frameCount - 1;
           for (const { robot, tiles } of paths) {
-            const tile = tiles[Math.min(frameIndex, tiles.length - 1)] ?? robot;
+            const tile = isLast && robot.rebooted ? robot : (tiles[Math.min(frameIndex, tiles.length - 1)] ?? robot);
             current.set(robot.playerId, {
               playerId: robot.playerId,
               x: tile.x,
@@ -88,6 +107,10 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
             phase: phase.phase,
             robots: [...current.values()].map((robot) => ({ ...robot })),
             cards,
+            replacements,
+            damage: isLast ? damage : {},
+            rebooted: isLast ? rebooted : [],
+            beams: isLast ? (phase.beams ?? []) : [],
             checkpointEvents,
             checkpointProgress: progress(current.values()),
           });

@@ -28,11 +28,19 @@ describe('card piles', () => {
 });
 
 describe('programming cards', () => {
-  it('draws damage cards as red text cards, since they have no artwork', () => {
+  it('draws SPAM with its artwork and a red ring that marks it as a damage card', () => {
     render(<ProgrammingCard type="SPAM" />);
     const card = screen.getByRole('button', { name: 'SPAM' });
-    expect(card.querySelector('img')).toBeNull();
-    expect(card).toHaveClass('border-red-600');
+    expect(card.querySelector('img')).toHaveAttribute('alt', 'SPAM');
+    expect(card).toHaveAttribute('data-damage', 'true');
+    expect(card).toHaveClass('ring-red-600/80');
+  });
+
+  it('does not mark programming cards as damage', () => {
+    render(<ProgrammingCard type="POWER_UP" />);
+    const card = screen.getByRole('button');
+    expect(card).not.toHaveAttribute('data-damage');
+    expect(card).not.toHaveClass('ring-red-600/80');
   });
 
   it('falls back to a blue text card for a programming card without artwork', () => {

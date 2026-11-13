@@ -54,6 +54,12 @@ public final class MapDefinitionValidator {
             require(tile.conveyor() == null || tile.conveyor().direction() != null, source, "Conveyor direction is required.");
             require(tile.pushPanel() == null || tile.pushPanel().direction() != null, source, "Push panel direction is required.");
 
+            require(tile.laser() == null || (tile.laser().direction() != null && tile.laser().beams() >= 1),
+                    source, "A laser needs a direction and at least one beam.");
+            require(tile.laser() == null || (!tile.hasPit() && !tile.hasAntenna()), source,
+                    "A laser cannot share a tile with a pit or the priority antenna.");
+            require(tile.rebootToken() == null, source, "Reboot tokens belong to courses, not template " + template.id());
+
             if (tile.isSpawnPoint()) {
                 spawnCount++;
                 require(template.kind() == BoardKind.START && !tile.hasPit(), source, "Spawn tiles must be on a start board without a pit.");
@@ -77,6 +83,36 @@ public final class MapDefinitionValidator {
         }
 
         validateCheckpoints(source, course, boards, templates);
+        validateRebootTokens(source, course, boards, templates);
+    }
+
+    private void validateRebootTokens(String source, CourseDefinition course,
+                                      Map<String, BoardPlacement> boards, Map<String, BoardTemplate> templates) {
+        Set<String> positions = new HashSet<>();
+        long startBoardTokens = course.rebootTokens().stream()
+                .filter(token -> boards.get(token.boardId()) != null
+                        && templates.get(boards.get(token.boardId()).templateId()).kind() == BoardKind.START)
+                .count();
+        require(startBoardTokens <= 1, source,
+                "A course can have only one reboot token on its start board: it is the token every robot reboots onto.");
+
+        for (var token : course.rebootTokens()) {
+            var board = boards.get(token.boardId());
+            require(board != null, source, "Reboot token references unknown board: " + token.boardId());
+            var template = templates.get(board.templateId());
+
+            require(token.x() != null && token.y() != null && isInBounds(token.x(), token.y(), template), source,
+                    "Reboot token is outside its board.");
+            require(token.direction() != null, source, "A reboot token needs an arrow direction.");
+            require(positions.add(token.boardId() + ":" + token.x() + ":" + token.y()), source,
+                    "Multiple reboot tokens occupy the same tile.");
+            require(template.tiles().stream().noneMatch(tile -> tile.x() == token.x() && tile.y() == token.y()
+                            && (tile.hasPit() || tile.hasAntenna())),
+                    source, "A reboot token cannot share a tile with a pit or the priority antenna.");
+            require(course.checkpoints().stream().noneMatch(checkpoint -> checkpoint.boardId().equals(token.boardId())
+                            && checkpoint.x().equals(token.x()) && checkpoint.y().equals(token.y())),
+                    source, "A reboot token cannot share a tile with a checkpoint.");
+        }
     }
 
     private void validateCheckpoints(String source, CourseDefinition course,

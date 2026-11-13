@@ -1,6 +1,7 @@
 import { RegisterSlot } from './RegisterSlot';
 import { ProgrammingCard } from '../ProgrammingCard';
 import type { CardType } from '../../../types/CardType';
+import { CARD_LABELS } from '../../../data/cardLabels';
 import { cn } from '../../../../../utils/cn';
 
 interface ProgramRegistersProps {
@@ -11,6 +12,9 @@ interface ProgramRegistersProps {
   /** The register being run in the replay, which lights up; earlier ones have already run. */
   activeIndex?: number;
   onRemoveCard?: (registerIndex: number, keyboard: boolean) => void;
+  onReplaceCard?: (registerIndex: number, keyboard: boolean) => void;
+  onMoveCard?: (registerIndex: number, keyboard: boolean) => void;
+  moveSourceIndex?: number | null;
   className?: string;
 }
 
@@ -20,6 +24,9 @@ export function ProgramRegisters({
   waitingIndex,
   activeIndex,
   onRemoveCard,
+  onReplaceCard,
+  onMoveCard,
+  moveSourceIndex = null,
   className,
 }: ProgramRegistersProps) {
   return (
@@ -61,8 +68,26 @@ export function ProgramRegisters({
                 <ProgrammingCard
                   type={cards[index]}
                   disabled={disabled}
-                  onClick={(event) => onRemoveCard?.(index, event.detail === 0)}
+                  selected={onMoveCard ? index === moveSourceIndex : undefined}
+                  actionLabel={
+                    onMoveCard
+                      ? `Register ${index + 1}: ${CARD_LABELS[cards[index]]}`
+                      : onReplaceCard
+                        ? `Replace register ${index + 1}: ${CARD_LABELS[cards[index]]}`
+                        : undefined
+                  }
+                  onClick={(event) => (onMoveCard ?? onReplaceCard ?? onRemoveCard)?.(index, event.detail === 0)}
                 />
+              ) : onMoveCard && moveSourceIndex !== null ? (
+                <button
+                  type="button"
+                  aria-label={`Register ${index + 1}: Empty`}
+                  disabled={disabled}
+                  onClick={(event) => onMoveCard(index, event.detail === 0)}
+                  className="h-full w-full cursor-pointer rounded-md border border-dashed border-cyan-300/60 bg-slate-950/80 text-xs text-text-light hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-cyan-300"
+                >
+                  Empty
+                </button>
               ) : null}
             </RegisterSlot>
           </div>

@@ -42,5 +42,13 @@
       "y": 2,
       "number": 4
     }
+  ],
+  "rebootTokens": [
+    {
+      "boardId": "start",
+      "x": 0,
+      "y": 0,
+      "direction": "EAST"
+    }
   ]
 }

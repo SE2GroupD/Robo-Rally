@@ -15,3 +15,18 @@ it('maps conveyors and push panels and drops nulls', () => {
   expect(tile.hasPit).toBeUndefined();
   expect(tile.walls).toBeUndefined();
 });
+
+it('passes lasers and reboot tokens on to the board', () => {
+  const tile = toTileData({
+    x: 1,
+    y: 1,
+    laser: { direction: 'WEST', beams: 2 },
+    rebootToken: { direction: 'NORTH' },
+  });
+  expect(tile.laser).toEqual({ direction: 'WEST', beams: 2 });
+  expect(tile.rebootToken).toEqual({ direction: 'NORTH' });
+  expect(toTileData({ x: 0, y: 0, laser: null, rebootToken: null })).toMatchObject({
+    laser: undefined,
+    rebootToken: undefined,
+  });
+});

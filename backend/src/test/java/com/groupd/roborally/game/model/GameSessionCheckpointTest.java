@@ -109,11 +109,11 @@ class GameSessionCheckpointTest {
         new MovementResolver().resolveRound(
                 board,
                 Map.of(robot, List.of(
-                        CardType.MOVE_1,
-                        CardType.MOVE_1,
-                        CardType.MOVE_1,
-                        CardType.MOVE_1,
-                        CardType.MOVE_1)),
+                        Card.MOVE_1,
+                        Card.MOVE_1,
+                        Card.MOVE_1,
+                        Card.MOVE_1,
+                        Card.MOVE_1)),
                 (registerNumber, phase, cardsPlayed) -> {
                     if (phase == ActivationStep.GEAR) {
                         session.claimCheckpointsForRobots();

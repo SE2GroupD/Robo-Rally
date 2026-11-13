@@ -138,6 +138,29 @@ describe('active game', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('asks a rebooted player for a facing and tells the others what the round waits for', async () => {
+    const guest = { playerId: 'guest', playerName: 'Friend', avatarId: null };
+    const room = { ...host, status: 'STARTED' as const, players: [...host.players, guest] };
+    const reboot = {
+      registerNumber: 1,
+      card: null,
+      options: [],
+      kind: 'REBOOT_DIRECTION' as const,
+      directions: ['NORTH' as const, 'EAST' as const, 'SOUTH' as const, 'WEST' as const],
+    };
+    vi.mocked(fetchRoom).mockResolvedValue(room);
+    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'host-1', ...reboot }] });
+
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByRole('dialog', { name: 'Choose your facing' })).toBeInTheDocument();
+    cleanup();
+
+    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'guest', ...reboot }] });
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByText('to pick a facing after a reboot')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('shows the current player when it is their turn', async () => {
     vi.mocked(fetchRoom).mockResolvedValue({ ...host, status: 'STARTED' });
 

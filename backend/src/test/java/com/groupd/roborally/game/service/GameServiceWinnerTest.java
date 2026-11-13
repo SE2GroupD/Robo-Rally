@@ -10,6 +10,7 @@ import com.groupd.roborally.game.service.engine.GameEngine;
 
 import com.groupd.roborally.room.service.RoomService;
 
+import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
 import com.groupd.roborally.game.model.CardType;
@@ -48,7 +49,7 @@ class GameServiceWinnerTest {
         when(rooms.getRoom(gameId, playerId)).thenReturn(room);
         GameSession session = new GameSession(board);
         session.addPlayer(playerId, new Position(0, 0), Direction.EAST);
-        session.getPlayerMat(playerId).getCurrentHand().addAll(program.registers());
+        session.getPlayerMat(playerId).getCurrentHand().addAll(Card.allOf(program.registers()));
         GameApplicationService games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR);
         ((GameSessionRepository) ReflectionTestUtils.getField(games, "sessionRepository")).save(gameId, session);
         return games;

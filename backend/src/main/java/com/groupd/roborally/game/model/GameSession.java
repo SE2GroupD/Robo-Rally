@@ -17,7 +17,7 @@ public class GameSession {
     private final GameMap gameMap;
     private final Map<String, Robot> robots = new LinkedHashMap<>();
     private final Map<String, PlayerMat> playerMats = new HashMap<>();
-    private final Map<String, List<CardType>> submittedRegisters = new HashMap<>();
+    private final Map<String, List<Card>> submittedRegisters = new HashMap<>();
     private final Map<String, Integer> nextCheckpointByPlayer = new HashMap<>();
     private final Map<String, Boolean> readyPlayers = new HashMap<>();  
     private int round = 1;
@@ -27,6 +27,7 @@ public class GameSession {
     private RoundResolution activeRound; // set while registers are being resolved
     private String winnerPlayerId;
     private boolean stopped; // too few players left to race
+    private boolean historyRecorded;
 
     public GameSession(GameMap gameMap) {
         this.gameMap = gameMap;
@@ -45,6 +46,8 @@ public class GameSession {
     public boolean isStopped() { return stopped; }
     /** The race cannot go on: it has a winner, or too few players are left. */
     public boolean isOver() { return hasWinner() || stopped; }
+    public boolean isHistoryRecorded() { return historyRecorded; }
+    public void markHistoryRecorded() { this.historyRecorded = true; }
 
     /** Ends the race without a winner because fewer than 2 players are left. */
     public void stop() {
@@ -60,6 +63,12 @@ public class GameSession {
         robots.put(playerId, new Robot(playerId, start, facing));
         playerMats.put(playerId, new PlayerMat());
         nextCheckpointByPlayer.put(playerId, 1);
+    }
+
+    /** Adds a player with a ready-made mat, for rule tests that need a known draw pile. */
+    public void addPlayer(String playerId, Position start, Direction facing, PlayerMat playerMat) {
+        addPlayer(playerId, start, facing);
+        playerMats.put(playerId, playerMat);
     }
 
     public void removePlayer(String playerId) {
@@ -79,7 +88,7 @@ public class GameSession {
         return playerMat;
     }
 
-    public void submitRegisters(String playerId, List<CardType> registers) {
+    public void submitRegisters(String playerId, List<Card> registers) {
         if (!robots.containsKey(playerId)) {
             throw new IllegalStateException("Player " + playerId + " has no robot in this session.");
         }
@@ -91,10 +100,10 @@ public class GameSession {
     }
 
     /** Robots in a stable order (join order), so resolution is deterministic. */
-    public Map<Robot, List<CardType>> buildResolutionInput() {
-        Map<Robot, List<CardType>> input = new LinkedHashMap<>();
+    public Map<Robot, List<Card>> buildResolutionInput() {
+        Map<Robot, List<Card>> input = new LinkedHashMap<>();
         for (Map.Entry<String, Robot> entry : robots.entrySet()) {
-            List<CardType> registers = submittedRegisters.get(entry.getKey());
+            List<Card> registers = submittedRegisters.get(entry.getKey());
             if (registers != null) input.put(entry.getValue(), registers);
         }
         return input;

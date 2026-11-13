@@ -4,6 +4,7 @@ import com.groupd.roborally.game.model.Direction;
 import com.groupd.roborally.game.model.GameSession;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.Position;
+import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.CardType;
 import org.junit.jupiter.api.Test;
 import java.util.List;
@@ -20,8 +21,8 @@ class GameEngineTests {
         return session;
     }
 
-    private List<CardType> createProgram(List<CardType> hand) {
-        return hand.stream().filter(card -> card != CardType.WEASEL_ROUTINE
+    private List<CardType> createProgram(List<Card> hand) {
+        return hand.stream().map(Card::type).filter(card -> card != CardType.WEASEL_ROUTINE
                 && card != CardType.SANDBOX_ROUTINE && card != CardType.AGAIN).limit(5).toList();
     }
 

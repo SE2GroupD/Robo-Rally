@@ -1,6 +1,7 @@
 import type { AvatarId, Direction, TileData } from '../types/Board';
 import type { MapLayoutData } from '../types/MapLayout';
 import { boardDimensions, mapBounds, rotateTiles } from './boardGeometry';
+import type { LaserBeamDto } from '../types/GameStateDto';
 
 /** A tile placed on the whole map, in map coordinates. */
 export interface BoardTile3D extends TileData {
@@ -70,6 +71,13 @@ export function gridBoard(width: number, height: number, tiles: BoardTile3D[]): 
 /** The world position of a tile's centre on the floor, with the map centred on the origin. */
 export function tileCenter(x: number, y: number, board: Pick<Board3DData, 'width' | 'height'>): [number, number] {
   return [x - board.width / 2 + 0.5, y - board.height / 2 + 0.5];
+}
+
+/** How far, in tiles from the laser's own centre, the beam reaches along its direction. */
+export function beamReach(beam: LaserBeamDto) {
+  const length = Math.abs(beam.endX - beam.x) + Math.abs(beam.endY - beam.y);
+  // A beam that hit a robot ends at the middle of its tile; one stopped by a wall, the antenna or the edge, at the tile's edge.
+  return length + (beam.hitPlayerId ? 0 : 0.5);
 }
 
 /** Turn about the vertical axis for a model that faces north (-z) when unturned. */

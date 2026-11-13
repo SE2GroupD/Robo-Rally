@@ -85,15 +85,17 @@ export function useProgramming(
 
   const locked = isLockedIn || round === null || !enabled || (recovered !== undefined && recovered?.round !== round);
 
-  const placeCardInRegister = (handIndex: number) => {
+  const placeCardInRegister = (handIndex: number, targetIndex?: number) => {
     if (locked || submissionPending.current) return;
     setSelection((current) => {
       const card = current.hand[handIndex];
-      const registerIndex = current.registers.findIndex((slot) => slot === null);
-      if (!card || registerIndex === -1) return current;
+      const registerIndex = targetIndex ?? current.registers.findIndex((slot) => slot === null);
+      const previous = current.registers[registerIndex];
+      if (!card || registerIndex === -1 || (targetIndex !== undefined && !previous)) return current;
       const hand = [...current.hand];
       const registers = [...current.registers];
       hand[handIndex] = null;
+      if (previous) hand[previous.handIndex] = previous.card;
       registers[registerIndex] = { card, handIndex };
       return { hand, registers };
     });
@@ -109,6 +111,19 @@ export function useProgramming(
       hand[selected.handIndex] = selected.card;
       registers[registerIndex] = null;
       return { hand, registers };
+    });
+  };
+
+  const moveRegisterCard = (sourceIndex: number, targetIndex: number) => {
+    if (locked || submissionPending.current || sourceIndex === targetIndex) return;
+    setSelection((current) => {
+      const source = current.registers[sourceIndex];
+      const target = current.registers[targetIndex];
+      if (!source || target === undefined) return current;
+      const registers = [...current.registers];
+      registers[sourceIndex] = target;
+      registers[targetIndex] = source;
+      return { ...current, registers };
     });
   };
 
@@ -160,6 +175,7 @@ export function useProgramming(
     discardPileCount,
     placeCardInRegister,
     returnCardToHand,
+    moveRegisterCard,
     clearProgram,
     submitProgram,
   };

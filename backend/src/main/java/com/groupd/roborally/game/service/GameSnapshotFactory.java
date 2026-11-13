@@ -7,7 +7,9 @@ import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.dto.response.CheckpointProgressResultResponse;
 import com.groupd.roborally.game.dto.response.PendingChoiceResultResponse;
 import com.groupd.roborally.game.model.RobotSnapshot;
-import com.groupd.roborally.game.model.CardType;
+import com.groupd.roborally.game.model.Card;
+import com.groupd.roborally.game.model.ChoiceKind;
+import com.groupd.roborally.game.model.Direction;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.PlayerMat;
 import com.groupd.roborally.game.model.GameSession;
@@ -18,9 +20,9 @@ import java.util.*;
 public final class GameSnapshotFactory {
     private GameSnapshotFactory() {}
 
-    public static PlayerHandResultResponse createPlayerHandResult(String playerId, PlayerMat playerMat, List<CardType> hand) {
-        return new PlayerHandResultResponse(playerId, hand, playerMat.getDrawPileSize(), playerMat.getDiscardPileSize(),
-                new ArrayList<>(playerMat.getLockedRegisters()), playerMat.isLockedIn());
+    public static PlayerHandResultResponse createPlayerHandResult(String playerId, PlayerMat playerMat, List<Card> hand) {
+        return new PlayerHandResultResponse(playerId, Card.typesOf(hand), playerMat.getDrawPileSize(), playerMat.getDiscardPileSize(),
+                Card.typesOf(playerMat.getLockedRegisters()), playerMat.isLockedIn());
     }
 
     public static GameStateResultResponse createGameStateResult(UUID gameId, GameSession session) {
@@ -54,12 +56,16 @@ public final class GameSnapshotFactory {
         if (round == null) return List.of();
         return round.getPlayersAwaitingChoice().stream()
                 .map(robot -> {
-                    CardType card = round.getCardAwaitingChoice(robot);
+                    if (round.isWaitingForRebootDirection(robot)) {
+                        return new PendingChoiceResultResponse(robot.getPlayerId(), round.getNextRegister(), null,
+                                List.of(), ChoiceKind.REBOOT_DIRECTION, List.of(Direction.values()));
+                    }
+                    Card card = round.getCardAwaitingChoice(robot);
                     return new PendingChoiceResultResponse(
                             robot.getPlayerId(),
                             round.getNextRegister(),
-                            card,
-                            RoundResolution.CHOICES.get(card));
+                            card.type(),
+                            Card.typesOf(RoundResolution.CHOICES.get(card)));
                 })
                 .toList();
     }

@@ -12,6 +12,7 @@ import org.springframework.boot.jpa.EntityManagerFactoryBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
+import java.util.Map;
 
 @Configuration
 @EnableJpaRepositories(
@@ -35,6 +36,7 @@ public class GameDatabaseConfig {
                 .dataSource(dataSource)
                 .packages("com.groupd.roborally.game.entity")
                 .persistenceUnit("game")
+                .properties(Map.of("hibernate.hbm2ddl.auto", "none"))
                 .build();
     }
 

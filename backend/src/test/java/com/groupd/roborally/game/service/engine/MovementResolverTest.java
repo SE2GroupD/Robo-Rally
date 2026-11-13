@@ -6,7 +6,7 @@ import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.Position;
 import com.groupd.roborally.game.model.Conveyor;
 import com.groupd.roborally.game.model.Robot;
-import com.groupd.roborally.game.model.CardType;
+import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.game.model.ActivationStep;
 import com.groupd.roborally.game.model.Walls;
@@ -44,19 +44,19 @@ class MovementResolverTest {
     }
 
     /** Five registers: the given cards, padded with POWER_UP (which does nothing). */
-    private static List<CardType> createProgram(CardType... cards) {
-        List<CardType> list = new ArrayList<>(Arrays.asList(cards));
-        while (list.size() < 5) list.add(CardType.POWER_UP);
+    private static List<Card> createProgram(Card... cards) {
+        List<Card> list = new ArrayList<>(Arrays.asList(cards));
+        while (list.size() < 5) list.add(Card.POWER_UP);
         return list;
     }
 
-    private static Map<Robot, List<CardType>> programs(Robot... robots) {
-        Map<Robot, List<CardType>> map = new LinkedHashMap<>();
+    private static Map<Robot, List<Card>> programs(Robot... robots) {
+        Map<Robot, List<Card>> map = new LinkedHashMap<>();
         for (Robot r : robots) map.put(r, createProgram());
         return map;
     }
 
-    private List<Trace> run(GameMap board, Map<Robot, List<CardType>> programs) {
+    private List<Trace> run(GameMap board, Map<Robot, List<Card>> programs) {
         List<Trace> traces = new ArrayList<>();
         resolver.resolveRound(board, programs, (n, phase, cards) -> {
             Map<String, Position> positions = new HashMap<>();
@@ -99,8 +99,8 @@ class MovementResolverTest {
     @Test
     void verifyCardMovementIsFollowedByTheBeltInTheSameRegister() {
         Robot a = robot("A", 0, 0, Direction.EAST);
-        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
-        p.put(a, createProgram(CardType.MOVE_1));
+        Map<Robot, List<Card>> p = new LinkedHashMap<>();
+        p.put(a, createProgram(Card.MOVE_1));
         List<Trace> t = run(createBoard(6, 3, createConveyor(1, 0, Direction.EAST)), p);
         assertEquals(pos(1, 0), at(t, 1, ActivationStep.CARD, "A"));
         assertEquals(pos(2, 0), at(t, 1, ActivationStep.BELT, "A"));
@@ -127,13 +127,6 @@ class MovementResolverTest {
         Robot a = robot("A", 1, 0, Direction.NORTH);
         run(createBoard(6, 3, createConveyor(1, 0, Direction.EAST), createConveyor(2, 0, Direction.EAST)), programs(a));
         assertEquals(Direction.NORTH, a.getDirection());
-    }
-
-    @Test
-    void verifyBeltAtTheBoardEdgeLeavesTheRobotInPlace() {
-        Robot a = robot("A", 2, 0, Direction.EAST);
-        run(createBoard(3, 3, createConveyor(2, 0, Direction.EAST)), programs(a));
-        assertEquals(pos(2, 0), a.getPosition());
     }
 
     // ---- belt conflicts ----
@@ -186,21 +179,13 @@ class MovementResolverTest {
         assertEquals(pos(2, 1), a.getPosition()); // no panel on the next tile
     }
 
-    @Test
-    void pushPanelAtTheBoardEdgeLeavesTheRobotInPlace() {
-        Robot a = robot("A", 0, 0, Direction.EAST);
-        GameMap b = createBoard(3, 3, Tile.createPushPanelTile(0, 0, new PushPanel(Direction.NORTH, List.of(1, 2, 3, 4, 5))));
-        run(b, programs(a));
-        assertEquals(pos(0, 0), a.getPosition());
-    }
-
     // ---- AGAIN ----
 
     @Test
     void verifyAgainRepeatsThePreviousRegister() {
         Robot a = robot("A", 0, 0, Direction.EAST);
-        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
-        p.put(a, createProgram(CardType.MOVE_1, CardType.AGAIN));
+        Map<Robot, List<Card>> p = new LinkedHashMap<>();
+        p.put(a, createProgram(Card.MOVE_1, Card.AGAIN));
         run(createBoard(6, 1), p);
         assertEquals(pos(2, 0), a.getPosition());
     }
@@ -208,8 +193,8 @@ class MovementResolverTest {
     @Test
     void verifyAgainInTheFirstRegisterDoesNothing() {
         Robot a = robot("A", 0, 0, Direction.EAST);
-        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
-        p.put(a, createProgram(CardType.AGAIN, CardType.MOVE_1));
+        Map<Robot, List<Card>> p = new LinkedHashMap<>();
+        p.put(a, createProgram(Card.AGAIN, Card.MOVE_1));
         run(createBoard(6, 1), p);
         assertEquals(pos(1, 0), a.getPosition());
     }
@@ -248,16 +233,16 @@ class MovementResolverTest {
     @Test
     void verifyWallStopsCardMovementAndLosesTheRemainingSpaces() {
         Robot a = robot("A", 0, 0, Direction.EAST);
-        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
-        p.put(a, createProgram(CardType.MOVE_3));
+        Map<Robot, List<Card>> p = new LinkedHashMap<>();
+        p.put(a, createProgram(Card.MOVE_3));
         run(createBoard(6, 1, createWall(2, 0, false, true, false, false)), p);
         assertEquals(pos(2, 0), a.getPosition());
     }
 
     // ---- robot pushing ----
 
-    private Map<Robot, List<CardType>> moving(Robot mover, CardType card, Robot... others) {
-        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
+    private Map<Robot, List<Card>> moving(Robot mover, Card card, Robot... others) {
+        Map<Robot, List<Card>> p = new LinkedHashMap<>();
         p.put(mover, createProgram(card));
         for (Robot o : others) p.put(o, createProgram());
         return p;
@@ -267,7 +252,7 @@ class MovementResolverTest {
     void verifyMovingIntoARobotPushesIt() {
         Robot a = robot("A", 0, 0, Direction.EAST);
         Robot b = robot("B", 1, 0, Direction.NORTH);
-        run(createBoard(5, 1), moving(a, CardType.MOVE_1, b));
+        run(createBoard(5, 1), moving(a, Card.MOVE_1, b));
         assertEquals(pos(1, 0), a.getPosition());
         assertEquals(pos(2, 0), b.getPosition());
         assertEquals(Direction.NORTH, b.getDirection());
@@ -278,7 +263,7 @@ class MovementResolverTest {
         Robot a = robot("A", 0, 0, Direction.EAST);
         Robot b = robot("B", 1, 0, Direction.EAST);
         Robot c = robot("C", 2, 0, Direction.EAST);
-        run(createBoard(5, 1), moving(a, CardType.MOVE_1, b, c));
+        run(createBoard(5, 1), moving(a, Card.MOVE_1, b, c));
         assertEquals(pos(1, 0), a.getPosition());
         assertEquals(pos(2, 0), b.getPosition());
         assertEquals(pos(3, 0), c.getPosition());
@@ -288,7 +273,7 @@ class MovementResolverTest {
     void moveTwoPushesTheRobotTwoTiles() {
         Robot a = robot("A", 0, 0, Direction.EAST);
         Robot b = robot("B", 1, 0, Direction.EAST);
-        run(createBoard(5, 1), moving(a, CardType.MOVE_2, b));
+        run(createBoard(5, 1), moving(a, Card.MOVE_2, b));
         assertEquals(pos(2, 0), a.getPosition());
         assertEquals(pos(3, 0), b.getPosition());
     }
@@ -297,27 +282,16 @@ class MovementResolverTest {
     void pushingARobotIntoAWallMovesNobody() {
         Robot a = robot("A", 0, 0, Direction.EAST);
         Robot b = robot("B", 1, 0, Direction.EAST);
-        run(createBoard(5, 1, createWall(1, 0, false, true, false, false)), moving(a, CardType.MOVE_1, b));
+        run(createBoard(5, 1, createWall(1, 0, false, true, false, false)), moving(a, Card.MOVE_1, b));
         assertEquals(pos(0, 0), a.getPosition());
         assertEquals(pos(1, 0), b.getPosition());
-    }
-
-    @Test
-    void pushingAChainIntoTheBoardEdgeMovesNobody() {
-        Robot a = robot("A", 0, 0, Direction.EAST);
-        Robot b = robot("B", 1, 0, Direction.EAST);
-        Robot c = robot("C", 2, 0, Direction.EAST);
-        run(createBoard(3, 1), moving(a, CardType.MOVE_1, b, c));
-        assertEquals(pos(0, 0), a.getPosition());
-        assertEquals(pos(1, 0), b.getPosition());
-        assertEquals(pos(2, 0), c.getPosition());
     }
 
     @Test
     void verifyBackingUpPushesARobotBehind() {
         Robot a = robot("A", 2, 0, Direction.EAST);
         Robot b = robot("B", 1, 0, Direction.EAST);
-        run(createBoard(5, 1), moving(a, CardType.BACK_UP, b));
+        run(createBoard(5, 1), moving(a, Card.BACK_UP, b));
         assertEquals(pos(1, 0), a.getPosition());
         assertEquals(pos(0, 0), b.getPosition());
     }
@@ -325,7 +299,7 @@ class MovementResolverTest {
     // ---- priority antenna ----
 
     /** The robots' ids in the order they played their cards, per register. */
-    private Map<Integer, List<String>> turnOrder(GameMap b, Map<Robot, List<CardType>> programs) {
+    private Map<Integer, List<String>> turnOrder(GameMap b, Map<Robot, List<Card>> programs) {
         Map<Integer, List<String>> order = new HashMap<>();
         resolver.resolveRound(b, programs, (register, phase, cards) -> {
             if (phase == ActivationStep.CARD) {
@@ -342,9 +316,9 @@ class MovementResolverTest {
         Robot near = robot("near", 1, 2, Direction.EAST);   // 1 space away
         Robot far = robot("far", 2, 5, Direction.NORTH);    // 2 + 3 = 5 spaces away
 
-        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
-        p.put(far, createProgram(CardType.MOVE_2));   // listed first on purpose; ends on (2, 3), 3 spaces away
-        p.put(near, createProgram(CardType.MOVE_3));  // ends on (4, 2), 4 spaces away
+        Map<Robot, List<Card>> p = new LinkedHashMap<>();
+        p.put(far, createProgram(Card.MOVE_2));   // listed first on purpose; ends on (2, 3), 3 spaces away
+        p.put(near, createProgram(Card.MOVE_3));  // ends on (4, 2), 4 spaces away
 
         Map<Integer, List<String>> order = turnOrder(b, p);
 
@@ -357,9 +331,9 @@ class MovementResolverTest {
         Robot near = robot("near", 1, 2, Direction.EAST);
         Robot far = robot("far", 2, 5, Direction.NORTH);
 
-        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
-        p.put(far, createProgram(CardType.MOVE_2));
-        p.put(near, createProgram(CardType.MOVE_3));
+        Map<Robot, List<Card>> p = new LinkedHashMap<>();
+        p.put(far, createProgram(Card.MOVE_2));
+        p.put(near, createProgram(Card.MOVE_3));
 
         Map<Integer, List<String>> order = turnOrder(createBoard(6, 6), p);
 
@@ -370,8 +344,8 @@ class MovementResolverTest {
     @Test
     void verifyAMoveStopsInFrontOfTheAntenna() {
         Robot a = robot("A", 0, 0, Direction.EAST);
-        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
-        p.put(a, createProgram(CardType.MOVE_3));
+        Map<Robot, List<Card>> p = new LinkedHashMap<>();
+        p.put(a, createProgram(Card.MOVE_3));
 
         run(createBoard(5, 1, Tile.createAntenna(3, 0)), p);
 
@@ -382,8 +356,8 @@ class MovementResolverTest {
     void verifyARobotCannotBePushedIntoTheAntenna() {
         Robot pusher = robot("pusher", 1, 0, Direction.EAST);
         Robot pushed = robot("pushed", 2, 0, Direction.EAST);
-        Map<Robot, List<CardType>> p = new LinkedHashMap<>();
-        p.put(pusher, createProgram(CardType.MOVE_1));
+        Map<Robot, List<Card>> p = new LinkedHashMap<>();
+        p.put(pusher, createProgram(Card.MOVE_1));
         p.put(pushed, createProgram());
 
         run(createBoard(5, 1, Tile.createAntenna(3, 0)), p);

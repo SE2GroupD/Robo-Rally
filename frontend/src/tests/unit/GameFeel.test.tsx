@@ -214,6 +214,7 @@ describe('cards flying into registers', () => {
   });
 
   it('does nothing more once the registers are full or the screen is gone', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const { unmount } = render(<ProgrammingPhase roomId="room" round={1} />);
     await screen.findByRole('button', { name: 'Turn Left' });
     for (let slot = 1; slot <= 5; slot++) await userEvent.click(handCard(slot));
@@ -223,7 +224,8 @@ describe('cards flying into registers', () => {
     await nextFrame();
     expect(started).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
-    await userEvent.click(handCard(1));
+    // Unmount before the frame queued by the click can run.
+    fireEvent.click(handCard(1), { detail: 1 });
     unmount();
     await nextFrame();
     expect(started).toHaveLength(0);

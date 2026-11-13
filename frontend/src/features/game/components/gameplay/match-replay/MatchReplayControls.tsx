@@ -24,6 +24,7 @@ const PHASE_LABELS = {
   BELT: 'Conveyor belts',
   PUSH_PANEL: 'Push panels',
   GEAR: 'Gears and checkpoints',
+  BOARD_LASER: 'Board lasers',
 } as const;
 
 function PlayerIcon({ direction }: { direction: 'previous' | 'next' }) {

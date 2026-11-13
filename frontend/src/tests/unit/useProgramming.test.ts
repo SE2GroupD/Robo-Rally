@@ -83,6 +83,73 @@ it('moves cards from the hand into the first free register and back', async () =
   expect(result.current.registers[0]).toBeNull();
 });
 
+it('replaces an occupied register and keeps both occurrences of the same card distinct', async () => {
+  const cards = [...hand.cards];
+  cards[5] = 'MOVE_1';
+  vi.mocked(fetchPlayerHand).mockResolvedValue({ ...hand, cards });
+  const { result } = await dealt();
+  pick(result, 0, 1);
+
+  act(() => result.current.placeCardInRegister(5, 1));
+  expect(result.current.registers).toEqual(['MOVE_1', 'MOVE_1', null, null, null]);
+  expect(result.current.hand).toEqual([
+    null,
+    'MOVE_2',
+    'MOVE_3',
+    'TURN_LEFT',
+    'TURN_RIGHT',
+    null,
+    'BACK_UP',
+    'POWER_UP',
+    'AGAIN',
+  ]);
+
+  act(() => result.current.returnCardToHand(1));
+  expect(result.current.hand[5]).toBe('MOVE_1');
+  expect(result.current.hand[0]).toBeNull();
+  act(() => result.current.returnCardToHand(0));
+  expect(result.current.hand).toEqual(cards);
+});
+
+it('moves to an empty register and swaps complete card identities without touching the hand', async () => {
+  const cards = [...hand.cards];
+  cards[2] = 'MOVE_1';
+  vi.mocked(fetchPlayerHand).mockResolvedValue({ ...hand, cards });
+  const { result } = await dealt();
+  pick(result, 0, 1, 2);
+  const originalHand = result.current.hand;
+
+  act(() => result.current.moveRegisterCard(1, 4));
+  expect(result.current.registers).toEqual(['MOVE_1', null, 'MOVE_1', null, 'MOVE_2']);
+  act(() => result.current.moveRegisterCard(0, 2));
+  expect(result.current.hand).toBe(originalHand);
+  act(() => result.current.returnCardToHand(0));
+  expect(result.current.hand[2]).toBe('MOVE_1');
+  expect(result.current.hand[0]).toBeNull();
+  act(() => result.current.returnCardToHand(2));
+  expect(result.current.hand[0]).toBe('MOVE_1');
+  act(() => result.current.returnCardToHand(4));
+  expect(result.current.hand).toEqual(cards);
+});
+
+it('ignores invalid register moves', async () => {
+  const { result } = await dealt();
+  pick(result, 0, 1);
+  const originalHand = result.current.hand;
+  for (const [source, target] of [
+    [2, 0],
+    [-1, 0],
+    [0, 5],
+    [0, -1],
+    [0, 0],
+    [0, 1.5],
+  ]) {
+    act(() => result.current.moveRegisterCard(source, target));
+  }
+  expect(result.current.registers).toEqual(['MOVE_1', 'MOVE_2', null, null, null]);
+  expect(result.current.hand).toBe(originalHand);
+});
+
 it('ignores a sixth card and clears the whole program back into the hand', async () => {
   const { result } = await dealt();
   pick(result, 0, 1, 2, 3, 4, 5);
@@ -111,10 +178,13 @@ it('submits exactly five cards and then locks the program', async () => {
   expect(result.current.isLockedIn).toBe(true);
 
   // Nothing can change after locking in.
+  act(() => result.current.moveRegisterCard(0, 1));
+  act(() => result.current.placeCardInRegister(7, 0));
   act(() => result.current.returnCardToHand(0));
   act(() => result.current.clearProgram());
   await act(() => result.current.submitProgram());
   expect(result.current.registers[0]).toBe('MOVE_1');
+  expect(result.current.hand[7]).toBe('POWER_UP');
   expect(submitProgramRegister).toHaveBeenCalledTimes(1);
 });
 
@@ -131,6 +201,7 @@ it('blocks edits while a submission is in flight and recovers if it fails', asyn
     submission = result.current.submitProgram();
   });
   expect(result.current.isSubmitting).toBe(true);
+  act(() => result.current.moveRegisterCard(0, 1));
   act(() => result.current.returnCardToHand(0));
   pick(result, 5);
   await act(() => result.current.submitProgram());

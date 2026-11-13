@@ -12,6 +12,7 @@ import { ProgrammingPhase } from '../components/programming/ProgrammingPhase';
 import { RaceProgress } from '../components/gameplay/race-progress/RaceProgress';
 import { RoundStatus } from '../components/gameplay/RoundStatus';
 import { RoutineChoice } from '../components/gameplay/RoutineChoice';
+import { RebootChoice } from '../components/gameplay/RebootChoice';
 import { GameHeading } from '../components/gameplay/GameHeading';
 import { PhaseTrack } from '../components/gameplay/PhaseTrack';
 import { SoundToggle } from '../components/gameplay/SoundToggle';
@@ -90,7 +91,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   } = useGameState(room.gameId, started && !closed && !departedState, true);
   const replayOnlyState = departedState ?? (closed || unavailable ? (liveState?.matchReplay?.length ? liveState : null) : null);
   const state = replayOnlyState ?? liveState;
-  const { robots, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
+  const { robots, robotFx, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
   const liveCelebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const matchReplay = useMatchReplay(state?.matchReplay ?? EMPTY_MATCH_REPLAY);
   const replayFrame = matchReplay.active ? matchReplay.frame : null;
@@ -98,7 +99,15 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   const displayProgress = replayFrame?.checkpointProgress ?? progressState?.checkpointProgress ?? [];
   const displayPlayback =
     replayFrame?.phase && replayFrame.registerNumber
-      ? { registerNumber: replayFrame.registerNumber, phase: replayFrame.phase, cards: replayFrame.cards }
+      ? {
+          registerNumber: replayFrame.registerNumber,
+          phase: replayFrame.phase,
+          cards: replayFrame.cards,
+          replacements: replayFrame.replacements,
+          damage: replayFrame.damage,
+          rebooted: replayFrame.rebooted,
+          beams: replayFrame.beams,
+        }
       : playback;
   const celebrating = replayFrame ? new Set(replayFrame.checkpointEvents.map((event) => event.playerId)) : liveCelebrating;
   const showResultsRef = useRef<HTMLButtonElement>(null);
@@ -146,6 +155,10 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
       avatarId: playerAvatar(robot.playerId, room.players) ?? 1,
       hue: index * 60,
       playedCard: displayPlayback?.cards[robot.playerId],
+      replacementCard: displayPlayback?.replacements?.[robot.playerId],
+      damageTaken: displayPlayback?.damage?.[robot.playerId],
+      rebooted: displayPlayback?.rebooted?.includes(robot.playerId),
+      fx: matchReplay.active ? undefined : robotFx[robot.playerId],
       celebrating: celebrating.has(robot.playerId),
     };
   });
@@ -349,7 +362,17 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                 )
               }
               pendingAction={
-                myChoice && (
+                myChoice &&
+                (myChoice.kind === 'REBOOT_DIRECTION' ? (
+                  <RebootChoice
+                    key={`${state.round}/${myChoice.registerNumber}/reboot`}
+                    roomId={room.gameId}
+                    choice={myChoice}
+                    expectedRound={state.round}
+                    disabled={!synchronized}
+                    onSettled={refresh}
+                  />
+                ) : (
                   <RoutineChoice
                     key={`${state.round}/${myChoice.registerNumber}`}
                     roomId={room.gameId}
@@ -358,7 +381,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                     disabled={!synchronized}
                     onSettled={refresh}
                   />
-                )
+                ))
               }
               board={
                 <Map
@@ -369,6 +392,8 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                   robots={mapRobots}
                   currentPlayerId={room.playerId}
                   phase={displayPlayback?.phase}
+                  laserBeams={displayPlayback?.beams}
+                  beamKey={`${state.round}/${displayPlayback?.registerNumber}/${displayPlayback?.phase}/${matchReplay.active ? matchReplay.frameIndex : 'live'}`}
                   onShown={onBoardShown}
                   revealed={revealed}
                   nextCheckpoint={displayProgress.find((entry) => entry.playerId === room.playerId)?.nextCheckpoint}
