@@ -36,7 +36,7 @@ public class GameDatabaseConfig {
                 .dataSource(dataSource)
                 .packages("com.groupd.roborally.game.entity")
                 .persistenceUnit("game")
-                .properties(Map.of("hibernate.hbm2ddl.auto", "none"))
+                .properties(Map.of("hibernate.hbm2ddl.auto", "update"))
                 .build();
     }
 
