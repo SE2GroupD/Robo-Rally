@@ -109,6 +109,21 @@ it.each([
   expect(tile).toEqual(original);
 });
 
+it.each([
+  [0, 'NORTH', 'EAST'],
+  [90, 'EAST', 'SOUTH'],
+  [180, 'SOUTH', 'WEST'],
+  [270, 'WEST', 'NORTH'],
+] as const)('turns a laser and a reboot token with their board by %i degrees', (rotation, laser, token) => {
+  const result = rotateTiles(
+    [{ x: 1, y: 2, laser: { direction: 'NORTH', beams: 2 }, rebootToken: { direction: 'EAST' } }],
+    'game',
+    rotation,
+  )[0];
+  expect(result.laser).toEqual({ direction: laser, beams: 2 });
+  expect(result.rebootToken).toEqual({ direction: token });
+});
+
 it('rotates a square board using its own width', () => {
   expect(rotateTiles([{ x: 1, y: 2 }], 'game', 180)[0]).toMatchObject({ x: 8, y: 7 });
 });

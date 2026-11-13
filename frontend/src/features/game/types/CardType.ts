@@ -11,7 +11,4 @@ export type CardType =
   | 'AGAIN'
   | 'WEASEL_ROUTINE'
   | 'SANDBOX_ROUTINE'
-  | 'SPAM'
-  | 'WORM'
-  | 'VIRUS'
-  | 'TROJAN_HORSE';
+  | 'SPAM';

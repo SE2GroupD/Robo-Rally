@@ -61,5 +61,19 @@
       "y": 9,
       "number": 6
     }
+  ],
+  "rebootTokens": [
+    {
+      "boardId": "game-1",
+      "x": 1,
+      "y": 9,
+      "direction": "EAST"
+    },
+    {
+      "boardId": "game-2",
+      "x": 2,
+      "y": 0,
+      "direction": "WEST"
+    }
   ]
 }

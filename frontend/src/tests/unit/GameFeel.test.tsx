@@ -214,6 +214,7 @@ describe('cards flying into registers', () => {
   });
 
   it('does nothing more once the registers are full or the screen is gone', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const { unmount } = render(<ProgrammingPhase roomId="room" round={1} />);
     await screen.findByRole('button', { name: 'Turn Left' });
     for (let slot = 1; slot <= 5; slot++) await userEvent.click(handCard(slot));

@@ -50,13 +50,18 @@ public class GameController {
         return ResponseEntity.ok("Registers locked in successfully.");
     }
 
-    /** Answers an interactive card (Weasel or Sandbox Routine); the round carries on once nobody is left choosing. */
+    /**
+     * Answers what the round is waiting on: the action an interactive card (Weasel or Sandbox Routine) becomes
+     * ({@code choice}), or the facing of a rebooted robot ({@code direction}). The round carries on once nobody is left choosing.
+     */
     @PostMapping("/{roomId}/choice")
     public ResponseEntity<Void> choose(
             @PathVariable UUID roomId,
             @RequestBody ChooseActionRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        if (request.expectedRound() == null) {
+        if (request.direction() != null) {
+            gameService.chooseRebootDirection(roomId, jwt.getSubject(), request.direction(), request.expectedRound());
+        } else if (request.expectedRound() == null) {
             gameService.chooseAction(roomId, jwt.getSubject(), request.choice());
         } else {
             gameService.chooseAction(roomId, jwt.getSubject(), request.choice(), request.expectedRound());

@@ -10,6 +10,7 @@ interface MainMenuPageProps {
   onStartPlatform: () => void;
   onHostBattle: () => void;
   onJoinBattle: () => void;
+  onMatchHistory: () => void;
 }
 
 export function MainMenuPage({
@@ -19,6 +20,7 @@ export function MainMenuPage({
   onStartPlatform,
   onHostBattle,
   onJoinBattle,
+  onMatchHistory,
   username,
 }: MainMenuPageProps) {
   return (
@@ -38,6 +40,10 @@ export function MainMenuPage({
 
         <Button className="w-full" onClick={onJoinBattle} size="large" variant="secondary">
           Join Battle
+        </Button>
+
+        <Button className="w-full" onClick={onMatchHistory} size="large" variant="secondary">
+          Match History
         </Button>
       </div>
 

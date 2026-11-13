@@ -143,3 +143,121 @@ it('replays a round up to where it stopped for a choice, then the rest once it c
   expect(result.current.isReplaying).toBe(false);
   expect(result.current.programmingRound).toBe(2);
 });
+
+const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+const fallResolution = (extra: Record<string, unknown> = { fellX: 5, fellY: 1 }): TurnResolutionDto => ({
+  round: 1,
+  startingRobots: [{ playerId: 'A', x: 4, y: 1, direction: 'EAST' }],
+  steps: [
+    {
+      registerNumber: 1,
+      phases: [
+        {
+          phase: 'CARD',
+          robots: [{ playerId: 'A', card: 'MOVE_3', x: 1, y: 1, direction: 'EAST', damageTaken: 2, rebooted: true, ...extra }],
+        },
+      ],
+    },
+  ],
+});
+
+function replayFall(stepResolution: TurnResolutionDto) {
+  const far = { playerId: 'A', x: 4, y: 1, direction: 'EAST' as const };
+  const hook = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: { ...before, robots: [far] } } });
+  hook.rerender({
+    s: { ...before, round: 2, robots: [{ ...far, x: 1 }], lastResolution: stepResolution },
+  });
+  return hook;
+}
+
+it('slides a falling robot to the pit, drops it out of sight, then drops it in from above onto its reboot space', async () => {
+  const { result } = replayFall(fallResolution());
+
+  await tick(); // the replay starts, and the robot slides to the pit
+  expect(result.current.robots[0]).toMatchObject({ x: 5, y: 1 });
+  expect(result.current.playback).toMatchObject({ cards: { A: 'MOVE_3' }, damage: { A: 2 }, rebooted: ['A'] });
+  expect(result.current.robotFx).toEqual({});
+
+  await tick(); // it has reached the pit: it falls
+  expect(result.current.robotFx).toEqual({ A: 'falling' });
+  expect(result.current.robots[0]).toMatchObject({ x: 5, y: 1 });
+
+  await advance(700); // gone: it reappears on the reboot space, dropping in
+  expect(result.current.robotFx).toEqual({ A: 'dropping' });
+  expect(result.current.robots[0]).toMatchObject({ x: 1, y: 1 });
+
+  await advance(950);
+  expect(result.current.robotFx).toEqual({});
+  expect(result.current.isReplaying).toBe(false);
+  expect(result.current.playback).toBeNull();
+});
+
+it('still drops a rebooted robot in when the server did not say where it fell', async () => {
+  const { result } = replayFall(fallResolution({}));
+
+  await tick();
+  expect(result.current.robots[0]).toMatchObject({ x: 4, y: 1 }); // stays put until it falls
+  await tick();
+  expect(result.current.robotFx).toEqual({ A: 'falling' });
+  await advance(700);
+  expect(result.current.robots[0]).toMatchObject({ x: 1, y: 1 });
+  expect(result.current.robotFx).toEqual({ A: 'dropping' });
+  await advance(950);
+  expect(result.current.isReplaying).toBe(false);
+});
+
+it('shows each laser beam for a little longer than a normal step', async () => {
+  const beam = { x: 1, y: 0, direction: 'SOUTH' as const, endX: 1, endY: 1, beams: 1, hitPlayerId: 'A' };
+  const fired: TurnResolutionDto = {
+    round: 1,
+    startingRobots: [start],
+    steps: [
+      {
+        registerNumber: 2,
+        phases: [{ phase: 'BOARD_LASER', robots: [{ card: null, ...start, damageTaken: 1 }], beams: [beam] }],
+      },
+    ],
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: { ...before, round: 2, lastResolution: fired } });
+
+  await tick();
+  expect(result.current.playback).toMatchObject({ phase: 'BOARD_LASER', beams: [beam], damage: { A: 1 } });
+  await tick();
+  expect(result.current.isReplaying).toBe(true); // the beam is still burning
+  await advance(300);
+  expect(result.current.isReplaying).toBe(false);
+});
+
+it('reports the card played in place of a SPAM and the damage a board laser dealt', async () => {
+  const played: TurnResolutionDto = {
+    round: 1,
+    startingRobots: [start],
+    steps: [
+      {
+        registerNumber: 1,
+        phases: [
+          {
+            phase: 'CARD',
+            robots: [{ playerId: 'A', card: 'SPAM', replacement: 'MOVE_1', x: 2, y: 1, direction: 'EAST' }],
+          },
+          {
+            phase: 'BOARD_LASER',
+            robots: [{ playerId: 'A', card: null, x: 2, y: 1, direction: 'EAST', damageTaken: 1 }],
+          },
+        ],
+      },
+    ],
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: { ...before, round: 2, robots: [{ ...start, x: 2 }], lastResolution: played } });
+
+  await tick();
+  expect(result.current.playback).toMatchObject({ phase: 'CARD', cards: { A: 'SPAM' }, replacements: { A: 'MOVE_1' } });
+  await tick();
+  expect(result.current.playback).toMatchObject({ phase: 'BOARD_LASER', damage: { A: 1 } });
+  await tick();
+
+  expect(result.current.isReplaying).toBe(false);
+});

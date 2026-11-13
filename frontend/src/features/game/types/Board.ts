@@ -27,4 +27,8 @@ export type TileData = {
   gear?: 'CLOCKWISE' | 'COUNTERCLOCKWISE' | 'COUNTER_CLOCKWISE';
   conveyor?: { direction: Direction; isExpress?: boolean };
   pushPanel?: { direction: Direction; activeRegisters: number[] };
+  /** A board laser: fires from this tile in `direction`, `beams` damage cards per hit. */
+  laser?: { direction: Direction; beams: number };
+  /** A reboot token of the course; the arrow is the way an occupant is pushed off it. */
+  rebootToken?: { direction: Direction };
 };

@@ -43,7 +43,7 @@ export function RoutineChoice({ roomId, choice, expectedRound, disabled = false,
   const [picked, setPicked] = useState<CardType | null>(null);
   const [error, setError] = useState('');
   const pending = useRef(false);
-  const routine = ROUTINES[choice.card];
+  const routine = choice.card ? ROUTINES[choice.card] : undefined;
   // Seven Sandbox actions don't fit beside the text like three Weasel turns, so they go below it, smaller.
   const isCompact = choice.options.length > 3;
 
@@ -62,6 +62,9 @@ export function RoutineChoice({ roomId, choice, expectedRound, disabled = false,
       onSettled?.();
     }
   };
+
+  // A choice for something else (e.g. a reboot facing) has its own panel; draw nothing rather than crash.
+  if (!routine) return null;
 
   const actions = (
     <div className={cn('flex shrink-0', isCompact ? 'gap-2' : 'gap-3')}>

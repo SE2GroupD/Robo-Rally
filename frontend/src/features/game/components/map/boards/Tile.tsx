@@ -8,6 +8,8 @@ import { SpawnPoint } from '../objects/SpawnPoint';
 import { PushPanel } from '../objects/PushPanel';
 import { Antenna } from '../objects/Antenna';
 import { Walls } from '../objects/Walls';
+import { Laser } from '../objects/Laser.tsx';
+import { RebootToken } from '../objects/RebootToken.tsx';
 
 const getRotationDegrees = (dir: Direction): number => {
   switch (dir) {
@@ -41,6 +43,8 @@ export function Tile({ tile }: TileProps) {
       {tile.gear && <Gear rotation={tile.gear} />}
       {tile.conveyor && <Conveyor {...tile.conveyor} />}
       {tile.pushPanel && <PushPanel {...tile.pushPanel} />}
+      {tile.rebootToken && <RebootToken {...tile.rebootToken} />}
+      {tile.laser && <Laser {...tile.laser} />}
 
       <div className="relative z-30 flex h-full w-full items-center justify-center">
         {tile.robot ? (

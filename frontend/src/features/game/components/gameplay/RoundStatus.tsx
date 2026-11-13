@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
 import { cn } from '../../../../utils/cn';
 import type { JoinedRoom } from '../../api/roomApi';
-import type { BoardStateDto, ResolutionPhase } from '../../types/GameStateDto';
-import type { Playback } from '../../hooks/useGameReplay';
+import type { BoardStateDto, PendingChoiceDto, ResolutionPhase } from '../../types/GameStateDto';
+import type { Playback } from '../../hooks/useGameReplay.ts';
 
 const PHASE_LABELS: Record<ResolutionPhase, string> = {
   CARD: 'Cards',
   EXPRESS_BELT: 'Express belts',
   BELT: 'Belts',
   PUSH_PANEL: 'Push panels',
+  GEAR: 'Gears',
+  BOARD_LASER: 'Board lasers',
 };
 
 // What the round asks of a player holding each interactive card.
@@ -16,6 +18,13 @@ const CHOICE_PROMPTS: Record<string, { yours: string; theirs: string }> = {
   WEASEL_ROUTINE: { yours: 'Choose your Weasel Routine turn', theirs: 'to pick a turn' },
   SANDBOX_ROUTINE: { yours: 'Choose your Sandbox Routine action', theirs: 'to pick an action' },
 };
+const REBOOT_PROMPT = { yours: 'Choose which way your robot faces', theirs: 'to pick a facing after a reboot' };
+const GENERIC_PROMPT = { yours: 'Make your choice', theirs: 'to choose' };
+
+function promptFor(choice: PendingChoiceDto) {
+  if (choice.kind === 'REBOOT_DIRECTION') return REBOOT_PROMPT;
+  return (choice.card && CHOICE_PROMPTS[choice.card]) || GENERIC_PROMPT;
+}
 
 interface RoundStatusProps {
   state: BoardStateDto;
@@ -64,7 +73,7 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying, play
         Resolving moves…
         {playback && (
           <span className="font-bold text-text-light">
-            Register {playback.registerNumber} · {PHASE_LABELS[playback.phase]}
+            Register {playback.registerNumber} · {PHASE_LABELS[playback.phase] ?? playback.phase}
           </span>
         )}
       </StatusPill>
@@ -82,8 +91,10 @@ export function RoundStatus({ state, players, currentPlayerId, isReplaying, play
   if (state.pendingChoices.length > 0) {
     const choosing = players.filter((player) => state.pendingChoices.some((choice) => choice.playerId === player.playerId));
     const isYourChoice = choosing.some((player) => player.playerId === currentPlayerId);
-    // Robots take their turns one at a time, so the round only ever waits on one card.
-    const prompt = CHOICE_PROMPTS[state.pendingChoices[0].card];
+    // Show the prompt for this player's own choice; otherwise for the first one the round waits on.
+    const prompt = promptFor(
+      state.pendingChoices.find((choice) => choice.playerId === currentPlayerId) ?? state.pendingChoices[0],
+    );
     return (
       <StatusPill tone={isYourChoice ? 'act' : 'wait'}>
         <RoundLabel round={state.round} />

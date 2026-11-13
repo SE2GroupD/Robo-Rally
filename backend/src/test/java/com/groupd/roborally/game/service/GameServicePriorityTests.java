@@ -12,6 +12,7 @@ import com.groupd.roborally.room.service.RoomService;
 
 import com.groupd.roborally.game.dto.response.AntennaResultResponse;
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
+import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.RobotActionSnapshot;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
@@ -52,8 +53,8 @@ class GameServicePriorityTests {
         GameSession session = new GameSession(new GameMap(8, 8, List.of(Tile.createAntenna(0, 4)), List.of()));
         session.addPlayer("host", new Position(1, 7), Direction.EAST);   // joined first, 1 + 3 = 4 spaces away
         session.addPlayer("guest", new Position(1, 5), Direction.EAST);  // joined second, 1 + 1 = 2 spaces away
-        session.getPlayerMat("host").getCurrentHand().addAll(moveOne.registers());
-        session.getPlayerMat("guest").getCurrentHand().addAll(moveOne.registers());
+        session.getPlayerMat("host").getCurrentHand().addAll(Card.allOf(moveOne.registers()));
+        session.getPlayerMat("guest").getCurrentHand().addAll(Card.allOf(moveOne.registers()));
 
         games = new GameApplicationService(rooms, org.mockito.Mockito.mock(GameEventPublisher.class), new InMemoryGameSessionRepository(), new GameEngine(), COORDINATOR);
         ((GameSessionRepository) ReflectionTestUtils.getField(games, "sessionRepository")).save(gameId, session);

@@ -22,14 +22,14 @@ class RoundResolutionTests {
     private final Robot weasel = new Robot("weasel", new Position(1, 1), Direction.EAST);
     private final Robot other = new Robot("other", new Position(1, 4), Direction.EAST);
 
-    private RoundResolution round(List<CardType> weaselProgram, List<CardType> otherProgram) {
-        Map<Robot, List<CardType>> programmed = new LinkedHashMap<>();
+    private RoundResolution round(List<Card> weaselProgram, List<Card> otherProgram) {
+        Map<Robot, List<Card>> programmed = new LinkedHashMap<>();
         programmed.put(weasel, weaselProgram);
         programmed.put(other, otherProgram);
         return new RoundResolution(programmed);
     }
 
-    private static List<CardType> createProgram(CardType... cards) {
+    private static List<Card> createProgram(Card... cards) {
         return List.of(cards);
     }
 
@@ -40,8 +40,8 @@ class RoundResolutionTests {
     @Test
     void verifyTheRoundStopsBeforeTheWeaselRegisterAndCarriesOnWithTheChosenTurn() {
         RoundResolution round = round(
-                createProgram(CardType.MOVE_1, CardType.WEASEL_ROUTINE, CardType.MOVE_1, CardType.AGAIN, CardType.POWER_UP),
-                createProgram(CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.POWER_UP, CardType.POWER_UP));
+                createProgram(Card.MOVE_1, Card.WEASEL_ROUTINE, Card.MOVE_1, Card.AGAIN, Card.POWER_UP),
+                createProgram(Card.MOVE_1, Card.MOVE_1, Card.MOVE_1, Card.POWER_UP, Card.POWER_UP));
 
         advance(round);
 
@@ -52,7 +52,7 @@ class RoundResolutionTests {
         assertEquals(new Position(2, 1), weasel.getPosition());
         assertEquals(new Position(2, 4), other.getPosition());
 
-        round.choose(weasel, CardType.TURN_RIGHT);
+        round.choose(weasel, Card.TURN_RIGHT);
         assertTrue(round.getPlayersAwaitingChoice().isEmpty());
         advance(round);
 
@@ -67,11 +67,11 @@ class RoundResolutionTests {
     @Test
     void verifyAgainRightAfterAWeaselRepeatsTheChosenTurn() {
         RoundResolution round = round(
-                createProgram(CardType.WEASEL_ROUTINE, CardType.AGAIN),
-                createProgram(CardType.POWER_UP));
+                createProgram(Card.WEASEL_ROUTINE, Card.AGAIN),
+                createProgram(Card.POWER_UP));
 
         advance(round);
-        round.choose(weasel, CardType.U_TURN);
+        round.choose(weasel, Card.U_TURN);
         advance(round);
 
         assertTrue(round.isFinished());
@@ -81,11 +81,11 @@ class RoundResolutionTests {
     @Test
     void verifyRobotsAheadInPriorityPlayFirstAndThoseBehindWaitForTheChoice() {
         // `other` comes first in priority order, so it plays before the stop.
-        Map<Robot, List<CardType>> programmed = new LinkedHashMap<>();
-        programmed.put(other, createProgram(CardType.MOVE_1));
-        programmed.put(weasel, createProgram(CardType.WEASEL_ROUTINE));
+        Map<Robot, List<Card>> programmed = new LinkedHashMap<>();
+        programmed.put(other, createProgram(Card.MOVE_1));
+        programmed.put(weasel, createProgram(Card.WEASEL_ROUTINE));
         Robot behind = new Robot("behind", new Position(4, 1), Direction.EAST);
-        programmed.put(behind, createProgram(CardType.MOVE_1));
+        programmed.put(behind, createProgram(Card.MOVE_1));
         RoundResolution round = new RoundResolution(programmed);
         List<String> phases = new ArrayList<>();
         MovementResolver.RegisterCallback record = (register, phase, played) ->
@@ -98,7 +98,7 @@ class RoundResolutionTests {
         assertEquals(new Position(4, 1), behind.getPosition());
         assertEquals(List.of("CARD [other]"), phases);
 
-        round.choose(weasel, CardType.TURN_LEFT);
+        round.choose(weasel, Card.TURN_LEFT);
         resolver.advance(openBoard, round, record, () -> true);
 
         assertEquals(Direction.NORTH, weasel.getDirection());
@@ -109,11 +109,11 @@ class RoundResolutionTests {
     @Test
     void verifyTwoWeaselsInOneRegisterAreAskedOneAfterTheOther() {
         RoundResolution round = round(
-                createProgram(CardType.WEASEL_ROUTINE), createProgram(CardType.WEASEL_ROUTINE));
+                createProgram(Card.WEASEL_ROUTINE), createProgram(Card.WEASEL_ROUTINE));
 
         advance(round);
         assertEquals(List.of(weasel), round.getPlayersAwaitingChoice());
-        round.choose(weasel, CardType.TURN_RIGHT);
+        round.choose(weasel, Card.TURN_RIGHT);
         advance(round);
 
         assertEquals(List.of(other), round.getPlayersAwaitingChoice());
@@ -123,9 +123,9 @@ class RoundResolutionTests {
 
     @Test
     void verifySomeoneAheadLeavingDuringTheStopDoesNotSkipAnyone() {
-        Map<Robot, List<CardType>> programmed = new LinkedHashMap<>();
-        programmed.put(other, createProgram(CardType.MOVE_1));
-        programmed.put(weasel, createProgram(CardType.WEASEL_ROUTINE));
+        Map<Robot, List<Card>> programmed = new LinkedHashMap<>();
+        programmed.put(other, createProgram(Card.MOVE_1));
+        programmed.put(weasel, createProgram(Card.WEASEL_ROUTINE));
         RoundResolution round = new RoundResolution(programmed);
         advance(round);
 
@@ -137,12 +137,12 @@ class RoundResolutionTests {
 
     @Test
     void verifyOnlyAWaitingPlayerCanChooseAndOnlyATurn() {
-        RoundResolution round = round(createProgram(CardType.WEASEL_ROUTINE), createProgram(CardType.POWER_UP));
+        RoundResolution round = round(createProgram(Card.WEASEL_ROUTINE), createProgram(Card.POWER_UP));
         advance(round);
 
-        var notWaiting = assertThrows(IllegalStateException.class, () -> round.choose(other, CardType.TURN_LEFT));
+        var notWaiting = assertThrows(IllegalStateException.class, () -> round.choose(other, Card.TURN_LEFT));
         assertEquals("There is no choice to make right now.", notWaiting.getMessage());
-        var notATurn = assertThrows(IllegalArgumentException.class, () -> round.choose(weasel, CardType.MOVE_3));
+        var notATurn = assertThrows(IllegalArgumentException.class, () -> round.choose(weasel, Card.MOVE_3));
         assertEquals("WEASEL_ROUTINE can only become one of [TURN_LEFT, TURN_RIGHT, U_TURN].", notATurn.getMessage());
         assertThrows(IllegalArgumentException.class, () -> round.choose(weasel, null));
         assertEquals(List.of(weasel), round.getPlayersAwaitingChoice());
@@ -151,18 +151,18 @@ class RoundResolutionTests {
     @Test
     void verifyASandboxRoutineWaitsForItsPlayerAndPerformsAnyOfItsSevenActions() {
         RoundResolution round = round(
-                createProgram(CardType.POWER_UP, CardType.SANDBOX_ROUTINE, CardType.AGAIN),
-                createProgram(CardType.POWER_UP, CardType.MOVE_1, CardType.POWER_UP));
+                createProgram(Card.POWER_UP, Card.SANDBOX_ROUTINE, Card.AGAIN),
+                createProgram(Card.POWER_UP, Card.MOVE_1, Card.POWER_UP));
 
         advance(round);
         assertEquals(List.of(weasel), round.getPlayersAwaitingChoice());
-        assertEquals(CardType.SANDBOX_ROUTINE, round.getCardAwaitingChoice(weasel));
+        assertEquals(Card.SANDBOX_ROUTINE, round.getCardAwaitingChoice(weasel));
         assertEquals(new Position(1, 1), weasel.getPosition());
 
-        var notAnAction = assertThrows(IllegalArgumentException.class, () -> round.choose(weasel, CardType.POWER_UP));
+        var notAnAction = assertThrows(IllegalArgumentException.class, () -> round.choose(weasel, Card.POWER_UP));
         assertEquals("SANDBOX_ROUTINE can only become one of "
                 + "[MOVE_1, MOVE_2, MOVE_3, BACK_UP, TURN_LEFT, TURN_RIGHT, U_TURN].", notAnAction.getMessage());
-        round.choose(weasel, CardType.MOVE_2);
+        round.choose(weasel, Card.MOVE_2);
         advance(round);
 
         // MOVE_2, then AGAIN repeats the chosen move.
@@ -173,10 +173,10 @@ class RoundResolutionTests {
 
     @Test
     void verifyASandboxRoutineCanBackUp() {
-        RoundResolution round = round(createProgram(CardType.SANDBOX_ROUTINE), createProgram(CardType.POWER_UP));
+        RoundResolution round = round(createProgram(Card.SANDBOX_ROUTINE), createProgram(Card.POWER_UP));
 
         advance(round);
-        round.choose(weasel, CardType.BACK_UP);
+        round.choose(weasel, Card.BACK_UP);
         advance(round);
 
         assertEquals(new Position(0, 1), weasel.getPosition());
@@ -185,7 +185,7 @@ class RoundResolutionTests {
 
     @Test
     void verifyResolvingAWholeRoundAtOnceRefusesARoundThatNeedsAChoice() {
-        Map<Robot, List<CardType>> programmed = Map.of(weasel, createProgram(CardType.MOVE_1, CardType.WEASEL_ROUTINE));
+        Map<Robot, List<Card>> programmed = Map.of(weasel, createProgram(Card.MOVE_1, Card.WEASEL_ROUTINE));
 
         var error = assertThrows(IllegalStateException.class, () -> resolver.resolveRound(openBoard, programmed, null));
 
@@ -195,7 +195,7 @@ class RoundResolutionTests {
 
     @Test
     void verifyAPlayerWhoLeavesIsNoLongerWaitedOnOrMoved() {
-        RoundResolution round = round(createProgram(CardType.WEASEL_ROUTINE), createProgram(CardType.MOVE_1));
+        RoundResolution round = round(createProgram(Card.WEASEL_ROUTINE), createProgram(Card.MOVE_1));
         advance(round);
 
         round.removeRobot(weasel);
@@ -209,7 +209,7 @@ class RoundResolutionTests {
     @Test
     void verifyAFinishedRoundWaitsOnNobody() {
         RoundResolution round = round(
-                createProgram(CardType.POWER_UP, CardType.WEASEL_ROUTINE), createProgram(CardType.POWER_UP));
+                createProgram(Card.POWER_UP, Card.WEASEL_ROUTINE), createProgram(Card.POWER_UP));
 
         resolver.advance(openBoard, round, null, () -> false);
 
@@ -222,18 +222,18 @@ class RoundResolutionTests {
 
     @Test
     void verifyTheTurnOrderCanBeChangedBeforeAnyoneHasPlayed() {
-        RoundResolution round = round(createProgram(CardType.MOVE_1), createProgram(CardType.MOVE_2));
+        RoundResolution round = round(createProgram(Card.MOVE_1), createProgram(Card.MOVE_2));
         assertEquals(weasel, round.getCurrentRobot());
 
         round.setTurnOrder(List.of(other, weasel));
 
         assertEquals(other, round.getCurrentRobot());
-        assertEquals(createProgram(CardType.MOVE_2), round.getProgrammed().get(other)); // cards stay with their robot
+        assertEquals(createProgram(Card.MOVE_2), round.getProgrammed().get(other)); // cards stay with their robot
     }
 
     @Test
     void verifyTheTurnOrderCannotChangeOnceSomeoneHasPlayedThisRegister() {
-        RoundResolution round = round(createProgram(CardType.MOVE_1), createProgram(CardType.MOVE_1));
+        RoundResolution round = round(createProgram(Card.MOVE_1), createProgram(Card.MOVE_1));
         round.finishRobotTurn();
 
         assertFalse(round.isAtRegisterStart());
@@ -242,7 +242,7 @@ class RoundResolutionTests {
 
     @Test
     void verifyTheNewOrderMustHoldExactlyTheRobotsInTheRound() {
-        RoundResolution round = round(createProgram(CardType.MOVE_1), createProgram(CardType.MOVE_1));
+        RoundResolution round = round(createProgram(Card.MOVE_1), createProgram(Card.MOVE_1));
         Robot stranger = new Robot("stranger", new Position(0, 0), Direction.EAST);
 
         assertThrows(IllegalArgumentException.class, () -> round.setTurnOrder(List.of(weasel)));
@@ -256,9 +256,9 @@ class RoundResolutionTests {
         GameMap board = new GameMap(8, 6, List.of(Tile.createAntenna(0, 2)), List.of());
         Robot near = new Robot("near", new Position(1, 2), Direction.EAST);
         Robot chooser = new Robot("chooser", new Position(2, 3), Direction.EAST);
-        Map<Robot, List<CardType>> programmed = new LinkedHashMap<>();
-        programmed.put(chooser, createProgram(CardType.WEASEL_ROUTINE));
-        programmed.put(near, createProgram(CardType.MOVE_3));
+        Map<Robot, List<Card>> programmed = new LinkedHashMap<>();
+        programmed.put(chooser, createProgram(Card.WEASEL_ROUTINE));
+        programmed.put(near, createProgram(Card.MOVE_3));
         RoundResolution round = new RoundResolution(programmed);
 
         resolver.advance(board, round, null, () -> true);
@@ -267,7 +267,7 @@ class RoundResolutionTests {
         assertEquals(List.of(chooser), round.getPlayersAwaitingChoice());
         assertEquals(new Position(4, 2), near.getPosition());
 
-        round.choose(chooser, CardType.TURN_RIGHT);
+        round.choose(chooser, Card.TURN_RIGHT);
         resolver.advance(board, round, null, () -> true);
 
         // Re-sorting on resume would have handed the turn back to near (moving it again) and skipped chooser.

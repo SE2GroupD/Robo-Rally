@@ -42,6 +42,8 @@ export function rotateTiles(tiles: TileData[], kind: BoardKind, rotation: BoardR
       walls,
       conveyor: tile.conveyor && { ...tile.conveyor, direction: rotateDirection(tile.conveyor.direction, rotation) },
       pushPanel: tile.pushPanel && { ...tile.pushPanel, direction: rotateDirection(tile.pushPanel.direction, rotation) },
+      laser: tile.laser && { ...tile.laser, direction: rotateDirection(tile.laser.direction, rotation) },
+      rebootToken: tile.rebootToken && { ...tile.rebootToken, direction: rotateDirection(tile.rebootToken.direction, rotation) },
       robot: tile.robot && { ...tile.robot, direction: rotateDirection(tile.robot.direction, rotation) },
     };
   });
