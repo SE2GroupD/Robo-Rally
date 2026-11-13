@@ -2,6 +2,20 @@
 
 See [Backend Architecture and Refactoring Guide](ARCHITECTURE.md) for responsibilities, package structure and the migration checklist.
 
+## US49 match history database setup
+
+The game database account used by the backend needs data access, but not schema-creation rights. Before deploying US49, connect to the **same game database** named in `SPRING_DATASOURCE_GAME_URL` as its schema owner and run `src/main/resources/db/schema-history.sql` with `psql -v ON_ERROR_STOP=1 -f ...`. From the repository root, the script path is `backend/src/main/resources/db/schema-history.sql`. It creates `public.matches`, `public.match_players`, and their indexes. The backend does not run this script or Hibernate DDL for the game persistence unit at startup.
+
+As the schema owner, grant the runtime role (`GAME_DB_USER`) access after running the script, replacing `game_runtime_role` with the actual PostgreSQL role:
+
+```sql
+GRANT USAGE ON SCHEMA public TO game_runtime_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.matches, public.match_players TO game_runtime_role;
+GRANT USAGE, SELECT ON SEQUENCE public.match_players_id_seq TO game_runtime_role;
+```
+
+Verify with the runtime account that `SELECT COUNT(*) FROM public.matches` and `SELECT COUNT(*) FROM public.match_players` both succeed, then start the backend. A new match can be saved only after this one-time setup.
+
 # Backend map layout preview
 
 `GET /api/maps/default` returns a static board layout compatible with the frontend's `MapLayoutData`. It requires the existing bearer-token authentication. It does not require a room, create a game session, or change any live game.

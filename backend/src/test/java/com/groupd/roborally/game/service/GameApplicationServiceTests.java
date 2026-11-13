@@ -51,6 +51,30 @@ class GameApplicationServiceTests {
     private final GameApplicationService games = new GameApplicationService(rooms, publisher, sessionRepository, new GameEngine(), COORDINATOR);
 
     @Test
+    void failedHistoryWriteDoesNotMarkMatchRecordedAndNextStateChangeRetries() {
+        GameRoom room = createRoom(RoomStatus.STARTED,
+                new RoomPlayer("a", "A", 1), new RoomPlayer("b", "B", 2));
+        when(rooms.getRoomByGameId(gameId)).thenReturn(room);
+        MatchHistoryService history = mock(MatchHistoryService.class);
+        org.mockito.Mockito.doThrow(new IllegalStateException("database unavailable"))
+                .doNothing().when(history).recordMatch(org.mockito.ArgumentMatchers.eq(room),
+                        org.mockito.ArgumentMatchers.any(GameSession.class));
+        InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
+        GameApplicationService service = new GameApplicationService(
+                rooms, publisher, sessions, new GameEngine(), COORDINATOR, history);
+
+        service.getGameState(gameId, "a");
+        service.removePlayer(gameId, "b");
+        assertFalse(sessions.find(gameId).isHistoryRecorded());
+
+        service.markPlayerReady(gameId.toString(), "a", true);
+        assertTrue(sessions.find(gameId).isHistoryRecorded());
+        org.mockito.Mockito.verify(history, org.mockito.Mockito.times(2))
+                .recordMatch(org.mockito.ArgumentMatchers.eq(room),
+                        org.mockito.ArgumentMatchers.same(sessions.find(gameId)));
+    }
+
+    @Test
     void readyPublishesOnlyAfterSuccessfulUpdateOutsideSessionLock() {
         startedWith("player");
         when(rooms.getRoom(gameId, "outsider")).thenThrow(new IllegalStateException("not a member"));

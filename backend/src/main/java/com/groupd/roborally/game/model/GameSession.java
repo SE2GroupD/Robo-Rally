@@ -26,6 +26,7 @@ public class GameSession {
     private RoundResolution activeRound; // set while registers are being resolved
     private String winnerPlayerId;
     private boolean stopped; // too few players left to race
+    private boolean historyRecorded;
 
     public GameSession(GameMap gameMap) {
         this.gameMap = gameMap;
@@ -43,6 +44,8 @@ public class GameSession {
     public boolean isStopped() { return stopped; }
     /** The race cannot go on: it has a winner, or too few players are left. */
     public boolean isOver() { return hasWinner() || stopped; }
+    public boolean isHistoryRecorded() { return historyRecorded; }
+    public void markHistoryRecorded() { this.historyRecorded = true; }
 
     /** Ends the race without a winner because fewer than 2 players are left. */
     public void stop() {
