@@ -94,25 +94,9 @@ class GameControllerEndpointTests {
         @Test
         void verifyBoardStateIsReturnedForTheAuthenticatedPlayer() throws Exception {
                 when(service.getGameState(roomId, "player-1")).thenReturn(new GameStateResultResponse(
-                                roomId, // 1. gameId
-                                12, // 2. width
-                                10, // 3. height
-                                Collections.emptyList(), // 4. robots
-                                Collections.emptyList(), // 5. tiles
-                                3, // 6. round
-                                Collections.emptyList(), // 7. lockedInPlayerIds
-                                Collections.emptyList(), // 8. disconnectedPlayerIds
-                                Collections.emptyList(), // 9. checkpointProgress (THIS WAS MISSING)
-                                2, // 10. totalCheckpoints
-                                null, // 11. winner
-                                false, // 12. stopped
-                                null, // 13. lastResolution
-                                Collections.emptyList(), // 14. pendingChoices
-                                null, // 15. layout
-                                new AntennaResultResponse(0, 4, Direction.EAST), // 16. antenna
-                                1L, // 17. revision (Use 1L for long)
-                                Collections.emptyMap() // 18. readyPlayers
-                ));
+                                roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), List.of(), 2, null,
+                                false, null, List.of(), List.of(), null,
+                                new AntennaResultResponse(0, 4, Direction.EAST), 1L, java.util.Map.of()));
 
                 mvc.perform(get("/api/game/" + roomId + "/state"))
                                 .andExpect(status().isOk())

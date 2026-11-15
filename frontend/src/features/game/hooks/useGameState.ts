@@ -32,7 +32,7 @@ function isGameState(value: unknown, gameId: string): value is LiveGameState {
 }
 
 /** Subscribe → receipt → private snapshot → newer public updates. No healthy-state polling. */
-export function useGameState(gameId: string, enabled: boolean) {
+export function useGameState(gameId: string, enabled: boolean, preserveWhenDisabled = false) {
   const client = useGlobalSocket();
   const [view, setView] = useState(() => ({ connection: client, data: emptyView(gameId) }));
   const refreshRef = useRef<(() => void) | null>(null);
@@ -179,6 +179,9 @@ export function useGameState(gameId: string, enabled: boolean) {
     };
   }, [gameId, enabled, client]);
 
-  const visible = view.connection === client && view.data.gameId === gameId && enabled ? view.data : emptyView(gameId);
+  const visible =
+    view.connection === client && view.data.gameId === gameId && (enabled || preserveWhenDisabled)
+      ? view.data
+      : emptyView(gameId);
   return { ...visible, synchronized: visible.synchronized && !!client?.connected, refresh };
 }

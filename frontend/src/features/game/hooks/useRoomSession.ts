@@ -111,5 +111,17 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
       () => setError('Could not leave. Please try again.'),
     );
   }
-  return { room, error, closed, kicked, busy, runAction, setError, leave };
+  /** Leaves the server room but keeps the current screen mounted for a client-side replay. */
+  async function leaveWithoutRedirect() {
+    let left = false;
+    await runAction(
+      async () => {
+        await leaveRoom(room);
+        left = true;
+      },
+      () => setError('Could not leave. Please try again.'),
+    );
+    return left;
+  }
+  return { room, error, closed, kicked, busy, runAction, setError, leave, leaveWithoutRedirect };
 }

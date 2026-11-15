@@ -24,6 +24,7 @@ public class GameSession {
     private int round = 1;
     private long revision = 1;
     private RoundReplay lastResolution;
+    private final List<RoundReplay> replayHistory = new java.util.ArrayList<>();
     private RoundResolution activeRound; // set while registers are being resolved
     private String winnerPlayerId;
     private boolean stopped; // too few players left to race
@@ -33,46 +34,17 @@ public class GameSession {
         this.gameMap = gameMap;
     }
 
-    public GameMap getGameMap() {
-        return gameMap;
-    }
-
-    public int getRound() {
-        return round;
-    }
-
-    public long getRevision() {
-        return revision;
-    }
-
-    public void advanceRevision() {
-        revision++;
-    }
-
-    public Map<String, Boolean> getReadyPlayers() {
-        return Map.copyOf(readyPlayers);
-    }
-
-    public RoundReplay getLastResolution() {
-        return lastResolution;
-    }
-
-    public RoundResolution getActiveRound() {
-        return activeRound;
-    }
-
-    public String getWinnerPlayerId() {
-        return winnerPlayerId;
-    }
-
-    public boolean hasWinner() {
-        return winnerPlayerId != null;
-    }
-
-    public boolean isStopped() {
-        return stopped;
-    }
-
+    public GameMap getGameMap() { return gameMap; }
+    public int getRound() { return round; }
+    public long getRevision() { return revision; }
+    public void advanceRevision() { revision++; }
+    public Map<String, Boolean> getReadyPlayers() { return Map.copyOf(readyPlayers); }
+    public RoundReplay getLastResolution() { return lastResolution; }
+    public List<RoundReplay> getReplayHistory() { return List.copyOf(replayHistory); }
+    public RoundResolution getActiveRound() { return activeRound; }
+    public String getWinnerPlayerId() { return winnerPlayerId; }
+    public boolean hasWinner() { return winnerPlayerId != null; }
+    public boolean isStopped() { return stopped; }
     /** The race cannot go on: it has a winner, or too few players are left. */
     public boolean isOver() {
         return hasWinner() || stopped;
@@ -178,8 +150,11 @@ public class GameSession {
         return true;
     }
 
-    public void claimCheckpointsForRobots() {
-        robots.values().forEach(this::claimCheckpointIfNext);
+    public List<CheckpointEvent> claimCheckpointsForRobots() {
+        return robots.values().stream()
+                .filter(this::claimCheckpointIfNext)
+                .map(robot -> new CheckpointEvent(robot.getPlayerId(), getNextCheckpointFor(robot.getPlayerId()) - 1))
+                .toList();
     }
 
     public int getNextCheckpointFor(String playerId) {
@@ -212,6 +187,7 @@ public class GameSession {
         activeRound = null;
         readyPlayers.clear();
         lastResolution = resolution;
+        replayHistory.add(resolution);
         submittedRegisters.clear();
         round++;
     }

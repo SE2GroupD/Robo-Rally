@@ -6,6 +6,7 @@ import com.groupd.roborally.game.dto.response.RobotStateResponse;
 import com.groupd.roborally.game.dto.response.RegisterStepResponse;
 import com.groupd.roborally.game.dto.response.RobotStepResponse;
 import com.groupd.roborally.game.dto.response.RoundReplayResponse;
+import com.groupd.roborally.game.dto.response.CheckpointEventResponse;
 import com.groupd.roborally.game.model.RoundReplay;
 import com.groupd.roborally.game.model.RobotSnapshot;
 
@@ -27,6 +28,8 @@ public final class RoundReplayMapper {
                                         robot.card(), robot.x(), robot.y(), robot.direction(),
                                         robot.replacement(), robot.damageTaken(), robot.rebooted(),
                                         robot.fellX(), robot.fellY())).toList(),
+                                phase.checkpointEvents().stream().map(event -> new CheckpointEventResponse(
+                                        event.playerId(), event.checkpointNumber())).toList(),
                                 phase.beams().stream().map(beam -> new LaserBeamResponse(beam.x(), beam.y(), beam.direction(),
                                         beam.endX(), beam.endY(), beam.beams(), beam.hitPlayerId())).toList()))
                                 .toList())).toList());

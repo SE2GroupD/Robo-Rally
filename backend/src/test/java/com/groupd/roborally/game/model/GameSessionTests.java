@@ -105,6 +105,7 @@ class GameSessionTests {
 
         assertEquals(2, session.getRound());
         assertSame(resolution, session.getLastResolution());
+        assertEquals(List.of(resolution), session.getReplayHistory());
         assertFalse(session.haveAllPlayersSubmitted());
         assertTrue(session.buildResolutionInput().isEmpty());
     }

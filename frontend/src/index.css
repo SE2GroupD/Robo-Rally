@@ -53,8 +53,55 @@ body {
   animation: results-enter 220ms ease-out;
 }
 
+@keyframes replay-event-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: none;
+  }
+}
+
+.replay-event-enter {
+  animation: replay-event-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.replay-range {
+  min-height: 24px;
+}
+
+.replay-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.replay-range::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 2px solid var(--color-text-dark);
+  border-radius: 50%;
+  background: var(--color-hazard);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  appearance: none;
+}
+
+.replay-range:focus-visible {
+  outline: 2px solid var(--color-hazard);
+  outline-offset: 3px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .match-results-dialog[open] {
+    animation: none;
+  }
+
+  .replay-event-enter {
     animation: none;
   }
 }

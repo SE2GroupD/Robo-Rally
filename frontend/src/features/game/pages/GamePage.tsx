@@ -19,6 +19,8 @@ import { SoundToggle } from '../components/gameplay/SoundToggle';
 import { useCheckpointBursts } from '../hooks/useCheckpointBursts';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
+import { useMatchReplay } from '../hooks/useMatchReplay';
+import { MatchReplayControls } from '../components/gameplay/match-replay/MatchReplayControls';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
 import { KickedNotice } from '../components/room/kick-player/KickedNotice';
 import { KickPlayerDialog } from '../components/room/kick-player/KickPlayerDialog';
@@ -29,6 +31,7 @@ import { Navigate } from 'react-router-dom';
 import { Button } from '../../../foundation/components/button/Button';
 
 import type { JoinedRoom } from '../api/roomApi';
+import type { LiveGameState } from '../types/GameRecoveryResponse';
 
 interface GamePageProps {
   room: JoinedRoom | null;
@@ -42,6 +45,7 @@ interface GamePageProps {
 const REVEAL_TIMEOUT_MS = 10_000;
 /** How long "GO!" takes to fly away once the game is shown. */
 const INTRO_RELEASE_MS = 1000;
+const EMPTY_MATCH_REPLAY = [] as const;
 
 // Solo and multiplayer games share the same active-game view.
 export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageProps) {
@@ -71,26 +75,52 @@ export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageP
 
 function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: () => void }) {
   const session = useRoomSession({ initialRoom, onLeft });
-  const { room, busy, error, closed, kicked, leave } = session;
+  const { room, busy, error, closed, kicked, leave, leaveWithoutRedirect } = session;
+  const [departedState, setDepartedState] = useState<LiveGameState | null>(null);
   const kick = useKickPlayer(session);
   const [kickTargetId, setKickTargetId] = useState<string | null>(null);
   const kickTarget = room.players.find((player) => player.playerId === kickTargetId);
   const started = room.status === 'STARTED';
-  const { state, hand, synchronized, unavailable, refresh, error: gameError } = useGameState(room.gameId, started && !closed);
+  const {
+    state: liveState,
+    hand,
+    synchronized,
+    unavailable,
+    refresh,
+    error: gameError,
+  } = useGameState(room.gameId, started && !closed && !departedState, true);
+  const replayOnlyState = departedState ?? (closed || unavailable ? (liveState?.matchReplay?.length ? liveState : null) : null);
+  const state = replayOnlyState ?? liveState;
 
   useEffect(() => {
-    if (closed || unavailable || kicked) {
+    if (closed || unavailable || kicked || departedState) {
       localStorage.removeItem('roborally.activeRoom');
     }
-  }, [closed, unavailable, kicked]);
-
+  }, [closed, unavailable, kicked, departedState]);
   const { robots, robotFx, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
-  const celebrating = useCheckpointBursts(progressState?.checkpointProgress);
+  const liveCelebrating = useCheckpointBursts(progressState?.checkpointProgress);
+  const matchReplay = useMatchReplay(state?.matchReplay ?? EMPTY_MATCH_REPLAY);
+  const replayFrame = matchReplay.active ? matchReplay.frame : null;
+  const displayRobots = replayFrame?.robots ?? robots;
+  const displayProgress = replayFrame?.checkpointProgress ?? progressState?.checkpointProgress ?? [];
+  const displayPlayback =
+    replayFrame?.phase && replayFrame.registerNumber
+      ? {
+          registerNumber: replayFrame.registerNumber,
+          phase: replayFrame.phase,
+          cards: replayFrame.cards,
+          replacements: replayFrame.replacements,
+          damage: replayFrame.damage,
+          rebooted: replayFrame.rebooted,
+          beams: replayFrame.beams,
+        }
+      : playback;
+  const celebrating = replayFrame ? new Set(replayFrame.checkpointEvents.map((event) => event.playerId)) : liveCelebrating;
   const showResultsRef = useRef<HTMLButtonElement>(null);
   const results = useMatchResults(state, room.players, isReplaying);
 
   const { readinessState, sendReadyStatus } = useInGameSocket(
-    started && !closed ? room.gameId : undefined,
+    started && !closed && !replayOnlyState ? room.gameId : undefined,
     room.playerId,
     state?.round,
     state?.readyPlayers,
@@ -117,9 +147,10 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
 
   // Only once the replay has caught up, so the player sees the board as it is when deciding.
   // It replaces the (empty, locked) hand so the whole board stays in view.
-  const myChoice = isReplaying ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
+  const myChoice =
+    replayOnlyState || isReplaying ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
-  const mapRobots = robots.map((robot) => {
+  const mapRobots = displayRobots.map((robot) => {
     const index = Math.max(
       0,
       room.players.findIndex((player) => player.playerId === robot.playerId),
@@ -129,25 +160,34 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
       ...robot,
       avatarId: playerAvatar(robot.playerId, room.players) ?? 1,
       hue: index * 60,
-      playedCard: playback?.cards[robot.playerId],
-      replacementCard: playback?.replacements?.[robot.playerId],
-      damageTaken: playback?.damage?.[robot.playerId],
-      rebooted: playback?.rebooted?.includes(robot.playerId),
-      fx: robotFx[robot.playerId],
+      playedCard: displayPlayback?.cards[robot.playerId],
+      replacementCard: displayPlayback?.replacements?.[robot.playerId],
+      damageTaken: displayPlayback?.damage?.[robot.playerId],
+      rebooted: displayPlayback?.rebooted?.includes(robot.playerId),
+      fx: matchReplay.active ? undefined : robotFx[robot.playerId],
       celebrating: celebrating.has(robot.playerId),
     };
   });
 
-  const raceOver = Boolean(state?.winner || state?.stopped);
+  const raceOver = Boolean(state?.winner || state?.stopped || replayOnlyState);
   const isHost = room.playerId === room.hostPlayerId;
 
-  if (kicked)
+  async function leaveWithReplay() {
+    if (raceOver || !state?.matchReplay?.length) {
+      await leave();
+      return;
+    }
+    const replaySnapshot = state;
+    if (await leaveWithoutRedirect()) setDepartedState(replaySnapshot);
+  }
+
+  if (!replayOnlyState && kicked)
     return (
       <div className="flex flex-1 items-center justify-center p-4">
         <KickedNotice reason={kicked.reason} onLeft={onLeft} />
       </div>
     );
-  if (closed || unavailable) return <RoomUnavailable onLeft={onLeft} />;
+  if (!replayOnlyState && (closed || unavailable)) return <RoomUnavailable onLeft={onLeft} />;
   return (
     <>
       {!introGone && <BattleIntro ready={boardShown || waitedTooLong || Boolean(error || gameError)} onGo={reveal} />}
@@ -174,7 +214,30 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             {gameError || error}
           </p>
         )}
-        {state?.stopped && <GameStoppedDialog busy={busy} error={error} onLeave={leave} />}
+        {!replayOnlyState && state?.stopped && !matchReplay.active && (
+          <GameStoppedDialog
+            busy={busy}
+            error={error}
+            canReplay={matchReplay.frameCount > 0}
+            onWatchReplay={matchReplay.start}
+            onLeave={leave}
+          />
+        )}
+        {replayOnlyState && !matchReplay.active && (
+          <GameStoppedDialog
+            busy={false}
+            error=""
+            canReplay={matchReplay.frameCount > 0}
+            variant="replay-available"
+            description={
+              departedState
+                ? 'You left the room. Watch the completed rounds, or return to the main menu.'
+                : 'The room closed, but the completed rounds are still available to watch.'
+            }
+            onWatchReplay={matchReplay.start}
+            onLeave={onLeft}
+          />
+        )}
         {kickTarget && (
           <KickPlayerDialog
             player={kickTarget}
@@ -185,7 +248,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             }}
           />
         )}
-        {results.results && (
+        {!replayOnlyState && results.results && (
           <MatchResultsDialog
             results={results.results}
             currentPlayerId={room.playerId}
@@ -194,6 +257,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             error={error}
             returnFocusRef={showResultsRef}
             onDismiss={results.dismiss}
+            onWatchReplay={matchReplay.start}
             onLeave={leave}
           />
         )}
@@ -216,26 +280,36 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
               {state?.layout?.name}
             </p>
           </div>
-          {state && !raceOver && <PhaseTrack phase={isReplaying || state.pendingChoices.length > 0 ? 'activate' : 'program'} />}
+          {state && (!raceOver || matchReplay.active) && (
+            <PhaseTrack phase={isReplaying || matchReplay.active || state.pendingChoices.length > 0 ? 'activate' : 'program'} />
+          )}
           {state && (
             <div className="min-w-0 max-w-md">
               <RoundStatus
                 state={state}
                 players={room.players}
                 currentPlayerId={room.playerId}
-                isReplaying={isReplaying}
-                playback={playback}
+                isReplaying={isReplaying || matchReplay.active}
+                isMatchReplay={matchReplay.active}
+                replayRound={replayFrame?.round}
+                playback={displayPlayback}
               />
             </div>
           )}
-          {results.available && (
+          {!replayOnlyState && results.available && !matchReplay.active && (
             <Button ref={showResultsRef} size="small" className="shrink-0" disabled={busy} onClick={results.show}>
               Show results
             </Button>
           )}
           <SoundToggle />
-          <Button size="small" className="shrink-0" disabled={busy} onClick={leave} variant="secondary">
-            Leave Room
+          <Button
+            size="small"
+            className="shrink-0"
+            disabled={busy}
+            onClick={replayOnlyState ? onLeft : leaveWithReplay}
+            variant="secondary"
+          >
+            {replayOnlyState ? 'Back to Menu' : 'Leave Room'}
           </Button>
         </header>
         <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
@@ -249,10 +323,10 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             {state && (
               <RaceProgress
                 players={room.players}
-                progress={progressState?.checkpointProgress ?? []}
+                progress={displayProgress}
                 totalCheckpoints={progressState?.totalCheckpoints ?? state.totalCheckpoints}
                 currentPlayerId={room.playerId}
-                winnerId={progressState?.winner?.playerId}
+                winnerId={matchReplay.active ? undefined : progressState?.winner?.playerId}
                 lockedInPlayerIds={state.lockedInPlayerIds}
                 disconnectedPlayerIds={state.disconnectedPlayerIds ?? []}
                 readinessState={readinessState}
@@ -269,7 +343,25 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
               synchronized={synchronized}
               onSettled={refresh}
               onCardsLocked={() => sendReadyStatus(true)}
-              activeRegister={playback?.registerNumber}
+              activeRegister={displayPlayback?.registerNumber}
+              footer={
+                replayFrame && (
+                  <MatchReplayControls
+                    frame={replayFrame}
+                    frameIndex={matchReplay.frameIndex}
+                    frameCount={matchReplay.frameCount}
+                    playing={matchReplay.playing}
+                    speed={matchReplay.speed}
+                    players={room.players}
+                    onTogglePlaying={matchReplay.togglePlaying}
+                    onPrevious={matchReplay.previous}
+                    onNext={matchReplay.next}
+                    onSeek={matchReplay.seek}
+                    onSpeedChange={matchReplay.setSpeed}
+                    onExit={replayOnlyState ? onLeft : matchReplay.stop}
+                  />
+                )
+              }
               pendingAction={
                 myChoice &&
                 (myChoice.kind === 'REBOOT_DIRECTION' ? (
@@ -300,14 +392,12 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                   tiles={state.tiles.map(toTileData)}
                   robots={mapRobots}
                   currentPlayerId={room.playerId}
-                  phase={playback?.phase}
-                  laserBeams={playback?.beams}
-                  beamKey={`${state.round}/${playback?.registerNumber}/${playback?.phase}`}
+                  phase={displayPlayback?.phase}
+                  laserBeams={displayPlayback?.beams}
+                  beamKey={`${state.round}/${displayPlayback?.registerNumber}/${displayPlayback?.phase}/${matchReplay.active ? matchReplay.frameIndex : 'live'}`}
                   onShown={onBoardShown}
                   revealed={revealed}
-                  nextCheckpoint={
-                    progressState?.checkpointProgress.find((entry) => entry.playerId === room.playerId)?.nextCheckpoint
-                  }
+                  nextCheckpoint={displayProgress.find((entry) => entry.playerId === room.playerId)?.nextCheckpoint}
                 />
               }
             />

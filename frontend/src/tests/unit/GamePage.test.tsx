@@ -43,16 +43,19 @@ vi.mock('../../features/game/components/programming/ProgrammingPhase', () => ({
     round,
     board,
     pendingAction,
+    footer,
   }: {
     roomId: string;
     round: number | null;
     board?: ReactNode;
     pendingAction?: ReactNode;
+    footer?: ReactNode;
   }) => (
     <div>
       {board}
       {pendingAction}
       {`${roomId}/round-${round}`}
+      {footer}
     </div>
   ),
 }));
@@ -296,11 +299,88 @@ it('keeps the game open after a failed leave and allows retry', async () => {
   await waitFor(() => expect(onBack).toHaveBeenCalledOnce());
 });
 
+it('keeps completed rounds available as a read-only replay after the player leaves', async () => {
+  const user = userEvent.setup();
+  const room = {
+    ...host,
+    status: 'STARTED' as const,
+    players: [
+      { ...host.players[0], avatarId: 3 },
+      { playerId: 'guest', playerName: 'Guest', avatarId: 2 },
+    ],
+  };
+  const robot = { playerId: 'host-1', x: 1, y: 1, direction: 'NORTH' as const };
+  vi.mocked(fetchRoom).mockResolvedValue(room);
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    round: 2,
+    robots: [robot],
+    matchReplay: [
+      {
+        round: 1,
+        startingRobots: [robot],
+        steps: [
+          {
+            registerNumber: 1,
+            phases: [{ phase: 'CARD', robots: [{ ...robot, x: 2, card: 'MOVE_1' }] }],
+          },
+        ],
+      },
+    ],
+  });
+  vi.mocked(leaveRoom).mockResolvedValue(undefined);
+  const onBack = vi.fn();
+
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={onBack} />);
+  await user.click(await screen.findByRole('button', { name: 'Leave Room' }));
+
+  await waitFor(() => expect(leaveRoom).toHaveBeenCalledOnce());
+  expect(onBack).not.toHaveBeenCalled();
+  expect(await screen.findByRole('dialog', { name: 'Replay available' })).toBeInTheDocument();
+  expect(screen.queryByRole('contentinfo', { name: 'Match replay controls' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Watch replay' }));
+  expect(await screen.findByRole('contentinfo', { name: 'Match replay controls' })).toBeInTheDocument();
+  expect(screen.getAllByText('Round 1')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Back to Menu' })).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Exit replay' }));
+  expect(onBack).toHaveBeenCalledOnce();
+});
+
 it('shows room closure during a running game', async () => {
   vi.mocked(fetchRoom).mockRejectedValue(new RoomRequestError('gone', 404));
   render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
   expect(await screen.findByText('Room unavailable')).toBeInTheDocument();
   expect(screen.queryByText('Game board')).not.toBeInTheDocument();
+});
+
+it('offers the completed-round replay when another player closes the room', async () => {
+  const room = {
+    ...host,
+    status: 'STARTED' as const,
+    players: [
+      { ...host.players[0], avatarId: 3 },
+      { playerId: 'guest', playerName: 'Guest', avatarId: 2 },
+    ],
+  };
+  const robot = { playerId: 'host-1', x: 1, y: 1, direction: 'NORTH' as const };
+  vi.mocked(fetchRoom).mockResolvedValueOnce(room).mockRejectedValue(new RoomRequestError('The host left.', 404));
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    round: 2,
+    robots: [robot],
+    matchReplay: [{ round: 1, startingRobots: [robot], steps: [] }],
+  });
+  const onBack = vi.fn();
+
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={onBack} />);
+
+  expect(await screen.findByText('Game board')).toBeInTheDocument();
+  const replayChoice = await screen.findByRole('dialog', { name: 'Replay available' }, { timeout: 3500 });
+  expect(screen.queryByRole('contentinfo', { name: 'Match replay controls' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Room unavailable')).not.toBeInTheDocument();
+  await userEvent.click(within(replayChoice).getByRole('button', { name: 'Back to Menu' }));
+  expect(onBack).toHaveBeenCalledOnce();
 });
 
 it('waits for every register to replay before showing the winner', async () => {
