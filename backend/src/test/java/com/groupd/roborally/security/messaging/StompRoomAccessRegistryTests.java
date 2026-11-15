@@ -64,6 +64,18 @@ class StompRoomAccessRegistryTests {
     }
 
     @Test
+    void membersHearOfRoomClosureOnceThroughRoomUpdatedOnly() {
+        String roomUpdated = "/topic/game/" + roomId + "/room-updated";
+        access.subscribe("guest-session", "room", roomUpdated);
+        access.subscribe("guest-session", "state", topic);
+        access.revokeRoom(roomId);
+        assertNull(access.authorizeOutbound(message("guest-session", "state", topic, null)));
+        var closure = message("guest-session", "room", roomUpdated, null);
+        assertSame(closure, access.authorizeOutbound(closure));
+        assertNull(access.authorizeOutbound(closure));
+    }
+
+    @Test
     void revocationSurvivesRejoiningUntilAFreshSubscription() {
         access.subscribe("guest-session", "old", topic);
         var message = message("guest-session", "old", topic, null);

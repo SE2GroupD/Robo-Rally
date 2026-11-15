@@ -57,6 +57,13 @@ class RoomUpdatedEventTests {
     }
 
     @Test
+    void theHostClosingTheRoomTellsTheMembersOnce() {
+        GameRoom room = roomWithGuest();
+        rooms.leaveRoom(room.gameId(), "host");
+        verify(publisher, times(1)).publishRoomUpdated(room.gameId());
+    }
+
+    @Test
     void everySetupChoiceTellsTheRoom() {
         GameRoom room = roomWithGuest();
         var spawn = rooms.createGameMap(room).getSpawnPositions().getFirst();

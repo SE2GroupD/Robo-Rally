@@ -103,6 +103,11 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
                     subscription.allowKickNotification = false;
                     return message;
                 }
+                // When the host closes the room, every member hears about it exactly once.
+                if (subscription.allowClosureNotice && subscription.destination.endsWith("/room-updated")) {
+                    subscription.allowClosureNotice = false;
+                    return message;
+                }
                 return null;
             }
             return isMember(subscription.roomId, connection.jwt.getSubject()) ? message : null;
@@ -118,7 +123,12 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
 
     @Override
     public void revokeRoom(UUID roomId) {
-        coordinator.execute(roomId, () -> connections.values().forEach(connection -> revokeSubscriptions(connection, roomId, false)));
+        coordinator.execute(roomId, () -> connections.values().forEach(connection -> {
+            revokeSubscriptions(connection, roomId, false);
+            connection.subscriptions.values().stream()
+                    .filter(subscription -> subscription.roomId.equals(roomId) && subscription.destination.endsWith("/room-updated"))
+                    .forEach(subscription -> subscription.allowClosureNotice = true);
+        }));
     }
 
     private void revokeSubscriptions(Connection connection, UUID roomId, boolean allowKickNotification) {
@@ -177,6 +187,7 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
         // Guarded by the room coordinator.
         private boolean revoked;
         private boolean allowKickNotification;
+        private boolean allowClosureNotice;
         private Subscription(UUID roomId, String destination) {
             this.roomId = roomId;
             this.destination = destination;

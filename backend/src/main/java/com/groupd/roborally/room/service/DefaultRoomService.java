@@ -233,6 +233,8 @@ public class DefaultRoomService implements RoomService {
                 suggestionsByGame.remove(gameId);
                 offeredByGame.remove(gameId);
                 kickedByGame.remove(gameId);
+                // Members can no longer read the room, so this one last event tells them to look again and find it gone.
+                publishRoomUpdated(room);
             } else {
                 removePlayer(room, playerId);
                 accessRevoker.revokePlayer(gameId, playerId, false);
