@@ -434,7 +434,11 @@ public class DefaultRoomService implements RoomService {
 
     /** Tells everyone in the room to read the room again, so nobody has to keep asking whether it changed. */
     private void publishRoomUpdated(GameRoom room) {
-        coordinator.publishAfterSuccess(() -> roomEventPublisher.publishRoomUpdated(room.gameId()));
+        coordinator.publishAfterSuccess(() -> {
+            roomEventPublisher.publishRoomUpdated(room.gameId());
+            // The public list shows player counts and which rooms are still waiting, so it may have changed too.
+            roomEventPublisher.publishPublicRoomsChanged();
+        });
     }
 
     public List<ReservedRobotName> getReservedRobotNames(GameRoom room) {

@@ -8,4 +8,6 @@ public interface RoomEventPublisher {
     void publishPlayerKicked(UUID roomId, String playerId, KickReason reason);
     void publishRobotNamesChanged(UUID roomId, List<ReservedRobotName> names);
     void publishRoomUpdated(UUID roomId);
+    /** Tells everyone browsing public rooms to load the list again. */
+    void publishPublicRoomsChanged();
 }

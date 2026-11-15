@@ -64,6 +64,27 @@ class RoomUpdatedEventTests {
     }
 
     @Test
+    void roomChangesAlsoTellPeopleBrowsingPublicRooms() {
+        GameRoom room = rooms.createRoom("Host", "host", false, 2);
+        verify(publisher, never()).publishPublicRoomsChanged();
+        rooms.joinRoom(room.roomCode(), "Guest", "guest");
+        verify(publisher, times(1)).publishPublicRoomsChanged();
+        rooms.leaveRoom(room.gameId(), "host");
+        verify(publisher, times(2)).publishPublicRoomsChanged();
+    }
+
+    @Test
+    void changingVisibilityTellsPeopleBrowsingPublicRooms() {
+        var publicRooms = new DefaultPublicRoomService(rooms, new RoomCoordinator(), publisher);
+        GameRoom room = rooms.createRoom("Host", "host", false, 2);
+        publicRooms.setVisibility(room.gameId(), "host", true);
+        publicRooms.setVisibility(room.gameId(), "host", false);
+        verify(publisher, times(2)).publishPublicRoomsChanged();
+        assertThrows(ResponseStatusException.class, () -> publicRooms.setVisibility(room.gameId(), "intruder", true));
+        verify(publisher, times(2)).publishPublicRoomsChanged();
+    }
+
+    @Test
     void everySetupChoiceTellsTheRoom() {
         GameRoom room = roomWithGuest();
         var spawn = rooms.createGameMap(room).getSpawnPositions().getFirst();

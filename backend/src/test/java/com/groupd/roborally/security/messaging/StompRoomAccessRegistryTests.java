@@ -76,6 +76,22 @@ class StompRoomAccessRegistryTests {
     }
 
     @Test
+    void anySignedInPlayerMayWatchThePublicRoomListButNothingElseOutsideARoom() {
+        access.subscribe("outsider-session", "list", StompRoomAccessRegistry.PUBLIC_ROOMS_TOPIC);
+        var update = message("outsider-session", "list", StompRoomAccessRegistry.PUBLIC_ROOMS_TOPIC, null);
+        assertSame(update, access.authorizeOutbound(update));
+        // Closing a room must not cut anyone off from the list.
+        access.revokeRoom(roomId);
+        access.revokePlayer(roomId, "outsider", false);
+        assertSame(update, access.authorizeOutbound(update));
+        assertThrows(AccessDeniedException.class, () -> access.subscribe("missing", "list", StompRoomAccessRegistry.PUBLIC_ROOMS_TOPIC));
+        assertThrows(AccessDeniedException.class, () -> access.subscribe("outsider-session", "list", StompRoomAccessRegistry.PUBLIC_ROOMS_TOPIC));
+        assertThrows(AccessDeniedException.class, () -> access.subscribe("outsider-session", "other", "/topic/public-rooms/extra"));
+        access.unsubscribe("outsider-session", "list");
+        assertNull(access.authorizeOutbound(update));
+    }
+
+    @Test
     void revocationSurvivesRejoiningUntilAFreshSubscription() {
         access.subscribe("guest-session", "old", topic);
         var message = message("guest-session", "old", topic, null);
