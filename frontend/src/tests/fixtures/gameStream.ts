@@ -61,10 +61,13 @@ export function createTestSocket(autoReceipt = true) {
       handlers.set(id, handler);
       destinations.set(id, destination);
       if (autoReceipt && headers?.receipt) queueMicrotask(() => receipts.get(headers.receipt!)?.());
-      return { id, unsubscribe: vi.fn(() => {
-        handlers.delete(id);
-        destinations.delete(id);
-      }) };
+      return {
+        id,
+        unsubscribe: vi.fn(() => {
+          handlers.delete(id);
+          destinations.delete(id);
+        }),
+      };
     }),
   };
   return {

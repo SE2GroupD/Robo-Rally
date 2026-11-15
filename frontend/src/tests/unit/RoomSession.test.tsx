@@ -26,9 +26,9 @@ vi.mock('../../features/game/api/gameApi', async (original) => {
   return { ...createGameApiMock(await original<typeof GameApi>()) };
 });
 vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
-  const { createTestSocket, roomSocket } = await import('../fixtures/gameStream');
+  const { createTestSocket, roomSocket: announcer } = await import('../fixtures/gameStream');
   const { client, emitTo } = createTestSocket();
-  roomSocket.announceRoomUpdate = () => emitTo('/room-updated', { gameId: 'game-1' });
+  announcer.announceRoomUpdate = () => emitTo('/room-updated', { gameId: 'game-1' });
   return { useGlobalSocket: () => client };
 });
 vi.mock('../../features/game/api/roomApi', async (original) => ({
