@@ -12,7 +12,6 @@ import {
 } from '../../features/game/api/roomApi';
 import { StartPlatformPage } from '../../features/game/pages/StartPlatformPage';
 import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
-import { createTestSocket } from '../fixtures/gameStream';
 
 vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
@@ -20,9 +19,6 @@ vi.mock('../../features/game/api/roomApi', async (original) => ({
   joinPublicRoom: vi.fn(),
   joinRoom: vi.fn(),
 }));
-
-const socket = vi.hoisted(() => ({ current: null as unknown }));
-vi.mock('../../features/game/hooks/useGlobalSocket', () => ({ useGlobalSocket: () => socket.current }));
 
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
 
@@ -42,7 +38,6 @@ const joined: JoinedRoom = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  socket.current = null;
 });
 
 describe('StartPlatformPage', () => {
@@ -77,24 +72,7 @@ describe('StartPlatformPage', () => {
     expect(await screen.findByRole('heading', { name: 'Friday Race' })).toBeInTheDocument();
   });
 
-  it('reloads the list when the server announces a change, without any timer', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { client, emitTo } = createTestSocket();
-    socket.current = client;
-    vi.mocked(listPublicRooms).mockResolvedValueOnce([]).mockResolvedValue([monday]);
-    renderPage();
-    expect(await screen.findByText('No public rooms are waiting for players.')).toBeInTheDocument();
-
-    await act(() => vi.advanceTimersByTimeAsync(20000));
-    expect(listPublicRooms).toHaveBeenCalledTimes(1);
-
-    await act(async () => emitTo('/public-rooms', {}));
-    expect(await screen.findByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
-    expect(listPublicRooms).toHaveBeenCalledTimes(2);
-    vi.useRealTimers();
-  });
-
-  it('asks for the list every five seconds while the WebSocket is down', async () => {
+  it('refreshes the list in the background every five seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(listPublicRooms).mockResolvedValueOnce([]).mockResolvedValue([monday]);
     renderPage();

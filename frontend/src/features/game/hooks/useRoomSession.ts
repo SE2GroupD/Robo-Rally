@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { fetchRoom, KickedError, leaveRoom, RoomRequestError, type JoinedRoom, type KickReason } from '../api/roomApi';
-import { useGlobalSocket } from './useGlobalSocket';
 import { useKickedNotice } from './useKickedNotice';
 
 /** The kick behind a refused room request, or null when the room is simply gone. */
@@ -22,7 +21,6 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
   const actionPending = useRef(false);
   const revision = useRef(0);
   const { gameId, playerId } = initialRoom;
-  const client = useGlobalSocket();
 
   useKickedNotice(gameId, playerId, (reason) => {
     setKicked({ reason });
@@ -43,17 +41,9 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
     if (closed || !gameId || !playerId) return;
 
     const controller = new AbortController();
-    let offlineTimer: ReturnType<typeof setTimeout> | undefined;
-    let running = false;
-    let again = false;
+    let timer: ReturnType<typeof setTimeout>;
 
     async function refresh() {
-      // Updates that arrive during a refresh are folded into one more refresh afterwards.
-      if (running) {
-        again = true;
-        return;
-      }
-      running = true;
       const version = revision.current;
 
       try {
@@ -70,29 +60,17 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
           }
         }
       } finally {
-        running = false;
-        if (!controller.signal.aborted) {
-          if (again) {
-            again = false;
-            void refresh();
-          } else if (!client) {
-            // Without a live connection nobody can tell us about changes, so keep asking until it is back.
-            offlineTimer = setTimeout(refresh, 2000);
-          }
-        }
+        if (!controller.signal.aborted) timer = setTimeout(refresh, 2000);
       }
     }
 
-    // Subscribe before the first fetch so a change in between is not missed; every reconnect fetches again.
-    const subscription = client?.subscribe(`/topic/game/${gameId}/room-updated`, () => void refresh());
     void refresh();
 
     return () => {
       controller.abort();
-      clearTimeout(offlineTimer);
-      subscription?.unsubscribe();
+      clearTimeout(timer);
     };
-  }, [gameId, playerId, closed, client]);
+  }, [gameId, playerId, closed]);
 
   /** `preview` shows the expected result right away; it is rolled back if the server refuses. */
   async function runAction(

@@ -1,9 +1,7 @@
 package com.groupd.roborally.room.service;
 
-import com.groupd.roborally.room.messaging.RoomEventPublisher;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.model.RoomStatus;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,17 +19,9 @@ public class DefaultPublicRoomService implements PublicRoomService {
     private final RoomCoordinator coordinator;
     private final Map<UUID, String> roomNamesByGameId = new ConcurrentHashMap<>();
 
-    private final RoomEventPublisher roomEventPublisher;
-
     public DefaultPublicRoomService(RoomService roomService, RoomCoordinator coordinator) {
-        this(roomService, coordinator, null);
-    }
-
-    @Autowired
-    public DefaultPublicRoomService(RoomService roomService, RoomCoordinator coordinator, RoomEventPublisher roomEventPublisher) {
         this.roomService = roomService;
         this.coordinator = coordinator;
-        this.roomEventPublisher = roomEventPublisher;
     }
 
     @Override
@@ -52,7 +42,6 @@ public class DefaultPublicRoomService implements PublicRoomService {
             } else {
                 roomNamesByGameId.remove(gameId);
             }
-            if (roomEventPublisher != null) coordinator.publishAfterSuccess(roomEventPublisher::publishPublicRoomsChanged);
             return room;
         });
     }

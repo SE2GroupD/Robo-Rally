@@ -8,16 +8,14 @@ import { GamePage } from '../../features/game/pages/GamePage';
 import { fetchBoardState } from '../../features/game/api/gameApi';
 import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
-import { roomSocket } from '../fixtures/gameStream';
 
 vi.mock('../../features/game/api/gameApi', async (original) => {
   const { createGameApiMock } = await import('../fixtures/gameStream');
   return { ...createGameApiMock(await original<typeof GameApi>()) };
 });
 vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
-  const { createTestSocket, roomSocket: announcer } = await import('../fixtures/gameStream');
-  const { client, emitTo } = createTestSocket();
-  announcer.announceRoomUpdate = () => emitTo('/room-updated', { gameId: 'game-1' });
+  const { createTestSocket } = await import('../fixtures/gameStream');
+  const { client } = createTestSocket();
   return { useGlobalSocket: () => client };
 });
 vi.mock('../../features/game/api/roomApi', async (original) => ({
@@ -378,8 +376,7 @@ it('offers the completed-round replay when another player closes the room', asyn
   render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={onBack} />);
 
   expect(await screen.findByText('Game board')).toBeInTheDocument();
-  await act(async () => roomSocket.announceRoomUpdate());
-  const replayChoice = await screen.findByRole('dialog', { name: 'Replay available' });
+  const replayChoice = await screen.findByRole('dialog', { name: 'Replay available' }, { timeout: 3500 });
   expect(screen.queryByRole('contentinfo', { name: 'Match replay controls' })).not.toBeInTheDocument();
   expect(screen.queryByText('Room unavailable')).not.toBeInTheDocument();
   await userEvent.click(within(replayChoice).getByRole('button', { name: 'Back to Menu' }));
@@ -474,8 +471,7 @@ it('dismisses and reopens frozen results and only leaves after a successful requ
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Show results' })).toHaveFocus();
   vi.mocked(fetchRoom).mockResolvedValue({ ...room, players: [{ ...room.players[0], playerName: 'Renamed' }] });
-  await act(async () => roomSocket.announceRoomUpdate());
-  await waitFor(() => expect(fetchRoom).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(fetchRoom).toHaveBeenCalledTimes(2), { timeout: 3000 });
   await user.click(screen.getByRole('button', { name: 'Show results' }));
   expect(dialog).toHaveTextContent('Guest');
   expect(dialog).not.toHaveTextContent('Renamed');

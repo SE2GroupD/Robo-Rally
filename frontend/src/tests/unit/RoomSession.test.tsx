@@ -19,16 +19,14 @@ import {
   type JoinedRoom,
 } from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
-import { roomSocket } from '../fixtures/gameStream';
 
 vi.mock('../../features/game/api/gameApi', async (original) => {
   const { createGameApiMock } = await import('../fixtures/gameStream');
   return { ...createGameApiMock(await original<typeof GameApi>()) };
 });
 vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
-  const { createTestSocket, roomSocket: announcer } = await import('../fixtures/gameStream');
-  const { client, emitTo } = createTestSocket();
-  announcer.announceRoomUpdate = () => emitTo('/room-updated', { gameId: 'game-1' });
+  const { createTestSocket } = await import('../fixtures/gameStream');
+  const { client } = createTestSocket();
   return { useGlobalSocket: () => client };
 });
 vi.mock('../../features/game/api/roomApi', async (original) => ({
@@ -107,7 +105,7 @@ afterEach(() => {
 });
 
 describe('room lifecycle', () => {
-  it('refreshes only when the server announces a change, even if a parent returns fresh room objects', async () => {
+  it('keeps the polling interval when a parent returns fresh room objects and callbacks', async () => {
     vi.useFakeTimers();
 
     vi.mocked(fetchRoom).mockImplementation(async () => {
@@ -129,18 +127,22 @@ describe('room lifecycle', () => {
     expect(fetchRoom).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(1999);
     });
     expect(fetchRoom).toHaveBeenCalledTimes(1);
 
-    await act(async () => roomSocket.announceRoomUpdate());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
     expect(fetchRoom).toHaveBeenCalledTimes(2);
 
     const signal = vi.mocked(fetchRoom).mock.calls[1][1];
     unmount();
     expect(signal?.aborted).toBe(true);
 
-    await act(async () => roomSocket.announceRoomUpdate());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
     expect(fetchRoom).toHaveBeenCalledTimes(2);
   });
 
@@ -354,7 +356,7 @@ it.each(['host', 'guest'])('takes the %s straight into a room that had already s
   expect(screen.getByText('Active game route')).toBeInTheDocument();
 });
 
-it('updates readiness when the server announces a change and disables starting again after a player loses their selection', async () => {
+it('updates readiness from polling and disables starting again after a player loses their selection', async () => {
   vi.useFakeTimers();
   vi.mocked(fetchRoom)
     .mockResolvedValueOnce(readyRoom)
@@ -364,7 +366,9 @@ it('updates readiness when the server announces a change and disables starting a
   await act(async () => {});
   expect(screen.getByRole('button', { name: 'Start Battle' })).toBeEnabled();
   expect(screen.getAllByText('Ready')).toHaveLength(2);
-  await act(async () => roomSocket.announceRoomUpdate());
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2000);
+  });
   expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
   expect(screen.getAllByText('No tile')).toHaveLength(2);
   expect(startRoom).not.toHaveBeenCalled();
