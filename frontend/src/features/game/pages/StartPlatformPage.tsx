@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
+import { useGlobalSocket } from '../hooks/useGlobalSocket';
 import { joinPublicRoom, listPublicRooms, type JoinedRoom, type PublicRoom } from '../api/roomApi';
 
 interface StartPlatformPageProps {
@@ -16,6 +17,8 @@ export function StartPlatformPage({ username, onBack, onJoined }: StartPlatformP
   const [isLoading, setIsLoading] = useState(true);
   const [joiningGameId, setJoiningGameId] = useState<string | null>(null);
   const mounted = useRef(true);
+  const hasLoaded = useRef(false);
+  const client = useGlobalSocket();
 
   const loadRooms = useCallback(async (signal?: AbortSignal, showLoading = true) => {
     if (showLoading) {
@@ -30,6 +33,7 @@ export function StartPlatformPage({ username, onBack, onJoined }: StartPlatformP
         setError(cause instanceof Error ? cause.message : 'Could not load public rooms.');
       }
     } finally {
+      hasLoaded.current = true;
       if (showLoading && mounted.current && !signal?.aborted) setIsLoading(false);
     }
   }, []);
@@ -37,14 +41,18 @@ export function StartPlatformPage({ username, onBack, onJoined }: StartPlatformP
   useEffect(() => {
     mounted.current = true;
     const controller = new AbortController();
-    void Promise.resolve().then(() => loadRooms(controller.signal));
-    const refreshTimer = window.setInterval(() => void loadRooms(undefined, false), 5000);
+    // Listen before loading so a change in between is not missed; a reconnect loads the list again.
+    const subscription = client?.subscribe('/topic/public-rooms', () => void loadRooms(undefined, false));
+    void Promise.resolve().then(() => loadRooms(controller.signal, !hasLoaded.current));
+    // Only without a live connection is there nobody to tell us, so ask now and then.
+    const offlineTimer = client ? undefined : window.setInterval(() => void loadRooms(undefined, false), 5000);
     return () => {
       mounted.current = false;
       controller.abort();
-      window.clearInterval(refreshTimer);
+      subscription?.unsubscribe();
+      window.clearInterval(offlineTimer);
     };
-  }, [loadRooms]);
+  }, [loadRooms, client]);
 
   async function handleJoin(room: PublicRoom) {
     setJoiningGameId(room.gameId);
