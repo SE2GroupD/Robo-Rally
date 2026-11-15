@@ -24,8 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Tracks authorized subscriptions, including permanent revocation until a fresh SUBSCRIBE. */
 @Component
 public class StompRoomAccessRegistry implements RoomAccessRevoker {
+    public static final String PUBLIC_ROOMS_TOPIC = "/topic/public-rooms";
     public static final String KICKED_PLAYER_HEADER = "roomKickedPlayerId";
-    private static final Set<String> TOPICS = Set.of("ready-status", "robot-names", "kicked", "state-update");
+    private static final Set<String> TOPICS = Set.of("ready-status", "robot-names", "kicked", "state-update", "room-updated");
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     private final RoomRepository rooms;
     private final RoomCoordinator coordinator;
@@ -66,6 +67,13 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
     public void subscribe(String sessionId, String subscriptionId, String destination) {
         Jwt jwt = requireIdentity(sessionId);
         if (subscriptionId == null || subscriptionId.isBlank()) throw denied();
+        if (PUBLIC_ROOMS_TOPIC.equals(destination)) {
+            // Every signed-in player may browse public rooms; the event carries no room data.
+            Connection connection = connections.get(sessionId);
+            if (connection == null || connection.subscriptions.putIfAbsent(subscriptionId,
+                    new Subscription(null, destination)) != null) throw denied();
+            return;
+        }
         UUID roomId = parseDestination(destination, "/topic/game/", TOPICS);
         coordinator.execute(roomId, () -> {
             requireMembership(roomId, jwt.getSubject());
@@ -92,6 +100,11 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
         Connection connection = sessionId == null ? null : connections.get(sessionId);
         Subscription subscription = connection == null || subscriptionId == null ? null : connection.subscriptions.get(subscriptionId);
         if (subscription == null) return null;
+        if (subscription.roomId == null) {
+            return connections.get(sessionId) == connection && connection.subscriptions.get(subscriptionId) == subscription
+                    && isValidToken(connection.jwt)
+                    && subscription.destination.equals(SimpMessageHeaderAccessor.getDestination(message.getHeaders())) ? message : null;
+        }
         return coordinator.execute(subscription.roomId, () -> {
             if (connections.get(sessionId) != connection || connection.subscriptions.get(subscriptionId) != subscription
                     || !isValidToken(connection.jwt)
@@ -101,6 +114,11 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
                 if (subscription.allowKickNotification && subscription.destination.endsWith("/kicked")
                         && connection.jwt.getSubject().equals(message.getHeaders().get(KICKED_PLAYER_HEADER))) {
                     subscription.allowKickNotification = false;
+                    return message;
+                }
+                // When the host closes the room, every member hears about it exactly once.
+                if (subscription.allowClosureNotice && subscription.destination.endsWith("/room-updated")) {
+                    subscription.allowClosureNotice = false;
                     return message;
                 }
                 return null;
@@ -118,11 +136,16 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
 
     @Override
     public void revokeRoom(UUID roomId) {
-        coordinator.execute(roomId, () -> connections.values().forEach(connection -> revokeSubscriptions(connection, roomId, false)));
+        coordinator.execute(roomId, () -> connections.values().forEach(connection -> {
+            revokeSubscriptions(connection, roomId, false);
+            connection.subscriptions.values().stream()
+                    .filter(subscription -> roomId.equals(subscription.roomId) && subscription.destination.endsWith("/room-updated"))
+                    .forEach(subscription -> subscription.allowClosureNotice = true);
+        }));
     }
 
     private void revokeSubscriptions(Connection connection, UUID roomId, boolean allowKickNotification) {
-        connection.subscriptions.values().stream().filter(subscription -> subscription.roomId.equals(roomId))
+        connection.subscriptions.values().stream().filter(subscription -> roomId.equals(subscription.roomId))
                 .forEach(subscription -> {
                     if (!subscription.revoked || !allowKickNotification) {
                         subscription.allowKickNotification = allowKickNotification;
@@ -177,6 +200,7 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
         // Guarded by the room coordinator.
         private boolean revoked;
         private boolean allowKickNotification;
+        private boolean allowClosureNotice;
         private Subscription(UUID roomId, String destination) {
             this.roomId = roomId;
             this.destination = destination;

@@ -155,6 +155,7 @@ public class DefaultRoomService implements RoomService {
             GameRoom updated = new GameRoom(currentRoom.gameId(), code, currentRoom.hostPlayerId(), players, currentRoom.status(), currentRoom.training(), currentRoom.mapId(), currentRoom.maxPlayers());
             roomRepository.save(updated);
             publishRobotNames(updated);
+            publishRoomUpdated(updated);
             return updated;
         });
     }
@@ -217,6 +218,7 @@ public class DefaultRoomService implements RoomService {
             GameRoom started = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                     RoomStatus.STARTED, room.training(), room.mapId(), room.maxPlayers());
             roomRepository.save(started);
+            publishRoomUpdated(started);
             return started;
         });
     }
@@ -231,6 +233,8 @@ public class DefaultRoomService implements RoomService {
                 suggestionsByGame.remove(gameId);
                 offeredByGame.remove(gameId);
                 kickedByGame.remove(gameId);
+                // Members can no longer read the room, so this one last event tells them to look again and find it gone.
+                publishRoomUpdated(room);
             } else {
                 removePlayer(room, playerId);
                 accessRevoker.revokePlayer(gameId, playerId, false);
@@ -269,6 +273,7 @@ public class DefaultRoomService implements RoomService {
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomRepository.save(updated);
         publishRobotNames(updated);
+        publishRoomUpdated(updated);
         return updated;
     }
 
@@ -299,6 +304,7 @@ public class DefaultRoomService implements RoomService {
                     .toList();
             GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
             roomRepository.save(updated);
+            publishRoomUpdated(updated);
             return updated;
         });
     }
@@ -333,6 +339,7 @@ public class DefaultRoomService implements RoomService {
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                 room.status(), room.training(), room.mapId(), room.maxPlayers());
         roomRepository.save(updated);
+        publishRoomUpdated(updated);
         return updated;
     }
 
@@ -359,6 +366,7 @@ public class DefaultRoomService implements RoomService {
             GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
                     room.status(), room.training(), layout.id(), room.maxPlayers());
             roomRepository.save(updated);
+            publishRoomUpdated(updated);
             return updated;
         });
     }
@@ -384,6 +392,7 @@ public class DefaultRoomService implements RoomService {
             roomRepository.save(updated);
             getNameSuggestions(gameId).remove(playerId);
             publishRobotNames(updated);
+            publishRoomUpdated(updated);
             return updated;
         });
     }
@@ -421,6 +430,15 @@ public class DefaultRoomService implements RoomService {
     private void publishRobotNames(GameRoom room) {
         var reservedNames = List.copyOf(getReservedRobotNames(room));
         coordinator.publishAfterSuccess(() -> roomEventPublisher.publishRobotNamesChanged(room.gameId(), reservedNames));
+    }
+
+    /** Tells everyone in the room to read the room again, so nobody has to keep asking whether it changed. */
+    private void publishRoomUpdated(GameRoom room) {
+        coordinator.publishAfterSuccess(() -> {
+            roomEventPublisher.publishRoomUpdated(room.gameId());
+            // The public list shows player counts and which rooms are still waiting, so it may have changed too.
+            roomEventPublisher.publishPublicRoomsChanged();
+        });
     }
 
     public List<ReservedRobotName> getReservedRobotNames(GameRoom room) {
@@ -476,6 +494,7 @@ public class DefaultRoomService implements RoomService {
             GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), room.players(),
                     room.status(), room.training(), room.mapId(), maxPlayers);
             roomRepository.save(updated);
+            publishRoomUpdated(updated);
             return updated;
         });
     }

@@ -55,6 +55,43 @@ class StompRoomAccessRegistryTests {
     }
 
     @Test
+    void roomUpdatedTopicIsOnlyForMembers() {
+        String roomUpdated = "/topic/game/" + roomId + "/room-updated";
+        access.subscribe("guest-session", "room", roomUpdated);
+        var message = message("guest-session", "room", roomUpdated, null);
+        assertSame(message, access.authorizeOutbound(message));
+        assertThrows(AccessDeniedException.class, () -> access.subscribe("outsider-session", "room", roomUpdated));
+    }
+
+    @Test
+    void membersHearOfRoomClosureOnceThroughRoomUpdatedOnly() {
+        String roomUpdated = "/topic/game/" + roomId + "/room-updated";
+        access.subscribe("guest-session", "room", roomUpdated);
+        access.subscribe("guest-session", "state", topic);
+        access.revokeRoom(roomId);
+        assertNull(access.authorizeOutbound(message("guest-session", "state", topic, null)));
+        var closure = message("guest-session", "room", roomUpdated, null);
+        assertSame(closure, access.authorizeOutbound(closure));
+        assertNull(access.authorizeOutbound(closure));
+    }
+
+    @Test
+    void anySignedInPlayerMayWatchThePublicRoomListButNothingElseOutsideARoom() {
+        access.subscribe("outsider-session", "list", StompRoomAccessRegistry.PUBLIC_ROOMS_TOPIC);
+        var update = message("outsider-session", "list", StompRoomAccessRegistry.PUBLIC_ROOMS_TOPIC, null);
+        assertSame(update, access.authorizeOutbound(update));
+        // Closing a room must not cut anyone off from the list.
+        access.revokeRoom(roomId);
+        access.revokePlayer(roomId, "outsider", false);
+        assertSame(update, access.authorizeOutbound(update));
+        assertThrows(AccessDeniedException.class, () -> access.subscribe("missing", "list", StompRoomAccessRegistry.PUBLIC_ROOMS_TOPIC));
+        assertThrows(AccessDeniedException.class, () -> access.subscribe("outsider-session", "list", StompRoomAccessRegistry.PUBLIC_ROOMS_TOPIC));
+        assertThrows(AccessDeniedException.class, () -> access.subscribe("outsider-session", "other", "/topic/public-rooms/extra"));
+        access.unsubscribe("outsider-session", "list");
+        assertNull(access.authorizeOutbound(update));
+    }
+
+    @Test
     void revocationSurvivesRejoiningUntilAFreshSubscription() {
         access.subscribe("guest-session", "old", topic);
         var message = message("guest-session", "old", topic, null);
