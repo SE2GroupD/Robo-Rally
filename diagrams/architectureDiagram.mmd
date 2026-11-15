@@ -1,0 +1,138 @@
+flowchart TB
+    subgraph External["External Services & Databases"]
+        NeonAuth["Neon Auth (Ed25519 JWKS / Sessions)"]
+        AuthDB[("Primary DB: Neon PostgreSQL (Auth / Users)")]
+        GameDB[("Secondary DB: DTU VM PostgreSQL (game_snapshots, match_records, match_players)")]
+        MapCatalog[("Classpath JSON Catalog (Courses & Board Templates)")]
+    end
+
+    subgraph Frontend["Frontend Client (React 19 + TypeScript + Vite + Three.js)"]
+        subgraph Pages["Pages & Views"]
+            AuthPages["Auth Pages (Login, Register, Verify, Reset)"]
+            LobbyPages["Lobby Pages (MainMenu, HostBattle, JoinBattle, PublicRooms)"]
+            GamePage["GamePage (3D BoardScene, ProgrammingPhase, RaceProgress, MatchReplay)"]
+            HistoryPage["MatchHistoryList / MatchHistoryCard"]
+        end
+
+        subgraph HooksAndState["State, Hooks & Persistence"]
+            WebSocketProvider["WebSocketProvider (STOMP over SockJS)"]
+            useRoomManager["useRoomManager (Room Lifecycle + localStorage Reconnect)"]
+            useRoomSession["useRoomSession (Lobby & Active Room Polling)"]
+            useGameState["useGameState (Snapshot Recovery + Live State Stream)"]
+            useInGameSocket["useInGameSocket (Ready Status + 5s Heartbeats)"]
+            useGameReplay["useGameReplay / useMatchReplay (Step-by-Step 3D Playback)"]
+        end
+
+        subgraph ApiClients["API Layer"]
+            ApiClient["apiClient / roomApi / gameApi / historyApi (Bearer JWT)"]
+        end
+    end
+
+    subgraph Backend["Backend Server (Spring Boot + Java 21)"]
+        subgraph SecurityLayer["Security & Messaging Guard"]
+            SecurityConfig["SecurityConfig (EdDSA JWT Decoder & CORS)"]
+            StompSecurity["StompInboundInterceptor & StompRoomAccessRegistry"]
+        end
+
+        subgraph Controllers["Presentation Layer (REST & WebSocket Controllers)"]
+            RoomController["RoomController (/api/rooms)"]
+            MapLayoutController["MapLayoutController (/api/maps)"]
+            GameController["GameController (/api/game)"]
+            GameWSController["GameWebSocketController (/app/game/{id}/player-ready, /heartbeat)"]
+            HistoryController["MatchHistoryController (/api/history)"]
+            StompPublishers["StompGameEventPublisher & StompRoomEventPublisher (/topic/game/{id}/*)"]
+        end
+
+        subgraph Services["Application & Coordination Layer"]
+            RoomCoordinator["RoomCoordinator (Per-Room Concurrency Lock & Post-Commit Publish)"]
+            RoomService["DefaultRoomService & RoomLifecycleService"]
+            MapLayoutService["DefaultMapLayoutService & MapLayoutAssembler"]
+            GameAppService["GameApplicationService"]
+            PresenceService["DefaultPlayerPresenceService (20s Disconnect Sweep & Auto-Play)"]
+            SnapshotService["DefaultGameSnapshotService & RoomRecoveryInitializer (US55 Crash Recovery)"]
+            HistoryService["DefaultMatchHistoryService"]
+        end
+
+        subgraph DomainAndEngine["Domain & Rule Engine Layer"]
+            GameEngine["GameEngine (Deal Hand, Submit Program, Resolve Round)"]
+            Resolvers["MovementResolver & PriorityResolver (Conveyors, PushPanels, Gears, Lasers, Checkpoints)"]
+            GameSession["GameSession, RoundResolution, Robot, PlayerMat, GameMap, Card"]
+        end
+
+        subgraph Repositories["Persistence & In-Memory Repositories"]
+            RoomRepo["InMemoryRoomRepository"]
+            SessionRepo["InMemoryGameSessionRepository"]
+            SnapshotRepo["DefaultJpaGameSnapshotRepository (GameSnapshotJpaRepository)"]
+            MatchRecordRepo["MatchRecordRepository (Spring Data JPA)"]
+            MapCatalogRepo["ClasspathMapCatalogRepository"]
+        end
+    end
+
+    %% Frontend internal flows
+    AuthPages --> NeonAuth
+    LobbyPages --> useRoomManager
+    LobbyPages --> useRoomSession
+    GamePage --> useRoomSession
+    GamePage --> useGameState
+    GamePage --> useInGameSocket
+    GamePage --> useGameReplay
+    useRoomManager --> ApiClient
+    useRoomSession --> ApiClient
+    useGameState --> ApiClient
+    useGameState --> WebSocketProvider
+    useInGameSocket --> WebSocketProvider
+    HistoryPage --> ApiClient
+
+    %% Frontend to Backend
+    ApiClient -- "HTTPS REST (Bearer JWT)" --> SecurityConfig
+    WebSocketProvider -- "STOMP / SockJS (/ws-roborally)" --> StompSecurity
+    StompPublishers -- "Broadcast (/topic/game/{id}/state-update, /kicked, /robot-names)" --> WebSocketProvider
+
+    %% Security verification
+    SecurityConfig -. "Fetch JWKS" .-> NeonAuth
+    SecurityConfig --> RoomController
+    SecurityConfig --> MapLayoutController
+    SecurityConfig --> GameController
+    SecurityConfig --> HistoryController
+    StompSecurity --> GameWSController
+    StompSecurity --> RoomCoordinator
+
+    %% Controllers to Services
+    RoomController --> RoomService
+    MapLayoutController --> MapLayoutService
+    GameController --> GameAppService
+    GameWSController --> GameAppService
+    GameWSController --> PresenceService
+    HistoryController --> HistoryService
+
+    %% Service Coordination & Domain
+    RoomService --> RoomCoordinator
+    RoomService --> RoomRepo
+    RoomService --> MapLayoutService
+    RoomService --> StompPublishers
+
+    GameAppService --> RoomCoordinator
+    GameAppService --> RoomService
+    GameAppService --> GameEngine
+    GameAppService --> SessionRepo
+    GameAppService --> SnapshotService
+    GameAppService --> PresenceService
+    GameAppService --> HistoryService
+    GameAppService --> StompPublishers
+
+    PresenceService --> SessionRepo
+    PresenceService --> GameAppService
+    PresenceService --> StompPublishers
+
+    GameEngine --> Resolvers
+    GameEngine --> GameSession
+
+    %% Repositories to Databases
+    MapLayoutService --> MapCatalogRepo
+    MapCatalogRepo --> MapCatalog
+    SnapshotService --> SnapshotRepo
+    SnapshotService --> RoomRepo
+    SnapshotRepo --> GameDB
+    HistoryService --> MatchRecordRepo
+    MatchRecordRepo --> GameDB
+    Backend -. "Auth Datasource" .-> AuthDB

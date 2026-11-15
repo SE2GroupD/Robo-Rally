@@ -1,0 +1,472 @@
+classDiagram
+direction TB
+
+namespace RoomModule {
+    class RoomController {
+        +createRoom(CreateRoomRequest, Jwt) RoomResponse
+        +joinRoom(String, JoinRoomRequest, Jwt) RoomResponse
+        +startRoom(UUID, Jwt) RoomResponse
+        +leaveRoom(UUID, Jwt) void
+        +kickPlayer(UUID, String, KickPlayerRequest, Jwt) RoomResponse
+    }
+
+    class RoomService {
+        <<interface>>
+        +createRoom(String, String, boolean, int) GameRoom
+        +joinRoom(String, String, String) GameRoom
+        +startRoom(UUID, String) GameRoom
+        +leaveRoom(UUID, String) void
+        +kickPlayer(UUID, String, String, KickReason) GameRoom
+        +getRoom(UUID, String) GameRoom
+        +getRoomByGameId(UUID) GameRoom
+        +createGameMap(GameRoom) GameMap
+    }
+
+    class DefaultRoomService {
+        -RoomRepository roomRepository
+        -MapLayoutService mapLayoutService
+        -RoomCoordinator coordinator
+        -RoomEventPublisher eventPublisher
+        -RoomAccessRevoker accessRevoker
+    }
+
+    class RoomLifecycleService {
+        -RoomService roomService
+        -GameService gameService
+        -RoomCoordinator coordinator
+    }
+
+    class RoomCoordinator {
+        +execute(UUID, Runnable) void
+        +execute(UUID, Supplier~T~) T
+        +publishAfterSuccess(Runnable) void
+    }
+
+    class RoomRepository {
+        <<interface>>
+        +save(GameRoom) void
+        +findById(UUID) GameRoom
+        +findByRoomCode(String) GameRoom
+        +deleteById(UUID) void
+    }
+
+    class InMemoryRoomRepository
+
+    class GameRoom {
+        +UUID gameId
+        +String roomCode
+        +String hostPlayerId
+        +List~RoomPlayer~ players
+        +RoomStatus status
+        +boolean training
+        +String mapId
+        +int maxPlayers
+        +boolean publicRoom
+    }
+
+    class RoomPlayer {
+        +String playerId
+        +String playerName
+        +Integer avatarId
+        +Position startPosition
+        +String robotName
+    }
+
+    class RoomStatus {
+        <<enumeration>>
+        WAITING
+        STARTED
+    }
+}
+
+namespace MapsModule {
+    class MapLayoutController {
+        +listLayouts() List~MapLayout~
+        +getLayout(String) MapLayout
+    }
+
+    class MapLayoutService {
+        <<interface>>
+        +listLayouts() List~MapLayout~
+        +getLayout(String) MapLayout
+        +buildGameMap(String) GameMap
+    }
+
+    class DefaultMapLayoutService {
+        -ClasspathMapCatalogRepository repository
+        -MapLayoutAssembler assembler
+    }
+
+    class MapLayout {
+        +String id
+        +String name
+        +int width
+        +int height
+        +List~PlacedBoard~ boards
+    }
+
+    class PlacedBoard {
+        +String id
+        +BoardKind kind
+        +int x
+        +int y
+        +Direction rotation
+    }
+}
+
+namespace GameControllersAndServices {
+    class GameController {
+        +getPlayerHand(UUID, Jwt) PlayerHandResponse
+        +submitRegisters(UUID, SubmitProgramRequest, Jwt) String
+        +choose(UUID, ChooseActionRequest, Jwt) void
+        +getGameState(UUID, Jwt) GameStateResponse
+        +getRecoverySnapshot(UUID, Jwt) GameRecoveryResponse
+    }
+
+    class GameWebSocketController {
+        +handlePlayerReady(String, PlayerReadyRequest, Principal) void
+        +handleHeartbeat(UUID, Principal) void
+        +handleStaleGameMessage(IllegalStateException) void
+    }
+
+    class MatchHistoryController {
+        +getMyHistory(Jwt) List~MatchHistoryResponse~
+    }
+
+    class GameService {
+        <<interface>>
+        +getPlayerHand(UUID, String) PlayerHandResultResponse
+        +submitPlayerRegisters(UUID, String, ProgramSubmission) void
+        +chooseAction(UUID, String, CardType, Integer) void
+        +chooseRebootDirection(UUID, String, Direction, Integer) void
+        +getGameState(UUID, String) GameStateResultResponse
+        +getRecoverySnapshot(UUID, String) GameRecoveryResultResponse
+        +markPlayerReady(String, String, boolean, Integer) void
+        +removePlayer(UUID, String) void
+        +endGame(UUID) void
+        +handleDisconnectedPlayerTimeout(UUID, String) void
+    }
+
+    class GameApplicationService {
+        -RoomService roomService
+        -GameEngine gameEngine
+        -GameSessionRepository sessionRepository
+        -GameEventPublisher eventPublisher
+        -RoomCoordinator coordinator
+        -MatchHistoryService matchHistoryService
+        -GameSnapshotService snapshotService
+        -PlayerPresenceService presenceService
+    }
+
+    class GameEngine {
+        -MovementResolver movementResolver
+        -PriorityResolver priorityResolver
+        +dealHand(GameSession, String) List~Card~
+        +submitRegisters(GameSession, String, List~CardType~) void
+        +chooseAction(GameSession, String, CardType) void
+        +chooseRebootDirection(GameSession, String, Direction) void
+        +removePlayer(GameSession, String) void
+    }
+
+    class MovementResolver {
+        +moveRobot(GameMap, Map~String,Robot~, Robot, Direction, int) Set~Robot~
+        +activateConveyors(GameMap, Collection~Robot~, boolean) Set~Robot~
+        +activatePushPanels(GameMap, Collection~Robot~, int) Set~Robot~
+        +activateGears(GameMap, Collection~Robot~) void
+        +fireBoardLasers(GameMap, Collection~Robot~) List~LaserBeam~
+        +fireRobotLasers(GameMap, Collection~Robot~) List~LaserBeam~
+    }
+
+    class PriorityResolver {
+        +orderRobots(GameMap, Collection~Robot~) List~Robot~
+    }
+}
+
+namespace PersistenceAndPresence {
+    class GameSnapshotService {
+        <<interface>>
+        +saveSnapshot(GameRoom, GameSession) void
+        +loadSnapshot(UUID) Optional~GameSnapshotResponse~
+        +deleteSnapshot(UUID) void
+        +restoreSession(GameSnapshotResponse, GameMap) GameSession
+    }
+
+    class DefaultGameSnapshotService {
+        -GameSnapshotRepository snapshotRepository
+        -ObjectMapper objectMapper
+    }
+
+    class RoomRecoveryInitializer {
+        -GameSnapshotRepository snapshotRepository
+        -RoomRepository roomRepository
+        -ObjectMapper objectMapper
+        +restoreRoomsFromSnapshots() void
+    }
+
+    class PlayerPresenceService {
+        <<interface>>
+        +recordActivity(UUID, String) void
+        +getDisconnectedPlayers(UUID) List~String~
+        +clearGame(UUID) void
+        +sweepDisconnectedPlayers() void
+    }
+
+    class DefaultPlayerPresenceService {
+        -GameSessionRepository sessionRepository
+        -GameEventPublisher eventPublisher
+        -RoomCoordinator coordinator
+        +sweepDisconnectedPlayers() void
+    }
+
+    class MatchHistoryService {
+        <<interface>>
+        +recordMatch(GameRoom, GameSession) void
+        +getPlayerHistory(String) List~MatchHistoryResponse~
+    }
+
+    class DefaultMatchHistoryService {
+        -MatchRecordRepository matchRecordRepository
+    }
+
+    class GameSessionRepository {
+        <<interface>>
+        +getOrCreate(UUID, Supplier~GameSession~) GameSession
+        +find(UUID) GameSession
+        +save(UUID, GameSession) void
+        +remove(UUID) void
+    }
+
+    class InMemoryGameSessionRepository
+
+    class GameSnapshotRepository {
+        <<interface>>
+        +findByGameId(UUID) Optional~GameSnapshotEntity~
+        +save(GameSnapshotEntity) void
+        +deleteByGameId(UUID) void
+        +findAll() List~GameSnapshotEntity~
+    }
+
+    class DefaultJpaGameSnapshotRepository
+
+    class GameSnapshotEntity {
+        -UUID gameId
+        -int version
+        -String snapshotJson
+        -Instant savedAt
+    }
+
+    class MatchRecordEntity {
+        -UUID gameId
+        -Instant finishedAt
+        -int totalRounds
+        -String winnerPlayerId
+        -List~MatchPlayerEntity~ players
+    }
+
+    class MatchPlayerEntity {
+        -Long id
+        -String playerId
+        -String playerName
+        -int placement
+        -int checkpointsReached
+    }
+}
+
+namespace GameDomainModel {
+    class GameSession {
+        -GameMap gameMap
+        -Map~String,Robot~ robots
+        -Map~String,PlayerMat~ playerMats
+        -Map~String,List~Card~~ submittedRegisters
+        -Map~String,Integer~ nextCheckpointByPlayer
+        -Map~String,Boolean~ readyPlayers
+        -int round
+        -long revision
+        -RoundReplay lastResolution
+        -List~RoundReplay~ replayHistory
+        -RoundResolution activeRound
+        -String winnerPlayerId
+        -boolean stopped
+        +restoreState(int, Map, Map) void
+    }
+
+    class RoundResolution {
+        -int roundNumber
+        -GameMap gameMap
+        -PlayerDecks decks
+        -int nextRegister
+        +resolveUntilPausedOrDone() RoundReplay
+        +chooseCardAction(Robot, Card) void
+        +chooseRebootDirection(Robot, Direction) void
+        +getPlayersAwaitingChoice() List~Robot~
+    }
+
+    class RoundReplay {
+        +int round
+        +List~RobotSnapshot~ startingRobots
+        +List~RegisterReplay~ steps
+    }
+
+    class RegisterReplay {
+        +int registerNumber
+        +List~PhaseReplay~ phases
+    }
+
+    class PhaseReplay {
+        +ActivationStep phase
+        +List~RobotActionSnapshot~ robots
+        +List~LaserBeam~ beams
+        +List~CheckpointEvent~ checkpoints
+    }
+
+    class PlayerMat {
+        -List~Card~ drawPile
+        -List~Card~ discardPile
+        -List~Card~ currentHand
+        -List~Card~ lockedRegisters
+        -boolean lockedIn
+        +drawHand(int) List~Card~
+        +lockRegisters(List~Card~) void
+        +endRoundCleanup() void
+        +takeDamage(DamageCard, int) void
+        +activateDamageCard(int) DamageReplacement
+        +restore(List, List, List, List, boolean)$ PlayerMat
+    }
+
+    class Robot {
+        -String playerId
+        -Position position
+        -Position startPosition
+        -Direction direction
+        +moveTo(Position) void
+        +setDirection(Direction) void
+        +reboot(Position) void
+    }
+
+    class GameMap {
+        -int width
+        -int height
+        -List~Tile~ specialTiles
+        -List~Position~ spawnPoints
+        -PriorityAntenna antenna
+        -RebootToken rebootToken
+        -MapLayout layout
+    }
+
+    class Tile {
+        +int x
+        +int y
+        +Walls walls
+        +Conveyor conveyor
+        +PushPanel pushPanel
+        +GearRotation gear
+        +List~Laser~ lasers
+        +boolean pit
+        +Integer checkpointNumber
+    }
+
+    class Card {
+        <<abstract>>
+        -CardType type
+        +type() CardType
+        +of(CardType)$ Card
+    }
+
+    class ProgrammingCard {
+        <<abstract>>
+    }
+
+    class SpecialProgrammingCard {
+        <<abstract>>
+    }
+
+    class DamageCard {
+        <<abstract>>
+    }
+
+    class Move {
+        -int steps
+    }
+    class BackUp
+    class Turn {
+        -int quarterTurnsClockwise
+    }
+    class Again
+    class PowerUp
+    class WeaselRoutine
+    class SandboxRoutine
+    class Spam
+}
+
+RoomController --> RoomService
+RoomService <|.. DefaultRoomService
+RoomLifecycleService --> RoomService
+RoomLifecycleService --> GameService
+DefaultRoomService --> RoomRepository
+DefaultRoomService --> MapLayoutService
+DefaultRoomService --> RoomCoordinator
+RoomRepository <|.. InMemoryRoomRepository
+GameRoom *-- "1..6" RoomPlayer
+GameRoom --> RoomStatus
+
+MapLayoutController --> MapLayoutService
+MapLayoutService <|.. DefaultMapLayoutService
+MapLayout *-- "1..*" PlacedBoard
+
+GameController --> GameService
+GameWebSocketController --> GameService
+GameWebSocketController --> PlayerPresenceService
+MatchHistoryController --> MatchHistoryService
+
+GameService <|.. GameApplicationService
+GameApplicationService --> RoomService
+GameApplicationService --> GameEngine
+GameApplicationService --> GameSessionRepository
+GameApplicationService --> GameSnapshotService
+GameApplicationService --> PlayerPresenceService
+GameApplicationService --> MatchHistoryService
+GameApplicationService --> RoomCoordinator
+
+GameEngine --> MovementResolver
+GameEngine --> PriorityResolver
+GameEngine --> RoundResolution
+
+GameSessionRepository <|.. InMemoryGameSessionRepository
+GameSnapshotService <|.. DefaultGameSnapshotService
+DefaultGameSnapshotService --> GameSnapshotRepository
+RoomRecoveryInitializer --> GameSnapshotRepository
+RoomRecoveryInitializer --> RoomRepository
+GameSnapshotRepository <|.. DefaultJpaGameSnapshotRepository
+DefaultJpaGameSnapshotRepository --> GameSnapshotEntity
+
+PlayerPresenceService <|.. DefaultPlayerPresenceService
+DefaultPlayerPresenceService --> GameSessionRepository
+DefaultPlayerPresenceService --> GameService
+
+MatchHistoryService <|.. DefaultMatchHistoryService
+DefaultMatchHistoryService --> MatchRecordEntity
+MatchRecordEntity *-- "1..*" MatchPlayerEntity
+
+GameSession *-- "1" GameMap
+GameSession *-- "1..6" Robot
+GameSession *-- "1..6" PlayerMat
+GameSession o-- "0..1" RoundResolution
+GameSession *-- "0..*" RoundReplay
+RoundReplay *-- "1..5" RegisterReplay
+RegisterReplay *-- "1..*" PhaseReplay
+
+GameMap *-- "0..*" Tile
+GameMap o-- "0..1" MapLayout
+PlayerMat *-- "0..*" Card
+
+Card <|-- ProgrammingCard
+Card <|-- SpecialProgrammingCard
+Card <|-- DamageCard
+ProgrammingCard <|-- Move
+ProgrammingCard <|-- BackUp
+ProgrammingCard <|-- Turn
+ProgrammingCard <|-- Again
+ProgrammingCard <|-- PowerUp
+SpecialProgrammingCard <|-- WeaselRoutine
+SpecialProgrammingCard <|-- SandboxRoutine
+DamageCard <|-- Spam
