@@ -15,7 +15,8 @@ import java.util.UUID;
  * replay of the round that just finished (null before the first one). While a
  * round is stopped for a choice, `lastResolution` is that round so far (same
  * `round` number) and `pendingChoices` names who the game is waiting on.
- * `stopped` means the race ended without a winner because fewer than 2 players are left.
+ * `stopped` means the race ended without a winner because fewer than 2 players
+ * are left.
  */
 public record GameStateResultResponse(
         UUID gameId,
@@ -25,6 +26,7 @@ public record GameStateResultResponse(
         List<Tile> tiles,
         int round,
         List<String> lockedInPlayerIds,
+        List<String> disconnectedPlayerIds,
         List<CheckpointProgressResultResponse> checkpointProgress,
         int totalCheckpoints,
         WinnerResultResponse winner,
@@ -40,6 +42,7 @@ public record GameStateResultResponse(
         robots = List.copyOf(robots);
         tiles = List.copyOf(tiles);
         lockedInPlayerIds = List.copyOf(lockedInPlayerIds);
+        disconnectedPlayerIds = List.copyOf(disconnectedPlayerIds);
         checkpointProgress = List.copyOf(checkpointProgress);
         pendingChoices = List.copyOf(pendingChoices);
     }

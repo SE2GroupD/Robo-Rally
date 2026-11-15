@@ -475,11 +475,13 @@ describe('error states', () => {
   });
 
   it('tells the player when the game state cannot be refreshed', async () => {
-    vi.mocked(fetchRoom).mockResolvedValue({ ...host, status: 'STARTED' });
+    vi.mocked(fetchRoom).mockRejectedValue(new Error('offline'));
     vi.mocked(fetchBoardState).mockRejectedValue(new Error('offline'));
     render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to refresh the game. Reconnecting…');
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent('Unable to refresh the game. Reconnecting…');
   });
 });
 

@@ -6,7 +6,7 @@
             "name": "Spring Boot-RoboRallyApplication",
             "request": "launch",
             "mainClass": "com.groupd.roborally.RoboRallyApplication",
-            "projectName": "roborally",
+            "projectName": "demo",
             "envFile": "${workspaceFolder}/.env"
         }
     ]

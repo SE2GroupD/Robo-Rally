@@ -21,7 +21,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Tracks authorized subscriptions, including permanent revocation until a fresh SUBSCRIBE. */
+/**
+ * Tracks authorized subscriptions, including permanent revocation until a fresh
+ * SUBSCRIBE.
+ */
 @Component
 public class StompRoomAccessRegistry implements RoomAccessRevoker {
     public static final String KICKED_PLAYER_HEADER = "roomKickedPlayerId";
@@ -36,13 +39,16 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
     }
 
     public void connect(String sessionId, Jwt jwt) {
-        if (sessionId == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) throw denied();
+        if (sessionId == null || jwt.getSubject() == null || jwt.getSubject().isBlank())
+            throw denied();
         requireValidToken(jwt);
-        if (connections.putIfAbsent(sessionId, new Connection(jwt)) != null) throw denied();
+        if (connections.putIfAbsent(sessionId, new Connection(jwt)) != null)
+            throw denied();
     }
 
     public void disconnect(String sessionId) {
-        if (sessionId != null) connections.remove(sessionId);
+        if (sessionId != null)
+            connections.remove(sessionId);
     }
 
     @EventListener
@@ -52,50 +58,63 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
 
     public Jwt requireIdentity(String sessionId) {
         Connection connection = sessionId == null ? null : connections.get(sessionId);
-        if (connection == null) throw denied();
+        if (connection == null)
+            throw denied();
         requireValidToken(connection.jwt);
         return connection.jwt;
     }
 
     public void authorizeSend(String sessionId, String destination) {
         Jwt jwt = requireIdentity(sessionId);
-        UUID roomId = parseDestination(destination, "/app/game/", Set.of("player-ready"));
+        UUID roomId = parseDestination(destination, "/app/game/", Set.of("player-ready", "heartbeat"));
         coordinator.execute(roomId, () -> requireMembership(roomId, jwt.getSubject()));
     }
 
     public void subscribe(String sessionId, String subscriptionId, String destination) {
         Jwt jwt = requireIdentity(sessionId);
-        if (subscriptionId == null || subscriptionId.isBlank()) throw denied();
+        if (subscriptionId == null || subscriptionId.isBlank())
+            throw denied();
         UUID roomId = parseDestination(destination, "/topic/game/", TOPICS);
         coordinator.execute(roomId, () -> {
             requireMembership(roomId, jwt.getSubject());
             Connection connection = connections.get(sessionId);
             if (connection == null || connection.subscriptions.putIfAbsent(subscriptionId,
-                    new Subscription(roomId, destination)) != null) throw denied();
+                    new Subscription(roomId, destination)) != null)
+                throw denied();
         });
     }
 
     public void unsubscribe(String sessionId, String subscriptionId) {
         requireIdentity(sessionId);
-        if (subscriptionId == null) throw denied();
+        if (subscriptionId == null)
+            throw denied();
         Connection connection = connections.get(sessionId);
-        if (connection != null) connection.subscriptions.remove(subscriptionId);
+        if (connection != null)
+            connection.subscriptions.remove(subscriptionId);
     }
 
-    /** Check again at delivery: a subscription can outlive membership or JWT validity. */
+    /**
+     * Check again at delivery: a subscription can outlive membership or JWT
+     * validity.
+     */
     public Message<?> authorizeOutbound(Message<?> message) {
         var stomp = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-        if (stomp != null && stomp.getCommand() == StompCommand.ERROR) return message;
-        if (SimpMessageHeaderAccessor.getMessageType(message.getHeaders()) != SimpMessageType.MESSAGE) return message;
+        if (stomp != null && stomp.getCommand() == StompCommand.ERROR)
+            return message;
+        if (SimpMessageHeaderAccessor.getMessageType(message.getHeaders()) != SimpMessageType.MESSAGE)
+            return message;
         String sessionId = SimpMessageHeaderAccessor.getSessionId(message.getHeaders());
         String subscriptionId = SimpMessageHeaderAccessor.getSubscriptionId(message.getHeaders());
         Connection connection = sessionId == null ? null : connections.get(sessionId);
-        Subscription subscription = connection == null || subscriptionId == null ? null : connection.subscriptions.get(subscriptionId);
-        if (subscription == null) return null;
+        Subscription subscription = connection == null || subscriptionId == null ? null
+                : connection.subscriptions.get(subscriptionId);
+        if (subscription == null)
+            return null;
         return coordinator.execute(subscription.roomId, () -> {
             if (connections.get(sessionId) != connection || connection.subscriptions.get(subscriptionId) != subscription
                     || !isValidToken(connection.jwt)
-                    || !subscription.destination.equals(SimpMessageHeaderAccessor.getDestination(message.getHeaders()))) return null;
+                    || !subscription.destination.equals(SimpMessageHeaderAccessor.getDestination(message.getHeaders())))
+                return null;
             if (subscription.revoked) {
                 // The removed player still receives their one existing kicked notification.
                 if (subscription.allowKickNotification && subscription.destination.endsWith("/kicked")
@@ -118,7 +137,8 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
 
     @Override
     public void revokeRoom(UUID roomId) {
-        coordinator.execute(roomId, () -> connections.values().forEach(connection -> revokeSubscriptions(connection, roomId, false)));
+        coordinator.execute(roomId,
+                () -> connections.values().forEach(connection -> revokeSubscriptions(connection, roomId, false)));
     }
 
     private void revokeSubscriptions(Connection connection, UUID roomId, boolean allowKickNotification) {
@@ -132,7 +152,8 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
     }
 
     private void requireMembership(UUID roomId, String playerId) {
-        if (!isMember(roomId, playerId)) throw denied();
+        if (!isMember(roomId, playerId))
+            throw denied();
     }
 
     private boolean isMember(UUID roomId, String playerId) {
@@ -141,12 +162,15 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
     }
 
     private static UUID parseDestination(String destination, String prefix, Set<String> suffixes) {
-        if (destination == null || !destination.startsWith(prefix)) throw denied();
+        if (destination == null || !destination.startsWith(prefix))
+            throw denied();
         String[] segments = destination.substring(prefix.length()).split("/", -1);
-        if (segments.length != 2 || !suffixes.contains(segments[1])) throw denied();
+        if (segments.length != 2 || !suffixes.contains(segments[1]))
+            throw denied();
         try {
             UUID roomId = UUID.fromString(segments[0]);
-            if (!roomId.toString().equals(segments[0])) throw denied();
+            if (!roomId.toString().equals(segments[0]))
+                throw denied();
             return roomId;
         } catch (IllegalArgumentException exception) {
             throw denied();
@@ -154,7 +178,8 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
     }
 
     private static void requireValidToken(Jwt jwt) {
-        if (!isValidToken(jwt)) throw denied();
+        if (!isValidToken(jwt))
+            throw denied();
     }
 
     private static boolean isValidToken(Jwt jwt) {
@@ -163,12 +188,17 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
                 && (jwt.getNotBefore() == null || !jwt.getNotBefore().isAfter(now));
     }
 
-    private static AccessDeniedException denied() { return new AccessDeniedException("Room destination access denied"); }
+    private static AccessDeniedException denied() {
+        return new AccessDeniedException("Room destination access denied");
+    }
 
     private static final class Connection {
         private final Jwt jwt;
         private final Map<String, Subscription> subscriptions = new ConcurrentHashMap<>();
-        private Connection(Jwt jwt) { this.jwt = jwt; }
+
+        private Connection(Jwt jwt) {
+            this.jwt = jwt;
+        }
     }
 
     private static final class Subscription {
@@ -177,6 +207,7 @@ public class StompRoomAccessRegistry implements RoomAccessRevoker {
         // Guarded by the room coordinator.
         private boolean revoked;
         private boolean allowKickNotification;
+
         private Subscription(UUID roomId, String destination) {
             this.roomId = roomId;
             this.destination = destination;

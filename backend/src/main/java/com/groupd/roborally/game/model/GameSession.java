@@ -10,7 +10,8 @@ import java.util.stream.IntStream;
 /**
  * Live state of one started room: gameMap, robots, each player's playerMat, the
  * registers submitted this round, and the last round's replay.
- * NOT thread-safe on its own: application operations use shared per-room coordination.
+ * NOT thread-safe on its own: application operations use shared per-room
+ * coordination.
  */
 public class GameSession {
 
@@ -19,7 +20,7 @@ public class GameSession {
     private final Map<String, PlayerMat> playerMats = new HashMap<>();
     private final Map<String, List<Card>> submittedRegisters = new HashMap<>();
     private final Map<String, Integer> nextCheckpointByPlayer = new HashMap<>();
-    private final Map<String, Boolean> readyPlayers = new HashMap<>();  
+    private final Map<String, Boolean> readyPlayers = new HashMap<>();
     private int round = 1;
     private long revision = 1;
     private RoundReplay lastResolution;
@@ -32,20 +33,58 @@ public class GameSession {
         this.gameMap = gameMap;
     }
 
-    public GameMap getGameMap() { return gameMap; }
-    public int getRound() { return round; }
-    public long getRevision() { return revision; }
-    public void advanceRevision() { revision++; }
-    public Map<String, Boolean> getReadyPlayers() { return Map.copyOf(readyPlayers); }
-    public RoundReplay getLastResolution() { return lastResolution; }
-    public RoundResolution getActiveRound() { return activeRound; }
-    public String getWinnerPlayerId() { return winnerPlayerId; }
-    public boolean hasWinner() { return winnerPlayerId != null; }
-    public boolean isStopped() { return stopped; }
+    public GameMap getGameMap() {
+        return gameMap;
+    }
+
+    public int getRound() {
+        return round;
+    }
+
+    public long getRevision() {
+        return revision;
+    }
+
+    public void advanceRevision() {
+        revision++;
+    }
+
+    public Map<String, Boolean> getReadyPlayers() {
+        return Map.copyOf(readyPlayers);
+    }
+
+    public RoundReplay getLastResolution() {
+        return lastResolution;
+    }
+
+    public RoundResolution getActiveRound() {
+        return activeRound;
+    }
+
+    public String getWinnerPlayerId() {
+        return winnerPlayerId;
+    }
+
+    public boolean hasWinner() {
+        return winnerPlayerId != null;
+    }
+
+    public boolean isStopped() {
+        return stopped;
+    }
+
     /** The race cannot go on: it has a winner, or too few players are left. */
-    public boolean isOver() { return hasWinner() || stopped; }
-    public boolean isHistoryRecorded() { return historyRecorded; }
-    public void markHistoryRecorded() { this.historyRecorded = true; }
+    public boolean isOver() {
+        return hasWinner() || stopped;
+    }
+
+    public boolean isHistoryRecorded() {
+        return historyRecorded;
+    }
+
+    public void markHistoryRecorded() {
+        this.historyRecorded = true;
+    }
 
     /** Ends the race without a winner because fewer than 2 players are left. */
     public void stop() {
@@ -63,7 +102,10 @@ public class GameSession {
         nextCheckpointByPlayer.put(playerId, 1);
     }
 
-    /** Adds a player with a ready-made mat, for rule tests that need a known draw pile. */
+    /**
+     * Adds a player with a ready-made mat, for rule tests that need a known draw
+     * pile.
+     */
     public void addPlayer(String playerId, Position start, Direction facing, PlayerMat playerMat) {
         addPlayer(playerId, start, facing);
         playerMats.put(playerId, playerMat);
@@ -71,7 +113,8 @@ public class GameSession {
 
     public void removePlayer(String playerId) {
         Robot robot = robots.remove(playerId);
-        if (activeRound != null) activeRound.removeRobot(robot);
+        if (activeRound != null)
+            activeRound.removeRobot(robot);
         playerMats.remove(playerId);
         readyPlayers.remove(playerId);
         submittedRegisters.remove(playerId);
@@ -84,6 +127,10 @@ public class GameSession {
             throw new IllegalStateException("Player " + playerId + " is not part of this game.");
         }
         return playerMat;
+    }
+
+    public Map<String, PlayerMat> getPlayerMats() {
+        return Collections.unmodifiableMap(playerMats);
     }
 
     public void submitRegisters(String playerId, List<Card> registers) {
@@ -102,7 +149,8 @@ public class GameSession {
         Map<Robot, List<Card>> input = new LinkedHashMap<>();
         for (Map.Entry<String, Robot> entry : robots.entrySet()) {
             List<Card> registers = submittedRegisters.get(entry.getKey());
-            if (registers != null) input.put(entry.getValue(), registers);
+            if (registers != null)
+                input.put(entry.getValue(), registers);
         }
         return input;
     }
@@ -147,7 +195,9 @@ public class GameSession {
         return IntStream.range(1, nextCheckpoint).boxed().toList();
     }
 
-    /** Registers start resolving; the replay so far is shown until the round ends. */
+    /**
+     * Registers start resolving; the replay so far is shown until the round ends.
+     */
     public void startResolution(RoundResolution round, RoundReplay resolutionSoFar) {
         activeRound = round;
         lastResolution = resolutionSoFar;
@@ -172,5 +222,24 @@ public class GameSession {
         }
         readyPlayers.put(playerId, isReady);
         return true;
+    }
+
+    public void restoreState(
+            int round,
+            Map<String, Integer> checkpoints,
+            Map<String, PlayerMat> restoredMats) {
+        this.round = round;
+        this.nextCheckpointByPlayer.clear();
+        this.nextCheckpointByPlayer.putAll(checkpoints);
+        this.playerMats.clear();
+        this.playerMats.putAll(restoredMats);
+
+        this.submittedRegisters.clear();
+        for (Map.Entry<String, PlayerMat> entry : restoredMats.entrySet()) {
+            PlayerMat mat = entry.getValue();
+            if (mat.isLockedIn() && !mat.getLockedRegisters().isEmpty()) {
+                this.submittedRegisters.put(entry.getKey(), List.copyOf(mat.getLockedRegisters()));
+            }
+        }
     }
 }

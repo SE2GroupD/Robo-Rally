@@ -48,7 +48,8 @@ class GameApplicationServiceTests {
     private final RoomService rooms = mock(RoomService.class);
     private final GameEventPublisher publisher = mock(GameEventPublisher.class);
     private final GameSessionRepository sessionRepository = new InMemoryGameSessionRepository();
-    private final GameApplicationService games = new GameApplicationService(rooms, publisher, sessionRepository, new GameEngine(), COORDINATOR);
+    private final GameApplicationService games = new GameApplicationService(rooms, publisher, sessionRepository,
+            new GameEngine(), COORDINATOR);
 
     @Test
     void failedHistoryWriteDoesNotMarkMatchRecordedAndNextStateChangeRetries() {
@@ -61,7 +62,7 @@ class GameApplicationServiceTests {
                         org.mockito.ArgumentMatchers.any(GameSession.class));
         InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
         GameApplicationService service = new GameApplicationService(
-                rooms, publisher, sessions, new GameEngine(), COORDINATOR, history);
+                rooms, publisher, sessions, new GameEngine(), COORDINATOR, history, null);
 
         service.getGameState(gameId, "a");
         service.removePlayer(gameId, "b");
@@ -83,8 +84,8 @@ class GameApplicationServiceTests {
         var session = new GameSession(new GameMap(5, 5, List.of(), List.of()));
         session.addPlayer("player", new Position(0, 0), Direction.EAST);
         @SuppressWarnings("unchecked")
-        var sessions = (GameSessionRepository)
-                org.springframework.test.util.ReflectionTestUtils.getField(games, "sessionRepository");
+        var sessions = (GameSessionRepository) org.springframework.test.util.ReflectionTestUtils.getField(games,
+                "sessionRepository");
         sessions.save(gameId, session);
         org.mockito.Mockito.doAnswer(invocation -> {
             assertFalse(Thread.holdsLock(session));
@@ -100,15 +101,18 @@ class GameApplicationServiceTests {
                 () -> games.markPlayerReady(gameId.toString(), "outsider", true));
         assertThrows(IllegalStateException.class,
                 () -> games.markPlayerReady(missingId.toString(), "player", true));
-        org.mockito.Mockito.verify(publisher, org.mockito.Mockito.times(2)).publishGameState(org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verify(publisher, org.mockito.Mockito.times(2))
+                .publishGameState(org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.verifyNoMoreInteractions(publisher);
     }
 
     private final GameMap board = walledOffCheckpoints();
 
     /**
-     * Three spawns on the left edge. The checkpoints sit in a bottom row that a wall
-     * seals off, so random hands can never produce a winner and end the match early.
+     * Three spawns on the left edge. The checkpoints sit in a bottom row that a
+     * wall
+     * seals off, so random hands can never produce a winner and end the match
+     * early.
      * Checkpoint 2 appears twice to check that totals count distinct numbers.
      */
     private static GameMap walledOffCheckpoints() {
@@ -142,7 +146,8 @@ class GameApplicationServiceTests {
 
     private ProgramSubmission programFromHand(String playerId) {
         games.getPlayerHand(gameId, playerId); // deals the hand
-        // Only turn cards: they cannot move a robot off the board (it would reboot and stop the round) or need a choice.
+        // Only turn cards: they cannot move a robot off the board (it would reboot and
+        // stop the round) or need a choice.
         return SafeHands.replaceHand(sessionRepository.find(gameId).getPlayerMat(playerId));
     }
 
@@ -255,7 +260,8 @@ class GameApplicationServiceTests {
                 () -> games.submitPlayerRegisters(gameId, "a", new ProgramSubmission(withNull)));
 
         var noHand = assertThrows(IllegalStateException.class, () -> games.submitPlayerRegisters(gameId, "a",
-                new ProgramSubmission(List.of(CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1))));
+                new ProgramSubmission(
+                        List.of(CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1))));
         assertEquals("No hand has been dealt yet.", noHand.getMessage());
     }
 
@@ -263,7 +269,8 @@ class GameApplicationServiceTests {
     void verifyCardsThatWereNotDealtAreRejected() {
         startedWith("a");
         List<CardType> hand = games.getPlayerHand(gameId, "a").cards();
-        CardType notDealt = Arrays.stream(CardType.values()).filter(card -> !hand.contains(card)).findFirst().orElseThrow();
+        CardType notDealt = Arrays.stream(CardType.values()).filter(card -> !hand.contains(card)).findFirst()
+                .orElseThrow();
         List<CardType> program = new ArrayList<>(hand.subList(0, 4));
         program.add(notDealt);
 
@@ -375,7 +382,8 @@ class GameApplicationServiceTests {
     void verifySessionsAreKeptPerGame() {
         startedWith("a");
         UUID otherGame = UUID.randomUUID();
-        GameRoom other = new GameRoom(otherGame, "GHJKLM", "a", List.of(new RoomPlayer("a", "A", 1)), RoomStatus.STARTED);
+        GameRoom other = new GameRoom(otherGame, "GHJKLM", "a", List.of(new RoomPlayer("a", "A", 1)),
+                RoomStatus.STARTED);
         when(rooms.getRoom(otherGame, "a")).thenReturn(other);
 
         games.submitPlayerRegisters(gameId, "a", programFromHand("a"));

@@ -77,6 +77,13 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   const kickTarget = room.players.find((player) => player.playerId === kickTargetId);
   const started = room.status === 'STARTED';
   const { state, hand, synchronized, unavailable, refresh, error: gameError } = useGameState(room.gameId, started && !closed);
+
+  useEffect(() => {
+    if (closed || unavailable || kicked) {
+      localStorage.removeItem('roborally.activeRoom');
+    }
+  }, [closed, unavailable, kicked]);
+
   const { robots, robotFx, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
   const celebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const showResultsRef = useRef<HTMLButtonElement>(null);
@@ -162,15 +169,9 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
           </div>
         )}
 
-        {error && (
+        {(gameError || error) && (
           <p role="alert" className="m-0 text-hazard">
-            {error}
-          </p>
-        )}
-
-        {gameError && (
-          <p role="alert" className="m-0 text-hazard">
-            {gameError}
+            {gameError || error}
           </p>
         )}
         {state?.stopped && <GameStoppedDialog busy={busy} error={error} onLeave={leave} />}
@@ -253,6 +254,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                 currentPlayerId={room.playerId}
                 winnerId={progressState?.winner?.playerId}
                 lockedInPlayerIds={state.lockedInPlayerIds}
+                disconnectedPlayerIds={state.disconnectedPlayerIds ?? []}
                 readinessState={readinessState}
                 onKick={isHost && !raceOver ? setKickTargetId : undefined}
               />
