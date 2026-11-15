@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class StompRoomAccessRegistry implements RoomAccessRevoker {
     public static final String KICKED_PLAYER_HEADER = "roomKickedPlayerId";
-    private static final Set<String> TOPICS = Set.of("ready-status", "robot-names", "kicked", "state-update");
+    private static final Set<String> TOPICS = Set.of("ready-status", "robot-names", "kicked", "state-update", "room-updated");
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     private final RoomRepository rooms;
     private final RoomCoordinator coordinator;

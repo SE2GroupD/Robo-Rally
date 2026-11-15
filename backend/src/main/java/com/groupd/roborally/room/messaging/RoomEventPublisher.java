@@ -7,4 +7,5 @@ import java.util.UUID;
 public interface RoomEventPublisher {
     void publishPlayerKicked(UUID roomId, String playerId, KickReason reason);
     void publishRobotNamesChanged(UUID roomId, List<ReservedRobotName> names);
+    void publishRoomUpdated(UUID roomId);
 }

@@ -55,6 +55,15 @@ class StompRoomAccessRegistryTests {
     }
 
     @Test
+    void roomUpdatedTopicIsOnlyForMembers() {
+        String roomUpdated = "/topic/game/" + roomId + "/room-updated";
+        access.subscribe("guest-session", "room", roomUpdated);
+        var message = message("guest-session", "room", roomUpdated, null);
+        assertSame(message, access.authorizeOutbound(message));
+        assertThrows(AccessDeniedException.class, () -> access.subscribe("outsider-session", "room", roomUpdated));
+    }
+
+    @Test
     void revocationSurvivesRejoiningUntilAFreshSubscription() {
         access.subscribe("guest-session", "old", topic);
         var message = message("guest-session", "old", topic, null);
