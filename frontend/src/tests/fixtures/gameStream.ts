@@ -49,22 +49,35 @@ export function createGameApiMock(original: Partial<typeof GameApi>) {
 export function createTestSocket(autoReceipt = true) {
   const receipts = new Map<string, () => void>();
   const handlers = new Map<string, (message: IMessage) => void>();
+  const destinations = new Map<string, string>();
   let nextId = 0;
   const client = {
     connected: true,
     publish: vi.fn(),
     forceDisconnect: vi.fn(),
     watchForReceipt: vi.fn((id: string, callback: () => void) => receipts.set(id, callback)),
-    subscribe: vi.fn((_destination: string, handler: (message: IMessage) => void, headers?: { receipt?: string }) => {
+    subscribe: vi.fn((destination: string, handler: (message: IMessage) => void, headers?: { receipt?: string }) => {
       const id = String(nextId++);
       handlers.set(id, handler);
+      destinations.set(id, destination);
       if (autoReceipt && headers?.receipt) queueMicrotask(() => receipts.get(headers.receipt!)?.());
-      return { id, unsubscribe: vi.fn(() => handlers.delete(id)) };
+      return { id, unsubscribe: vi.fn(() => {
+        handlers.delete(id);
+        destinations.delete(id);
+      }) };
     }),
   };
   return {
     client: client as unknown as Client,
     acknowledge: () => receipts.forEach((callback) => callback()),
+    /** Delivers an event only to subscribers of destinations ending in `suffix`, like the real broker. */
+    emitTo: (suffix: string, body: unknown) =>
+      handlers.forEach((handler, id) => {
+        if (destinations.get(id)?.endsWith(suffix)) handler({ body: JSON.stringify(body) } as IMessage);
+      }),
     emit: (state: unknown) => handlers.forEach((handler) => handler({ body: JSON.stringify(state) } as IMessage)),
   };
 }
+
+/** Lets a test announce a room change through whichever socket its `useGlobalSocket` mock created. */
+export const roomSocket = { announceRoomUpdate: () => {} };
