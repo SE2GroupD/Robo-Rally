@@ -25,6 +25,7 @@ import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.jose.util.DefaultResourceRetriever;
 
 import java.net.URI;
 import java.util.Arrays;
@@ -34,6 +35,9 @@ import java.util.List;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    // Add a logger field to SecurityConfig:
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(SecurityConfig.class);
 
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
@@ -59,12 +63,14 @@ public class SecurityConfig {
         return http.build();
     }
 
+    // Update createJwtDecoder() in SecurityConfig.java:
     @Bean("jwtDecoder")
     public JwtDecoder createJwtDecoder() throws Exception {
-        // 1. JWKSourceBuilder handles caching and automatic background refreshing of
-        // the JWKS
+        DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever(5_000, 5_000);
         JWKSource<SecurityContext> jwkSource = JWKSourceBuilder
-                .create(URI.create(jwkSetUri).toURL())
+                .create(URI.create(jwkSetUri).toURL(), resourceRetriever)
+                .retrying(true)
+                .rateLimited(5_000)
                 .build();
 
         return token -> {
@@ -72,8 +78,6 @@ public class SecurityConfig {
                 SignedJWT signedJWT = SignedJWT.parse(token);
                 String kid = signedJWT.getHeader().getKeyID();
 
-                // 2. Dynamically select the correct key from the cached JWKS using the token's
-                // 'kid'
                 JWKSelector selector = new JWKSelector(new JWKMatcher.Builder().keyID(kid).build());
                 List<JWK> jwks = jwkSource.get(selector, null);
 
@@ -86,7 +90,6 @@ public class SecurityConfig {
                     throw new BadJwtException("Expected OctetKeyPair for EdDSA signature verification");
                 }
 
-                // 3. Verify Cryptographic Signature
                 Ed25519Verifier verifier = new Ed25519Verifier(okp);
                 if (!signedJWT.verify(verifier)) {
                     throw new BadJwtException("Invalid EdDSA signature");
@@ -95,27 +98,31 @@ public class SecurityConfig {
                 JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
                 Date now = new Date();
 
-                // 4. Strict Temporal Validation: Enforce exp and nbf
                 if (claims.getExpirationTime() == null || !claims.getExpirationTime().after(now)
                         || (claims.getNotBeforeTime() != null && claims.getNotBeforeTime().after(now))) {
                     throw new BadJwtException("Token is missing expiration, is not valid yet, or has expired");
                 }
 
-                // 5. Verify Issuer
                 if (!issuer.equals(claims.getIssuer())) {
                     throw new BadJwtException("Invalid issuer");
                 }
 
-                // 6. Map to Spring Security Context with explicit Date -> Instant mapping
                 return Jwt.withTokenValue(token)
-                        .headers(headers -> headers.putAll(signedJWT.getHeader().toJSONObject()))
+                        .headers(headers -> signedJWT.getHeader().toJSONObject().forEach((key, value) -> {
+                            if (value != null) {
+                                headers.put(key, value);
+                            }
+                        }))
                         .claims(claimValues -> claims.getClaims().forEach((key, value) -> {
-                            // Nimbus already parses exp, iat and nbf into Dates.
+                            if (value == null) {
+                                return;
+                            }
                             claimValues.put(key, value instanceof Date date ? date.toInstant() : value);
                         }))
                         .build();
 
             } catch (Exception exception) {
+                LOGGER.warn("JWT validation failed", exception);
                 throw new BadJwtException("Failed to decode JWT: " + exception.getMessage(), exception);
             }
         };

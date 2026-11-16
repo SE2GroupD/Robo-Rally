@@ -9,19 +9,25 @@ import com.groupd.roborally.game.dto.response.PlayerHandResponse;
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.dto.response.PlayerHandResultResponse;
 
-/** Transport conversion only; input snapshots have already been captured under the room coordination lock. */
+/**
+ * Transport conversion only; input snapshots have already been captured under
+ * the room coordination lock.
+ */
 public final class GameStateMapper {
-    private GameStateMapper() {}
+        private GameStateMapper() {
+        }
 
-    public static PlayerHandResponse mapToPlayerHandResponse(PlayerHandResultResponse view) {
-        return new PlayerHandResponse(view.playerId(), view.cards(), view.drawPileCount(), view.discardPileCount(),
-                view.lockedRegisters(), view.isLockedIn());
-    }
+        public static PlayerHandResponse mapToPlayerHandResponse(PlayerHandResultResponse view) {
+                return new PlayerHandResponse(view.playerId(), view.cards(), view.drawPileCount(),
+                                view.discardPileCount(),
+                                view.lockedRegisters(), view.isLockedIn());
+        }
 
     public static GameStateResponse mapToGameStateResponse(GameStateResultResponse view) {
         return new GameStateResponse(view.gameId(), view.width(), view.height(),
                 view.robots().stream().map(RoundReplayMapper::mapToRobotStateResponse).toList(), view.tiles(), view.round(),
-                view.lockedInPlayerIds(), view.checkpointProgress().stream().map(progress ->
+                view.lockedInPlayerIds(), view.disconnectedPlayerIds(),
+                view.checkpointProgress().stream().map(progress ->
                         new CheckpointProgressResponse(progress.playerId(), progress.nextCheckpoint(),
                                 progress.completedCheckpoints())).toList(),
                 view.totalCheckpoints(), view.winner() == null ? null : new WinnerResponse(view.winner().playerId()),

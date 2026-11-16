@@ -33,10 +33,14 @@ public class GameController {
     public ResponseEntity<PlayerHandResponse> getPlayerHand(
             @PathVariable UUID roomId,
             @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(GameStateMapper.mapToPlayerHandResponse(gameService.getPlayerHand(roomId, jwt.getSubject())));
+        return ResponseEntity
+                .ok(GameStateMapper.mapToPlayerHandResponse(gameService.getPlayerHand(roomId, jwt.getSubject())));
     }
 
-    /** Locks in registers. The round resolves automatically when the last player locks in. */
+    /**
+     * Locks in registers. The round resolves automatically when the last player
+     * locks in.
+     */
     @PostMapping("/{roomId}/registers")
     public ResponseEntity<String> submitRegisters(
             @PathVariable UUID roomId,
@@ -46,13 +50,16 @@ public class GameController {
         if (request.registers() == null || request.registers().size() != 5) {
             return ResponseEntity.badRequest().body("Must submit exactly 5 cards.");
         }
-        gameService.submitPlayerRegisters(roomId, jwt.getSubject(), new ProgramSubmission(request.registers(), request.expectedRound()));
+        gameService.submitPlayerRegisters(roomId, jwt.getSubject(),
+                new ProgramSubmission(request.registers(), request.expectedRound()));
         return ResponseEntity.ok("Registers locked in successfully.");
     }
 
     /**
-     * Answers what the round is waiting on: the action an interactive card (Weasel or Sandbox Routine) becomes
-     * ({@code choice}), or the facing of a rebooted robot ({@code direction}). The round carries on once nobody is left choosing.
+     * Answers what the round is waiting on: the action an interactive card (Weasel
+     * or Sandbox Routine) becomes
+     * ({@code choice}), or the facing of a rebooted robot ({@code direction}). The
+     * round carries on once nobody is left choosing.
      */
     @PostMapping("/{roomId}/choice")
     public ResponseEntity<Void> choose(
@@ -73,7 +80,8 @@ public class GameController {
     public ResponseEntity<GameStateResponse> getGameState(
             @PathVariable UUID roomId,
             @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(GameStateMapper.mapToGameStateResponse(gameService.getGameState(roomId, jwt.getSubject())));
+        return ResponseEntity
+                .ok(GameStateMapper.mapToGameStateResponse(gameService.getGameState(roomId, jwt.getSubject())));
     }
 
     @GetMapping("/{roomId}/snapshot")

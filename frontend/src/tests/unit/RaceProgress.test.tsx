@@ -60,3 +60,10 @@ it('uses a neutral placeholder for an absent winner', () => {
   render(<RaceProgress {...props} winnerId="gone" />);
   expect(screen.getByRole('button', { name: /Unknown player, place 1/ })).toHaveTextContent('?');
 });
+it('shows and clears the DISCONNECTED badge for disconnected players', () => {
+  const { rerender } = render(<RaceProgress {...props} disconnectedPlayerIds={['b']} />);
+  expect(screen.getByRole('status')).toHaveTextContent('DISCONNECTED');
+
+  rerender(<RaceProgress {...props} disconnectedPlayerIds={[]} />);
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});

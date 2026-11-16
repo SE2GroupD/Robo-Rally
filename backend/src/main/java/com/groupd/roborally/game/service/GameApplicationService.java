@@ -11,12 +11,16 @@ import com.groupd.roborally.room.service.RoomCoordinator;
 import com.groupd.roborally.game.service.engine.GameEngine;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
+import com.groupd.roborally.game.model.PlayerMat;
+import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.Direction;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.game.model.Position;
+import com.groupd.roborally.game.model.RoundResolution;
 import com.groupd.roborally.room.model.RoomStatus;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,39 +36,63 @@ public class GameApplicationService implements GameService {
     private final RoomService roomService;
     private final GameEngine gameEngine;
     private final GameSessionRepository sessionRepository;
-
     private final GameEventPublisher eventPublisher;
     private final RoomCoordinator coordinator;
     private final MatchHistoryService matchHistoryService;
+    private final GameSnapshotService snapshotService;
+    private final PlayerPresenceService presenceService;
 
     public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
-                                  GameSessionRepository sessionRepository, GameEngine gameEngine, RoomCoordinator coordinator) {
-        this(roomService, eventPublisher, sessionRepository, gameEngine, coordinator, null);
+            GameSessionRepository sessionRepository, GameEngine gameEngine, RoomCoordinator coordinator) {
+        this(roomService, eventPublisher, sessionRepository, gameEngine, coordinator, null, null, null);
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
-                                  GameSessionRepository sessionRepository, GameEngine gameEngine,
-                                  RoomCoordinator coordinator,
-                                  MatchHistoryService matchHistoryService) {
+            GameSessionRepository sessionRepository, GameEngine gameEngine,
+            RoomCoordinator coordinator,
+            MatchHistoryService matchHistoryService, GameSnapshotService snapshotService) {
+        this(roomService, eventPublisher, sessionRepository, gameEngine, coordinator,
+                matchHistoryService, snapshotService, null);
+    }
+
+    @Autowired
+    public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
+            GameSessionRepository sessionRepository, GameEngine gameEngine,
+            RoomCoordinator coordinator,
+            MatchHistoryService matchHistoryService, GameSnapshotService snapshotService,
+            PlayerPresenceService presenceService) {
         this.roomService = roomService;
         this.eventPublisher = eventPublisher;
         this.sessionRepository = sessionRepository;
         this.gameEngine = gameEngine;
         this.coordinator = coordinator;
         this.matchHistoryService = matchHistoryService;
+        this.snapshotService = snapshotService;
+        this.presenceService = presenceService;
     }
 
-    /**
-     * Verifies the caller is in the room (404/403 from RoomService), that the
-     * room has started, and lazily creates the session from the room's players.
-     */
+    private List<String> disconnectedPlayers(UUID gameId) {
+        return presenceService == null ? List.of() : presenceService.getDisconnectedPlayers(gameId);
+    }
+
     private GameSession getOrCreateSession(UUID gameId, String playerId) {
         GameRoom room = roomService.getRoom(gameId, playerId);
         if (room.status() != RoomStatus.STARTED) {
             throw new IllegalStateException("The game has not started yet.");
         }
-        return sessionRepository.getOrCreate(gameId, () -> createSession(room));
+        if (presenceService != null) {
+            presenceService.recordActivity(gameId, playerId);
+        }
+        return sessionRepository.getOrCreate(gameId, () -> {
+            if (snapshotService != null) {
+                var snapshotOpt = snapshotService.loadSnapshot(gameId);
+                if (snapshotOpt.isPresent()) {
+                    GameMap board = roomService.createGameMap(room);
+                    return snapshotService.restoreSession(snapshotOpt.get(), board);
+                }
+            }
+            return createSession(room);
+        });
     }
 
     private GameSession createSession(GameRoom room) {
@@ -79,18 +107,36 @@ public class GameApplicationService implements GameService {
             Position spawn = player.startPosition() == null ? spawns.get(i) : player.startPosition();
             session.addPlayer(player.playerId(), spawn, Direction.EAST);
         }
+        if (snapshotService != null) {
+            snapshotService.saveSnapshot(room, session);
+        }
         return session;
     }
 
-    @Override
-    public PlayerHandResultResponse getPlayerHand(UUID gameId, String playerId) {
-        return coordinator.execute(gameId, () -> {
-            GameSession session = getOrCreateSession(gameId, playerId);
-            boolean needsHand = !session.getPlayerMat(playerId).isLockedIn() && session.getPlayerMat(playerId).getCurrentHand().isEmpty();
-            var hand = gameEngine.dealHand(session, playerId);
-            if (needsHand) publishChangedState(gameId, session);
-            return GameSnapshotFactory.createPlayerHandResult(playerId, session.getPlayerMat(playerId), hand);
-        });
+    private void persistRoundTransition(UUID gameId, GameSession session, int roundBefore) {
+        if (snapshotService == null) {
+            return;
+        }
+        if (session.isOver()) {
+            snapshotService.deleteSnapshot(gameId);
+            return;
+        }
+        if (session.getRound() > roundBefore && session.getActiveRound() == null) {
+            GameRoom room = roomService.getRoomByGameId(gameId);
+            if (room != null) {
+                snapshotService.saveSnapshot(room, session);
+            }
+        }
+    }
+
+    private void saveDealtHandSnapshot(UUID gameId, GameSession session) {
+        if (snapshotService == null || session.isOver() || session.getActiveRound() != null) {
+            return;
+        }
+        GameRoom room = roomService.getRoomByGameId(gameId);
+        if (room != null) {
+            snapshotService.saveSnapshot(room, session);
+        }
     }
 
     @Override
@@ -98,7 +144,9 @@ public class GameApplicationService implements GameService {
         coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
             requireCurrentRound(session, request.expectedRound());
+            int roundBefore = session.getRound();
             gameEngine.submitRegisters(session, playerId, request.registers());
+            persistRoundTransition(gameId, session, roundBefore);
             publishChangedState(gameId, session);
         });
     }
@@ -113,7 +161,9 @@ public class GameApplicationService implements GameService {
         coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
             requireCurrentRound(session, expectedRound);
+            int roundBefore = session.getRound();
             gameEngine.chooseAction(session, playerId, choice);
+            persistRoundTransition(gameId, session, roundBefore);
             publishChangedState(gameId, session);
         });
     }
@@ -123,16 +173,10 @@ public class GameApplicationService implements GameService {
         coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
             requireCurrentRound(session, expectedRound);
+            int roundBefore = session.getRound();
             gameEngine.chooseRebootDirection(session, playerId, direction);
+            persistRoundTransition(gameId, session, roundBefore);
             publishChangedState(gameId, session);
-        });
-    }
-
-    @Override
-    public GameStateResultResponse getGameState(UUID gameId, String playerId) {
-        return coordinator.execute(gameId, () -> {
-            GameSession session = getOrCreateSession(gameId, playerId);
-            return GameSnapshotFactory.createGameStateResult(gameId, session);
         });
     }
 
@@ -145,13 +189,54 @@ public class GameApplicationService implements GameService {
                 return;
             }
             if (session.getRobots().containsKey(playerId)) {
+                int roundBefore = session.getRound();
                 gameEngine.removePlayer(session, playerId);
+                persistRoundTransition(gameId, session, roundBefore);
                 publishChangedState(gameId, session);
             }
         });
     }
 
-    /** Nobody has opened the game yet: remember now that the race cannot go on with the players left. */
+    @Override
+    public void endGame(UUID gameId) {
+        coordinator.execute(gameId, () -> {
+            sessionRepository.remove(gameId);
+            if (snapshotService != null) {
+                snapshotService.deleteSnapshot(gameId);
+            }
+            if (presenceService != null) {
+                presenceService.clearGame(gameId);
+            }
+        });
+    }
+
+    @Override
+    public PlayerHandResultResponse getPlayerHand(UUID gameId, String playerId) {
+        return coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            boolean needsHand = !session.getPlayerMat(playerId).isLockedIn()
+                    && session.getPlayerMat(playerId).getCurrentHand().isEmpty();
+            var hand = gameEngine.dealHand(session, playerId);
+            if (needsHand) {
+                saveDealtHandSnapshot(gameId, session);
+                publishChangedState(gameId, session);
+            }
+            return GameSnapshotFactory.createPlayerHandResult(playerId, session.getPlayerMat(playerId), hand);
+        });
+    }
+
+    @Override
+    public GameStateResultResponse getGameState(UUID gameId, String playerId) {
+        return coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            return GameSnapshotFactory.createGameStateResult(gameId, session, disconnectedPlayers(gameId));
+        });
+    }
+
+    /**
+     * Nobody has opened the game yet: remember now that the race cannot go on with
+     * the players left.
+     */
     private void stopIfTooFewPlayers(UUID gameId) {
         GameRoom room = roomService.getRoomByGameId(gameId);
         if (room != null && room.status() == RoomStatus.STARTED && !room.training()
@@ -161,13 +246,6 @@ public class GameApplicationService implements GameService {
             sessionRepository.save(gameId, session);
             publishChangedState(gameId, session);
         }
-    }
-
-    @Override
-    public void endGame(UUID gameId) {
-        coordinator.execute(gameId, () -> {
-            sessionRepository.remove(gameId);
-        });
     }
 
     @Override
@@ -194,11 +272,14 @@ public class GameApplicationService implements GameService {
             var playerMat = session.getPlayerMat(playerId);
             if (!session.isOver() && !playerMat.isLockedIn() && playerMat.getCurrentHand().isEmpty()) {
                 gameEngine.dealHand(session, playerId);
+                saveDealtHandSnapshot(gameId, session);
                 publishChangedState(gameId, session);
             }
             var hand = GameSnapshotFactory.createPlayerHandResult(playerId, playerMat,
                     playerMat.isLockedIn() ? List.of() : playerMat.getCurrentHand());
-            return new GameRecoveryResultResponse(GameSnapshotFactory.createGameStateResult(gameId, session), hand);
+            return new GameRecoveryResultResponse(
+                    GameSnapshotFactory.createGameStateResult(gameId, session, disconnectedPlayers(gameId)),
+                    hand);
         });
     }
 
@@ -220,15 +301,18 @@ public class GameApplicationService implements GameService {
                         LOGGER.info("Calling recordMatch: gameId={}", gameId);
                         matchHistoryService.recordMatch(room, session);
                         session.markHistoryRecorded();
-                        LOGGER.info("recordMatch completed successfully; history recorded or already present: gameId={}", gameId);
+                        LOGGER.info(
+                                "recordMatch completed successfully; history recorded or already present: gameId={}",
+                                gameId);
                     }
                 } catch (Exception exception) {
-                    LOGGER.error("Match history recording failed: gameId={}, winnerPlayerId={}; session remains eligible for retry",
+                    LOGGER.error(
+                            "Match history recording failed: gameId={}, winnerPlayerId={}; session remains eligible for retry",
                             gameId, session.getWinnerPlayerId(), exception);
                 }
             }
         }
-        var snapshot = GameSnapshotFactory.createGameStateResult(gameId, session);
+        var snapshot = GameSnapshotFactory.createGameStateResult(gameId, session, disconnectedPlayers(gameId));
         coordinator.publishAfterSuccess(() -> eventPublisher.publishGameState(snapshot));
     }
 
@@ -236,6 +320,52 @@ public class GameApplicationService implements GameService {
         if (expectedRound != null && expectedRound != session.getRound()) {
             throw new IllegalStateException("The round changed. Refresh the game snapshot before retrying.");
         }
+    }
+
+    @Override
+    public void handleDisconnectedPlayerTimeout(UUID gameId, String playerId) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = sessionRepository.find(gameId);
+            if (session == null || session.isOver() || !session.getRobots().containsKey(playerId)) {
+                return;
+            }
+            int roundBefore = session.getRound();
+            boolean changed = false;
+
+            RoundResolution activeRound = session.getActiveRound();
+            if (activeRound == null) {
+                PlayerMat mat = session.getPlayerMat(playerId);
+                if (!mat.isLockedIn()) {
+                    List<Card> hand = gameEngine.dealHand(session, playerId);
+                    List<CardType> autoRegisters = hand.stream()
+                            .limit(PlayerMat.REGISTER_COUNT)
+                            .map(Card::type)
+                            .toList();
+                    if (autoRegisters.size() == PlayerMat.REGISTER_COUNT) {
+                        gameEngine.submitRegisters(session, playerId, autoRegisters);
+                        changed = true;
+                    }
+                }
+            } else {
+                var robot = session.getRobots().get(playerId);
+                if (robot != null && activeRound.isWaitingForRebootDirection(robot)) {
+                    gameEngine.chooseRebootDirection(session, playerId, Direction.NORTH);
+                    changed = true;
+                } else if (robot != null && activeRound.isWaitingForCardChoice(robot)) {
+                    Card card = activeRound.getCardAwaitingChoice(robot);
+                    List<Card> options = RoundResolution.CHOICES.get(card);
+                    if (options != null && !options.isEmpty()) {
+                        gameEngine.chooseAction(session, playerId, options.getFirst().type());
+                        changed = true;
+                    }
+                }
+            }
+
+            if (changed) {
+                persistRoundTransition(gameId, session, roundBefore);
+                publishChangedState(gameId, session);
+            }
+        });
     }
 
 }
