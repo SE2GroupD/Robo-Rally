@@ -1,5 +1,7 @@
 package com.groupd.roborally.room.messaging;
 import com.groupd.roborally.room.dto.response.PlayerKickedEventResponse;
+import com.groupd.roborally.room.dto.response.PublicRoomsChangedEventResponse;
+import com.groupd.roborally.room.dto.response.RoomUpdatedEventResponse;
 import com.groupd.roborally.room.model.KickReason;
 import com.groupd.roborally.room.model.ReservedRobotName;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -21,5 +23,11 @@ public class StompRoomEventPublisher implements RoomEventPublisher {
     }
     public void publishRobotNamesChanged(UUID roomId, List<ReservedRobotName> names) {
         messagingTemplate.convertAndSend("/topic/game/" + roomId + "/robot-names", List.copyOf(names));
+    }
+    public void publishPublicRoomsChanged() {
+        messagingTemplate.convertAndSend(StompRoomAccessRegistry.PUBLIC_ROOMS_TOPIC, new PublicRoomsChangedEventResponse());
+    }
+    public void publishRoomUpdated(UUID roomId) {
+        messagingTemplate.convertAndSend("/topic/game/" + roomId + "/room-updated", new RoomUpdatedEventResponse(roomId));
     }
 }
