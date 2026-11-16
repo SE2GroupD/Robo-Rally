@@ -316,6 +316,24 @@ it('asks the server for a random name without saving it', async () => {
   expect(input).toHaveValue('Turbo Toaster');
 });
 
+it('keeps what the player typed when a random name arrives after they started typing', async () => {
+  let answer!: (name: string) => void;
+  vi.mocked(suggestRobotName).mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  render(<RoomSession initialRoom={room} onLeft={vi.fn()} />);
+  const input = screen.getByRole('textbox', { name: 'Robot name' });
+
+  await userEvent.click(screen.getByRole('button', { name: 'Random name' }));
+  await userEvent.clear(input);
+  await userEvent.type(input, 'Rusty');
+  await act(async () => answer('Turbo Toaster'));
+
+  expect(input).toHaveValue('Rusty');
+});
+
 it('shows naming in the robot card only once a robot is picked', () => {
   const guestView = { ...room, playerId: 'guest', players: [room.players[0], { ...room.players[1], robotName: 'Hulk x90' }] };
   render(<RoomSession initialRoom={guestView} onLeft={vi.fn()} />);
@@ -356,7 +374,7 @@ it('treats names other robots have saved or been offered as taken, including liv
       <RoomSession initialRoom={named} onLeft={vi.fn()} />
     </WebSocketContext.Provider>,
   );
-  expect(client.subscribe).toHaveBeenCalledWith('/topic/room/g/robot-names', expect.any(Function));
+  expect(client.subscribe).toHaveBeenCalledWith('/topic/game/g/robot-names', expect.any(Function));
   const input = screen.getByRole('textbox', { name: 'Robot name' });
   const save = screen.getByRole('button', { name: 'Save' });
 

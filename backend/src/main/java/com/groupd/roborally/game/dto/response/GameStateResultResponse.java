@@ -1,0 +1,49 @@
+package com.groupd.roborally.game.dto.response;
+
+import com.groupd.roborally.game.model.Tile;
+import com.groupd.roborally.maps.model.MapLayout;
+
+import com.groupd.roborally.game.model.RobotSnapshot;
+import com.groupd.roborally.game.model.RoundReplay;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Polled by every client. `robots` are the current (post-resolution) positions,
+ * `round` is the round currently being programmed, and `lastResolution` is the
+ * replay of the round that just finished (null before the first one), and
+ * `matchReplay` contains every completed round in order. While a
+ * round is stopped for a choice, `lastResolution` is that round so far (same
+ * `round` number) and `pendingChoices` names who the game is waiting on.
+ * `stopped` means the race ended without a winner because fewer than 2 players are left.
+ */
+public record GameStateResultResponse(
+        UUID gameId,
+        int width,
+        int height,
+        List<RobotSnapshot> robots,
+        List<Tile> tiles,
+        int round,
+        List<String> lockedInPlayerIds,
+        List<CheckpointProgressResultResponse> checkpointProgress,
+        int totalCheckpoints,
+        WinnerResultResponse winner,
+        boolean stopped,
+        RoundReplay lastResolution,
+        List<RoundReplay> matchReplay,
+        List<PendingChoiceResultResponse> pendingChoices,
+        MapLayout layout,
+        AntennaResultResponse antenna,
+        long revision,
+        Map<String, Boolean> readyPlayers) {
+    public GameStateResultResponse {
+        readyPlayers = Map.copyOf(readyPlayers);
+        robots = List.copyOf(robots);
+        tiles = List.copyOf(tiles);
+        lockedInPlayerIds = List.copyOf(lockedInPlayerIds);
+        checkpointProgress = List.copyOf(checkpointProgress);
+        matchReplay = List.copyOf(matchReplay);
+        pendingChoices = List.copyOf(pendingChoices);
+    }
+}

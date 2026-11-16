@@ -6,10 +6,11 @@ import type { CardType } from '../../../types/CardType';
 interface DrawRegisterProps {
   cards: readonly (CardType | null)[];
   disabled: boolean;
+  replacementIndex?: number | null;
   onSelectCard: (handIndex: number, keyboard: boolean) => void;
 }
 
-export function DrawRegister({ cards, disabled, onSelectCard }: DrawRegisterProps) {
+export function DrawRegister({ cards, disabled, replacementIndex, onSelectCard }: DrawRegisterProps) {
   return (
     <div className="@container-size min-h-0 min-w-0">
       <h2 className="sr-only">Your Hand</h2>
@@ -35,6 +36,7 @@ export function DrawRegister({ cards, disabled, onSelectCard }: DrawRegisterProp
                   variant="hand"
                   type={cards[index]}
                   disabled={disabled}
+                  selected={replacementIndex === undefined ? undefined : replacementIndex === index}
                   onClick={(event) => onSelectCard(index, event.detail === 0)}
                 />
               ) : null}

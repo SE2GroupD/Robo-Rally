@@ -1,7 +1,9 @@
-import { validateMapLayout } from '../data/boardGeometry';
+import type { GameRecoveryResponse } from '../types/GameRecoveryResponse';
+import { validateMapLayout } from '../data/boardGeometry.ts';
 import type { MapLayoutData } from '../types/MapLayout';
 import { type BoardStateDto } from '../types/GameStateDto';
 import { type CardType } from '../types/CardType';
+import { type Direction } from '../types/Board';
 import { type PlayerHandDto } from '../types/PlayerHandDto';
 import { type ProgramRegisterDto } from '../types/ProgramRegisterDto';
 import { API_BASE_URL, getValidToken } from './apiClient';
@@ -34,7 +36,7 @@ export async function submitProgramRegister(roomId: string, payload: ProgramRegi
   if (!response.ok) throw new Error('Failed to submit registers');
 }
 
-export async function submitChoice(roomId: string, choice: CardType): Promise<void> {
+export async function submitChoice(roomId: string, choice: CardType, expectedRound?: number): Promise<void> {
   const token = await getValidToken();
 
   const response = await fetch(`${API_BASE_URL}/game/${roomId}/choice`, {
@@ -43,10 +45,26 @@ export async function submitChoice(roomId: string, choice: CardType): Promise<vo
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ choice }),
+    body: JSON.stringify({ choice, ...(expectedRound === undefined ? {} : { expectedRound }) }),
   });
 
   if (!response.ok) throw new Error('Failed to submit choice');
+}
+
+/** The player of a rebooted robot picks which way it faces; the round carries on once nobody is left choosing. */
+export async function submitRebootDirection(roomId: string, direction: Direction, expectedRound?: number): Promise<void> {
+  const token = await getValidToken();
+
+  const response = await fetch(`${API_BASE_URL}/game/${roomId}/choice`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ direction, ...(expectedRound === undefined ? {} : { expectedRound }) }),
+  });
+
+  if (!response.ok) throw new Error('Failed to submit direction');
 }
 
 export async function fetchBoardState(gameId: string, signal?: AbortSignal): Promise<BoardStateDto> {
@@ -75,4 +93,15 @@ export async function fetchMaps(signal?: AbortSignal): Promise<MapLayoutData[]> 
   }
 
   return maps;
+}
+
+/** Public state and the authenticated player's hand captured at the same revision. */
+export async function fetchGameSnapshot(gameId: string, signal?: AbortSignal): Promise<GameRecoveryResponse> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(gameId)}/snapshot`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new RoomRequestError('Game snapshot request failed.', response.status);
+  return response.json();
 }

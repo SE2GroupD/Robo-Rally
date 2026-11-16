@@ -1,6 +1,14 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../App';
+import { createTestSocket } from '../fixtures/gameStream';
+import type * as GlobalSocket from '../../features/game/hooks/useGlobalSocket';
+
+let socket: ReturnType<typeof createTestSocket>;
+vi.mock('../../features/game/hooks/useGlobalSocket', async (importOriginal) => ({
+  ...(await importOriginal<typeof GlobalSocket>()),
+  useGlobalSocket: () => socket.client,
+}));
 import { MapLayout } from '../../features/game/components/map/MapLayout';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 import type { MapLayoutData } from '../../features/game/types/MapLayout';
@@ -51,6 +59,7 @@ const mockFetch = vi.fn();
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
   mockFetch.mockReset();
+  socket = createTestSocket();
 
   vi.mocked(neon.useSession).mockReturnValue({
     data: { session: { token: 'mock-token' }, user: { name: 'pilot', email: 'pilot@example.com' } },
@@ -77,32 +86,35 @@ beforeEach(() => {
 
     if (endpoint.endsWith('/maps')) return createResponse([defaultMapLayout]);
 
-    if (endpoint.includes('/hand')) {
-      return createResponse({
-        cards: ['MOVE_1', 'POWER_UP', 'POWER_UP', 'POWER_UP', 'POWER_UP'],
-        drawPileCount: 5,
-        discardPileCount: 0,
-        playerId: 'pilot',
-        lockedRegisters: [],
-        isLockedIn: false,
-      });
-    }
+    const hand = {
+      cards: ['MOVE_1', 'POWER_UP', 'POWER_UP', 'POWER_UP', 'POWER_UP'],
+      drawPileCount: 5,
+      discardPileCount: 0,
+      playerId: 'host-id',
+      lockedRegisters: [],
+      isLockedIn: false,
+    };
 
-    if (endpoint.endsWith('/state')) {
+    if (endpoint.endsWith('/snapshot')) {
       return createResponse({
-        gameId: 'real-room',
-        width: 13,
-        height: 10,
-        layout: defaultMapLayout,
-        winner: null,
-        robots: [{ playerId: 'host-id', x: robotX, y: 1, direction: 'EAST' }],
-        tiles: [],
-        round: 1,
-        lockedInPlayerIds: [],
-        checkpointProgress: [{ playerId: 'host-id', nextCheckpoint: 1, completedCheckpoints: [] }],
-        totalCheckpoints: 4,
-        lastResolution: null,
-        pendingChoices: [],
+        hand,
+        state: {
+          revision: robotX + 1,
+          readyPlayers: {},
+          gameId: 'real-room',
+          width: 13,
+          height: 10,
+          layout: defaultMapLayout,
+          winner: null,
+          robots: [{ playerId: 'host-id', x: robotX, y: 1, direction: 'EAST' }],
+          tiles: [],
+          round: 1,
+          lockedInPlayerIds: [],
+          checkpointProgress: [{ playerId: 'host-id', nextCheckpoint: 1, completedCheckpoints: [] }],
+          totalCheckpoints: 4,
+          lastResolution: null,
+          pendingChoices: [],
+        },
       });
     }
     if (endpoint.endsWith('/registers')) {
@@ -116,6 +128,8 @@ beforeEach(() => {
       playerId: 'host-id',
       hostPlayerId: 'host-id',
       status: roomStatus,
+      // Both seats the host opened are filled, so the battle can start.
+      maxPlayers: 2,
       startBoardConfig: [
         { x: 0, y: 1, isSpawnPoint: true },
         { x: 0, y: 2, isSpawnPoint: true },
@@ -347,7 +361,7 @@ describe('room routes after the navigation merge', () => {
     await user.click(screen.getByRole('button', { name: 'Ready' }));
     await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('1,1'), { timeout: 3000 });
 
-    expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/game/real-room/hand'), expect.anything());
+    expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/game/real-room/snapshot'), expect.anything());
     await user.click(screen.getByRole('button', { name: 'Leave Room' }));
     await expectPath('/main-menu');
     expect(mockFetch).toHaveBeenCalledWith(

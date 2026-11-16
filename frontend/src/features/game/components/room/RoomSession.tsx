@@ -1,7 +1,9 @@
 import type { JoinedRoom } from '../../api/roomApi';
 import { useRoomSession } from '../../hooks/useRoomSession';
 import { useRoomSetup } from '../../hooks/useRoomSetup';
+import { useKickPlayer } from '../../hooks/useKickPlayer';
 import { RoomUnavailable } from './RoomUnavailable';
+import { KickedNotice } from './kick-player/KickedNotice';
 import { RoomCode } from './room-code/RoomCode';
 import { PlayerSection } from './player-section/PlayerSection';
 import { RobotSelection } from './robot-section/RobotSelection';
@@ -21,8 +23,10 @@ interface RoomSessionProps {
 export function RoomSession(props: RoomSessionProps) {
   const session = useRoomSession(props);
   const setup = useRoomSetup(session);
-  const { room, busy, error, closed } = session;
+  const kick = useKickPlayer(session);
+  const { room, busy, error, closed, kicked } = session;
   const { isHost, selectedAvatarId, takenAvatarIds, setupError, startBlockReason } = setup;
+  if (kicked) return <KickedNotice reason={kicked.reason} onLeft={props.onLeft} />;
   if (closed) return <RoomUnavailable onLeft={props.onLeft} />;
   return (
     <div className="lobby-stagger relative flex min-h-0 flex-1 flex-col gap-4">
@@ -49,7 +53,7 @@ export function RoomSession(props: RoomSessionProps) {
           />
         )}
       </RobotSelection>
-      <PlayerSection room={room} />
+      <PlayerSection room={room} onKick={isHost ? kick : undefined} />
       <MapSelection
         room={room}
         error={setupError}

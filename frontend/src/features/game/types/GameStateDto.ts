@@ -1,6 +1,6 @@
 import type { MapLayoutData } from './MapLayout';
-import type { CardType } from './CardType';
-import type { Direction } from './Board';
+import type { CardType } from './CardType.ts';
+import type { Direction } from './Board.ts';
 
 export interface RobotStateDto {
   playerId: string;
@@ -9,17 +9,47 @@ export interface RobotStateDto {
   direction: Direction;
 }
 
-export type ResolutionPhase = 'CARD' | 'EXPRESS_BELT' | 'BELT' | 'PUSH_PANEL';
+export type ResolutionPhase = 'CARD' | 'EXPRESS_BELT' | 'BELT' | 'PUSH_PANEL' | 'GEAR' | 'BOARD_LASER';
 
-// `card` is only set in the CARD phase.
-export interface RobotStepDto extends RobotStateDto {
-  card: CardType | null;
+export interface CheckpointEventDto {
+  playerId: string;
+  checkpointNumber: number;
 }
 
-// Every robot's state right after one phase of a register.
+// `card` is only set in the CARD phase. The optional fields are absent from older servers.
+export interface RobotStepDto extends RobotStateDto {
+  card: CardType | null;
+  /** The card played in place of a SPAM `card` (null if the deck had none to play). */
+  replacement?: CardType | null;
+  /** SPAM cards the robot received in this phase (a reboot, a laser). */
+  damageTaken?: number;
+  /** The robot fell off the board or into a pit and was put back on a reboot token or start space. */
+  rebooted?: boolean;
+  /** The pit or off-board space the robot fell into; may lie outside the map. */
+  fellX?: number | null;
+  fellY?: number | null;
+}
+
+/**
+ * A board laser firing: from its tile (x, y) in `direction` to the last tile of its beam (endX, endY), which is the
+ * tile of the robot it hit or the last open tile before a wall, the antenna or the board edge.
+ */
+export interface LaserBeamDto {
+  x: number;
+  y: number;
+  direction: Direction;
+  endX: number;
+  endY: number;
+  beams: number;
+  hitPlayerId: string | null;
+}
+
+// Every robot's state right after one phase of a register. `beams` are the lasers that fired (BOARD_LASER phase).
 export interface PhaseStepDto {
   phase: ResolutionPhase;
   robots: RobotStepDto[];
+  checkpointEvents?: CheckpointEventDto[];
+  beams?: LaserBeamDto[];
 }
 
 export interface RegisterStepDto {
@@ -59,20 +89,30 @@ export interface TileDto {
   checkpoint?: number | null;
   isCheckpoint?: number | null;
   pushPanel?: { direction: Direction; activeRegisters: number[] } | null;
+  laser?: { direction: Direction; beams: number } | null;
+  rebootToken?: { direction: Direction } | null;
 }
 
-// A player the round is stopped for: the card that needs a choice and what they can pick.
+/** What a stopped round waits for: an interactive card's action, or the facing of a rebooted robot. */
+export type ChoiceKind = 'CARD' | 'REBOOT_DIRECTION';
+
+// A player the round is stopped for. For a CARD choice (the default): the card that needs a choice and what they
+// can pick. For REBOOT_DIRECTION: their robot rebooted, `card` is null and `directions` are the facings to pick from.
 export interface PendingChoiceDto {
   playerId: string;
   registerNumber: number;
-  card: CardType;
+  card: CardType | null;
   options: CardType[];
+  kind?: ChoiceKind;
+  directions?: Direction[];
 }
 
 // While a round is stopped for a choice, `lastResolution` is that round so far
 // (same number as `round`) and `pendingChoices` names who it waits on.
 export interface BoardStateDto {
   winner: WinnerDto | null;
+  /** The race ended without a winner because fewer than 2 players are left. */
+  stopped?: boolean;
   layout?: MapLayoutData;
   gameId: string;
   width: number;
@@ -84,6 +124,8 @@ export interface BoardStateDto {
   checkpointProgress: CheckpointProgressDto[];
   totalCheckpoints: number;
   lastResolution: TurnResolutionDto | null;
+  /** Immutable completed rounds, in the order they occurred. */
+  matchReplay?: TurnResolutionDto[];
   pendingChoices: PendingChoiceDto[];
 }
 

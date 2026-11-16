@@ -9,7 +9,7 @@ export function useRobotNamePool(gameId: string) {
 
   useEffect(() => {
     if (!client?.connected) return;
-    const subscription = client.subscribe(`/topic/room/${gameId}/robot-names`, (message) => {
+    const subscription = client.subscribe(`/topic/game/${gameId}/robot-names`, (message) => {
       setReserved(JSON.parse(message.body));
     });
     return () => subscription.unsubscribe();

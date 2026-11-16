@@ -7,7 +7,7 @@ test('two pilots create a room, join, program their robots and play a round', as
   const host = await signedInPilot(browser, 'Host Pilot');
   const guest = await signedInPilot(browser, 'Guest Pilot');
 
-  const roomCode = await hostBattleRoom(host);
+  const roomCode = await hostBattleRoom(host, 2);
   await joinBattleRoom(guest, roomCode);
   // The host's lobby picks up the new player by polling.
   await expect(host.page.getByRole('listitem').filter({ hasText: 'Guest Pilot' })).toContainText('Hulk x90');

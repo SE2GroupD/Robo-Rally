@@ -1,5 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../api/roomApi';
+import { fetchRoom, KickedError, leaveRoom, RoomRequestError, type JoinedRoom, type KickReason } from '../api/roomApi';
+import { useGlobalSocket } from './useGlobalSocket';
+import { useKickedNotice } from './useKickedNotice';
+
+/** The kick behind a refused room request, or null when the room is simply gone. */
+const kickFrom = (cause: RoomRequestError) => (cause instanceof KickedError ? { reason: cause.reason } : null);
 
 interface RoomSessionOptions {
   initialRoom: JoinedRoom;
@@ -11,10 +16,18 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
   const [room, setRoom] = useState(initialRoom);
   const [error, setError] = useState('');
   const [closed, setClosed] = useState(false);
+  // Set once the host kicks this player; `reason` is null when the host gave none.
+  const [kicked, setKicked] = useState<{ reason: KickReason | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const actionPending = useRef(false);
   const revision = useRef(0);
   const { gameId, playerId } = initialRoom;
+  const client = useGlobalSocket();
+
+  useKickedNotice(gameId, playerId, (reason) => {
+    setKicked({ reason });
+    setClosed(true);
+  });
 
   const refreshRoom = useEffectEvent(async (signal: AbortSignal, version: number) => {
     const updated = await fetchRoom(initialRoom, signal);
@@ -30,9 +43,17 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
     if (closed || !gameId || !playerId) return;
 
     const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
+    let offlineTimer: ReturnType<typeof setTimeout> | undefined;
+    let running = false;
+    let again = false;
 
     async function refresh() {
+      // Updates that arrive during a refresh are folded into one more refresh afterwards.
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
       const version = revision.current;
 
       try {
@@ -42,23 +63,36 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
       } catch (cause) {
         if (!controller.signal.aborted && version === revision.current) {
           if (cause instanceof RoomRequestError && [403, 404].includes(cause.status)) {
+            setKicked(kickFrom(cause));
             setClosed(true);
           } else {
             setError('Unable to refresh the room. Reconnecting…');
           }
         }
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, 2000);
+        running = false;
+        if (!controller.signal.aborted) {
+          if (again) {
+            again = false;
+            void refresh();
+          } else if (!client) {
+            // Without a live connection nobody can tell us about changes, so keep asking until it is back.
+            offlineTimer = setTimeout(refresh, 2000);
+          }
+        }
       }
     }
 
+    // Subscribe before the first fetch so a change in between is not missed; every reconnect fetches again.
+    const subscription = client?.subscribe(`/topic/game/${gameId}/room-updated`, () => void refresh());
     void refresh();
 
     return () => {
       controller.abort();
-      clearTimeout(timer);
+      clearTimeout(offlineTimer);
+      subscription?.unsubscribe();
     };
-  }, [gameId, playerId, closed]);
+  }, [gameId, playerId, closed, client]);
 
   /** `preview` shows the expected result right away; it is rolled back if the server refuses. */
   async function runAction(
@@ -81,8 +115,10 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
       }
     } catch (cause) {
       setRoom(previous);
-      if (cause instanceof RoomRequestError && [403, 404].includes(cause.status)) setClosed(true);
-      else onError(cause);
+      if (cause instanceof RoomRequestError && [403, 404].includes(cause.status)) {
+        setKicked(kickFrom(cause));
+        setClosed(true);
+      } else onError(cause);
     } finally {
       actionPending.current = false;
       setBusy(false);
@@ -97,5 +133,17 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
       () => setError('Could not leave. Please try again.'),
     );
   }
-  return { room, error, closed, busy, runAction, setError, leave };
+  /** Leaves the server room but keeps the current screen mounted for a client-side replay. */
+  async function leaveWithoutRedirect() {
+    let left = false;
+    await runAction(
+      async () => {
+        await leaveRoom(room);
+        left = true;
+      },
+      () => setError('Could not leave. Please try again.'),
+    );
+    return left;
+  }
+  return { room, error, closed, kicked, busy, runAction, setError, leave, leaveWithoutRedirect };
 }

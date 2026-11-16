@@ -1,3 +1,21 @@
+# Backend documentation
+
+See [Backend Architecture and Refactoring Guide](ARCHITECTURE.md) for responsibilities, package structure and the migration checklist.
+
+## US49 match history database setup
+
+The game database account used by the backend needs data access, but not schema-creation rights. Before deploying US49, connect to the **same game database** named in `SPRING_DATASOURCE_GAME_URL` as its schema owner and run `src/main/resources/db/schema-history.sql` with `psql -v ON_ERROR_STOP=1 -f ...`. From the repository root, the script path is `backend/src/main/resources/db/schema-history.sql`. It creates `public.matches`, `public.match_players`, and their indexes. The backend does not run this script or Hibernate DDL for the game persistence unit at startup.
+
+As the schema owner, grant the runtime role (`GAME_DB_USER`) access after running the script, replacing `game_runtime_role` with the actual PostgreSQL role:
+
+```sql
+GRANT USAGE ON SCHEMA public TO game_runtime_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.matches, public.match_players TO game_runtime_role;
+GRANT USAGE, SELECT ON SEQUENCE public.match_players_id_seq TO game_runtime_role;
+```
+
+Verify with the runtime account that `SELECT COUNT(*) FROM public.matches` and `SELECT COUNT(*) FROM public.match_players` both succeed, then start the backend. A new match can be saved only after this one-time setup.
+
 # Backend map layout preview
 
 `GET /api/maps/default` returns a static board layout compatible with the frontend's `MapLayoutData`. It requires the existing bearer-token authentication. It does not require a room, create a game session, or change any live game.
@@ -20,7 +38,7 @@ The permanent start template has spawn points at `(2,2)`, `(1,4)`, `(2,5)`, `(2,
 
 Game-board checkpoints are 1 at `(8,3)`, 2 at `(3,8)`, 3 at `(8,8)`, and 4 at `(3,3)`. Pits occupy columns 4 and 7 in rows 3, 4, 7, and 8. The map includes 18 express conveyor tiles, 4 regular conveyor tiles, 2 gears, and the pictured walls. Only existing object types are included: lasers, energy stations, antenna, and reboot markers from the reference are omitted. No new object mechanics are introduced.
 
-`MapLayoutService` loads the immutable resource catalog once on construction and validates every playable course. `MapLayoutValidator` can be reused by future game-session creation. It requires exactly one start board, at least one game board, no overlap, and one edge-connected map. Connections may share 1–10 tile edges. The start board may connect only through its exit: east at 0°, south at 90°, west at 180°, and north at 270°. Corner contact alone is not a connection. Template dimensions must match their kind. Resource coordinates must be JSON integers; no write endpoint is provided.
+`DefaultMapLayoutService` implements `MapLayoutService`, loads the immutable resource catalog once on construction and validates every playable course. `MapLayoutValidator` can be reused by future game-session creation. It requires exactly one start board, at least one game board, no overlap, and one edge-connected map. Connections may share 1–10 tile edges. The start board may connect only through its exit: east at 0°, south at 90°, west at 180°, and north at 270°. Corner contact alone is not a connection. Template dimensions must match their kind. Resource coordinates must be JSON integers; no write endpoint is provided.
 
 The default definition is now also used by training games. `POST /api/games` accepts optional `training: true`; new multiplayer rooms also use the selected catalog layout. Training rooms are solo-only. Their state includes an additive `layout` field alongside global robot coordinates and flattened tile data, so rendering and gameplay share one definition. The frontend displays that layout through `MapLayout` and places robots in global coordinates.
 
@@ -87,7 +105,7 @@ Append its path to `courses` in `map-catalog.json`. To introduce terrain, create
 
 All resource coordinates are **zero-based**. Checkpoint coordinates and tile directions are local to the unrotated template; placement coordinates identify the rotated board's top-left corner. Checkpoint numbers must be unique and consecutive from 1, and cannot occupy pits. Overlays preserve the tile's other properties and never mutate shared templates.
 
-`MapResourceLoader` handles reading/deserialization; `MapDefinitionValidator` checks definitions and references; `MapLayoutAssembler` adds course checkpoints; `MapLayoutValidator` checks geometry. Invalid definitions abort initialization with their resource path. The catalog additionally enforces the existing gameplay restriction to unrotated, nonnegative, filled rectangles. Rotation metadata remains local for the frontend renderer; this change does not add rotated gameplay.
+`ClasspathMapCatalogRepository` handles reading/deserialization; `MapDefinitionValidator` checks definitions and references; `MapLayoutAssembler` adds course checkpoints; `MapLayoutValidator` checks geometry. Invalid definitions abort initialization with their resource path. The catalog additionally enforces the existing gameplay restriction to unrotated, nonnegative, filled rectangles. Rotation metadata remains local for the frontend renderer; this change does not add rotated gameplay.
 
 Frontend renderer tests use small synthetic fixtures under `src/tests/fixtures`; they are not production course definitions. Production previews always use the backend catalog.
 
@@ -95,7 +113,7 @@ Frontend renderer tests use small synthetic fixtures under `src/tests/fixtures`;
 
 `burnout` reuses Start A and places template `2b` at global `(3,0)`, unrotated, in the supplied image's orientation. In **1-based game-board coordinates**, checkpoints 1–3 are at `(9,6)`, `(1,1)`, and `(10,10)`.
 
-2B contains four pits, a clockwise gear, eight wall edges, four regular conveyors and sixteen express conveyors, including the twelve-tile clockwise central loop. Laser emitters/beams and energy spaces are omitted because their gameplay mechanics are not implemented. The reference image's different start strip is replaced by the shared Start A template.
+2B contains four pits, a clockwise gear, eight wall edges, four regular conveyors and sixteen express conveyors, including the twelve-tile clockwise central loop. Laser emitters are not in the template data yet (see "Board lasers and reboot tokens" for how to add them) and energy spaces are omitted because their gameplay mechanics are not implemented. The reference image's different start strip is replaced by the shared Start A template.
 
 ## Start selection
 
@@ -107,6 +125,51 @@ Chop Shop Challenge (`chop-shop-challenge`) combines Start A, 2A and 3A in the
 pictured orientation at `(0, 0)`, `(3, 0)` and `(13, 0)`. Its gameplay grid is
 23 × 10 with six checkpoints. Start A follows the reference artwork rather than
 its conflicting “Start B” caption. Board templates include push-panel directions,
-active registers and backing walls. Lasers, energy spaces and reboot markers are
-omitted because their gameplay mechanics are not implemented. Pits retain the
+active registers and backing walls. Lasers are not in the template data yet (see "Board lasers and reboot tokens"), reboot
+tokens are set per course, and energy spaces are omitted because their gameplay mechanics are not implemented. Pits retain the
 existing pit representation and behavior; this course adds no new rules.
+
+## Board lasers and reboot tokens
+
+### A laser: on a board template tile
+
+A laser belongs to the board, so it goes on a tile in the board template (`resources/boardtemplates/<id>.json`).
+It fires from the middle of its own tile in `direction`; `beams` is 1 for a single laser, 2 for a double and 3 for a
+triple, and it is also how many SPAM cards a hit deals. The laser is bolted to a wall, so put the wall on the side
+**behind** the laser (the opposite of `direction`), as for push panels:
+
+```json
+{ "x": 4, "y": 0, "walls": { "north": true }, "laser": { "direction": "SOUTH", "beams": 1 } }
+```
+
+This laser sits in column 4 of the top row, is mounted on the north edge and fires south down the column. A double
+laser firing west from the right edge of the board, in row 6:
+
+```json
+{ "x": 9, "y": 6, "walls": { "east": true }, "laser": { "direction": "WEST", "beams": 2 } }
+```
+
+A laser can share a tile with a conveyor or a gear, but not with a pit or the antenna. The beam stops at the first
+robot (a robot on the laser's own tile is hit), a wall, the priority antenna or the edge of the map, and every
+register fires it in the board laser step. Directions are `NORTH`, `EAST`, `SOUTH` or `WEST` in the template's own
+orientation; a rotated board turns its lasers with it. The frontend draws the emitter (2D and 3D) and the beam in
+the replay without any further setup.
+
+### A reboot token: in the course, not the board
+
+Reboot tokens belong to the course, like checkpoints, because the same board can have a token in one course and
+none in another. Put them in the course file (`resources/racingcourses/<id>.json`) next to `checkpoints`. `x` and `y`
+are tile coordinates on the board `boardId` (not on the whole map):
+
+```json
+"rebootTokens": [
+  { "boardId": "start", "x": 0, "y": 0, "direction": "EAST" },
+  { "boardId": "game-1", "x": 2, "y": 2, "direction": "NORTH" }
+]
+```
+
+A course can have any number of tokens. A robot that falls reboots on the nearest token of the board it fell from and faces the way the token's arrow points,
+so its player does not choose a facing; the arrow also pushes a robot that is already on the token one space. If the
+board has no token the robot goes back to its own start space and its player picks the facing. Special rule: a token on
+the start board (at most one) is the course's token for every robot, whichever board it fell from. A token cannot share
+a tile with a pit, the antenna or a checkpoint, and board templates cannot carry one.

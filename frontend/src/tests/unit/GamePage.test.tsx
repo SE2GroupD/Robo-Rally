@@ -8,11 +8,18 @@ import { GamePage } from '../../features/game/pages/GamePage';
 import { fetchBoardState } from '../../features/game/api/gameApi';
 import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
+import { roomSocket } from '../fixtures/gameStream';
 
-vi.mock('../../features/game/api/gameApi', async (original) => ({
-  ...(await original<typeof GameApi>()),
-  fetchBoardState: vi.fn(),
-}));
+vi.mock('../../features/game/api/gameApi', async (original) => {
+  const { createGameApiMock } = await import('../fixtures/gameStream');
+  return { ...createGameApiMock(await original<typeof GameApi>()) };
+});
+vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
+  const { createTestSocket, roomSocket: announcer } = await import('../fixtures/gameStream');
+  const { client, emitTo } = createTestSocket();
+  announcer.announceRoomUpdate = () => emitTo('/room-updated', { gameId: 'game-1' });
+  return { useGlobalSocket: () => client };
+});
 vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
@@ -38,16 +45,19 @@ vi.mock('../../features/game/components/programming/ProgrammingPhase', () => ({
     round,
     board,
     pendingAction,
+    footer,
   }: {
     roomId: string;
     round: number | null;
     board?: ReactNode;
     pendingAction?: ReactNode;
+    footer?: ReactNode;
   }) => (
     <div>
       {board}
       {pendingAction}
       {`${roomId}/round-${round}`}
+      {footer}
     </div>
   ),
 }));
@@ -130,6 +140,29 @@ describe('active game', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('asks a rebooted player for a facing and tells the others what the round waits for', async () => {
+    const guest = { playerId: 'guest', playerName: 'Friend', avatarId: null };
+    const room = { ...host, status: 'STARTED' as const, players: [...host.players, guest] };
+    const reboot = {
+      registerNumber: 1,
+      card: null,
+      options: [],
+      kind: 'REBOOT_DIRECTION' as const,
+      directions: ['NORTH' as const, 'EAST' as const, 'SOUTH' as const, 'WEST' as const],
+    };
+    vi.mocked(fetchRoom).mockResolvedValue(room);
+    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'host-1', ...reboot }] });
+
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByRole('dialog', { name: 'Choose your facing' })).toBeInTheDocument();
+    cleanup();
+
+    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'guest', ...reboot }] });
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByText('to pick a facing after a reboot')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('shows the current player when it is their turn', async () => {
     vi.mocked(fetchRoom).mockResolvedValue({ ...host, status: 'STARTED' });
 
@@ -177,6 +210,8 @@ describe('active game', () => {
       ).toEqual([
         'Host (You), place 1, 1 of 4 checkpoints completed, next checkpoint 2, Not ready',
         'Friend, place 2, 0 of 4 checkpoints completed, next checkpoint 1, Not ready',
+        // The host can kick everyone else.
+        'Kick Friend',
       ]),
     );
   });
@@ -222,7 +257,8 @@ it('preserves replay status and resumes programming after resolution', async () 
   const { unmount } = render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
   await act(async () => {});
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(1000);
+    window.dispatchEvent(new Event('focus'));
+    await Promise.resolve();
   });
   expect(screen.getByRole('button', { name: /Host \(You\), place 1, 0 of 4/ })).toBeInTheDocument();
   expect(screen.getByText('Resolving moves…')).toBeInTheDocument();
@@ -265,11 +301,89 @@ it('keeps the game open after a failed leave and allows retry', async () => {
   await waitFor(() => expect(onBack).toHaveBeenCalledOnce());
 });
 
+it('keeps completed rounds available as a read-only replay after the player leaves', async () => {
+  const user = userEvent.setup();
+  const room = {
+    ...host,
+    status: 'STARTED' as const,
+    players: [
+      { ...host.players[0], avatarId: 3 },
+      { playerId: 'guest', playerName: 'Guest', avatarId: 2 },
+    ],
+  };
+  const robot = { playerId: 'host-1', x: 1, y: 1, direction: 'NORTH' as const };
+  vi.mocked(fetchRoom).mockResolvedValue(room);
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    round: 2,
+    robots: [robot],
+    matchReplay: [
+      {
+        round: 1,
+        startingRobots: [robot],
+        steps: [
+          {
+            registerNumber: 1,
+            phases: [{ phase: 'CARD', robots: [{ ...robot, x: 2, card: 'MOVE_1' }] }],
+          },
+        ],
+      },
+    ],
+  });
+  vi.mocked(leaveRoom).mockResolvedValue(undefined);
+  const onBack = vi.fn();
+
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={onBack} />);
+  await user.click(await screen.findByRole('button', { name: 'Leave Room' }));
+
+  await waitFor(() => expect(leaveRoom).toHaveBeenCalledOnce());
+  expect(onBack).not.toHaveBeenCalled();
+  expect(await screen.findByRole('dialog', { name: 'Replay available' })).toBeInTheDocument();
+  expect(screen.queryByRole('contentinfo', { name: 'Match replay controls' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Watch replay' }));
+  expect(await screen.findByRole('contentinfo', { name: 'Match replay controls' })).toBeInTheDocument();
+  expect(screen.getAllByText('Round 1')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Back to Menu' })).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Exit replay' }));
+  expect(onBack).toHaveBeenCalledOnce();
+});
+
 it('shows room closure during a running game', async () => {
   vi.mocked(fetchRoom).mockRejectedValue(new RoomRequestError('gone', 404));
   render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
   expect(await screen.findByText('Room unavailable')).toBeInTheDocument();
   expect(screen.queryByText('Game board')).not.toBeInTheDocument();
+});
+
+it('offers the completed-round replay when another player closes the room', async () => {
+  const room = {
+    ...host,
+    status: 'STARTED' as const,
+    players: [
+      { ...host.players[0], avatarId: 3 },
+      { playerId: 'guest', playerName: 'Guest', avatarId: 2 },
+    ],
+  };
+  const robot = { playerId: 'host-1', x: 1, y: 1, direction: 'NORTH' as const };
+  vi.mocked(fetchRoom).mockResolvedValueOnce(room).mockRejectedValue(new RoomRequestError('The host left.', 404));
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    round: 2,
+    robots: [robot],
+    matchReplay: [{ round: 1, startingRobots: [robot], steps: [] }],
+  });
+  const onBack = vi.fn();
+
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={onBack} />);
+
+  expect(await screen.findByText('Game board')).toBeInTheDocument();
+  await act(async () => roomSocket.announceRoomUpdate());
+  const replayChoice = await screen.findByRole('dialog', { name: 'Replay available' });
+  expect(screen.queryByRole('contentinfo', { name: 'Match replay controls' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Room unavailable')).not.toBeInTheDocument();
+  await userEvent.click(within(replayChoice).getByRole('button', { name: 'Back to Menu' }));
+  expect(onBack).toHaveBeenCalledOnce();
 });
 
 it('waits for every register to replay before showing the winner', async () => {
@@ -306,7 +420,8 @@ it('waits for every register to replay before showing the winner', async () => {
   await act(async () => {});
 
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(1000);
+    window.dispatchEvent(new Event('focus'));
+    await Promise.resolve();
   });
 
   expect(screen.getByRole('button', { name: /Host \(You\), place 1, 0 of 4/ })).toBeInTheDocument();
@@ -359,7 +474,8 @@ it('dismisses and reopens frozen results and only leaves after a successful requ
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Show results' })).toHaveFocus();
   vi.mocked(fetchRoom).mockResolvedValue({ ...room, players: [{ ...room.players[0], playerName: 'Renamed' }] });
-  await waitFor(() => expect(fetchRoom).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  await act(async () => roomSocket.announceRoomUpdate());
+  await waitFor(() => expect(fetchRoom).toHaveBeenCalledTimes(2));
   await user.click(screen.getByRole('button', { name: 'Show results' }));
   expect(dialog).toHaveTextContent('Guest');
   expect(dialog).not.toHaveTextContent('Renamed');

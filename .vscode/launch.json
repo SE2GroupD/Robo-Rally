@@ -3,10 +3,10 @@
     "configurations": [
         {
             "type": "java",
-            "name": "Spring Boot-DemoApplication",
+            "name": "Spring Boot-RoboRallyApplication",
             "request": "launch",
-            "mainClass": "com.example.demo.DemoApplication",
-            "projectName": "demo",
+            "mainClass": "com.groupd.roborally.RoboRallyApplication",
+            "projectName": "roborally",
             "envFile": "${workspaceFolder}/.env"
         }
     ]

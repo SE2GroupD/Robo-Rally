@@ -12,7 +12,7 @@ test('a pilot who refreshes mid-game is put back into the same match and can kee
   const host = await signedInPilot(browser, 'Steady Host');
   const guest = await signedInPilot(browser, 'Refreshing Guest');
 
-  const roomCode = await hostBattleRoom(host);
+  const roomCode = await hostBattleRoom(host, 2);
   await joinBattleRoom(guest, roomCode);
   await chooseRobotAndStartTile(host.page, 1);
   await expect(guest.page.getByRole('button', { name: 'Robot 1' })).toBeDisabled();

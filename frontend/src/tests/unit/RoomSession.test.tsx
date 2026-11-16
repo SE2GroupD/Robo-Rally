@@ -19,11 +19,18 @@ import {
   type JoinedRoom,
 } from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
+import { roomSocket } from '../fixtures/gameStream';
 
-vi.mock('../../features/game/api/gameApi', async (original) => ({
-  ...(await original<typeof GameApi>()),
-  fetchBoardState: vi.fn(),
-}));
+vi.mock('../../features/game/api/gameApi', async (original) => {
+  const { createGameApiMock } = await import('../fixtures/gameStream');
+  return { ...createGameApiMock(await original<typeof GameApi>()) };
+});
+vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
+  const { createTestSocket, roomSocket: announcer } = await import('../fixtures/gameStream');
+  const { client, emitTo } = createTestSocket();
+  announcer.announceRoomUpdate = () => emitTo('/room-updated', { gameId: 'game-1' });
+  return { useGlobalSocket: () => client };
+});
 vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   fetchRoom: vi.fn(),
@@ -56,6 +63,7 @@ const host: JoinedRoom = {
   playerId: 'host-1',
   hostPlayerId: 'host-1',
   status: 'WAITING',
+  maxPlayers: 2,
   players: [{ playerId: 'host-1', playerName: 'Host', avatarId: null }],
 };
 
@@ -65,6 +73,7 @@ const readyRoom: JoinedRoom = {
   playerId: 'host-1',
   hostPlayerId: 'host-1',
   status: 'WAITING',
+  maxPlayers: 2,
   players: [
     { playerId: 'host-1', playerName: 'Host', avatarId: 1, startPosition: { x: 0, y: 1 } },
     { playerId: 'guest-1', playerName: 'Friend', avatarId: 2, startPosition: { x: 0, y: 2 } },
@@ -98,7 +107,7 @@ afterEach(() => {
 });
 
 describe('room lifecycle', () => {
-  it('keeps the polling interval when a parent returns fresh room objects and callbacks', async () => {
+  it('refreshes only when the server announces a change, even if a parent returns fresh room objects', async () => {
     vi.useFakeTimers();
 
     vi.mocked(fetchRoom).mockImplementation(async () => {
@@ -120,22 +129,18 @@ describe('room lifecycle', () => {
     expect(fetchRoom).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1999);
+      await vi.advanceTimersByTimeAsync(10000);
     });
     expect(fetchRoom).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1);
-    });
+    await act(async () => roomSocket.announceRoomUpdate());
     expect(fetchRoom).toHaveBeenCalledTimes(2);
 
     const signal = vi.mocked(fetchRoom).mock.calls[1][1];
     unmount();
     expect(signal?.aborted).toBe(true);
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(4000);
-    });
+    await act(async () => roomSocket.announceRoomUpdate());
     expect(fetchRoom).toHaveBeenCalledTimes(2);
   });
 
@@ -171,11 +176,19 @@ describe('room lifecycle', () => {
   it('disables Start Battle and explains when fewer than 2 players are present', async () => {
     render(<RoomSession initialRoom={host} onLeft={vi.fn()} />);
 
-    expect(screen.getByText('Waiting for at least 2 players to join.')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for 1 more player to join (1/2 players).')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
     expect(screen.getByText('No robot')).toBeInTheDocument();
     expect(screen.getByText('No tile')).toBeInTheDocument();
     expect(screen.getByText('Not ready')).toBeInTheDocument();
+  });
+
+  it('keeps Start Battle disabled until every seat the host opened is filled', async () => {
+    render(<RoomSession initialRoom={{ ...readyRoom, maxPlayers: 3 }} onLeft={vi.fn()} />);
+
+    expect(screen.getByText('Waiting for 1 more player to join (2/3 players).')).toBeInTheDocument();
+    expect(screen.queryByText('All pilots are ready. Start when you are.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
   });
 
   it('disables Start Battle and lists players missing robot or start tile', async () => {
@@ -341,7 +354,7 @@ it.each(['host', 'guest'])('takes the %s straight into a room that had already s
   expect(screen.getByText('Active game route')).toBeInTheDocument();
 });
 
-it('updates readiness from polling and disables starting again after a player loses their selection', async () => {
+it('updates readiness when the server announces a change and disables starting again after a player loses their selection', async () => {
   vi.useFakeTimers();
   vi.mocked(fetchRoom)
     .mockResolvedValueOnce(readyRoom)
@@ -351,9 +364,7 @@ it('updates readiness from polling and disables starting again after a player lo
   await act(async () => {});
   expect(screen.getByRole('button', { name: 'Start Battle' })).toBeEnabled();
   expect(screen.getAllByText('Ready')).toHaveLength(2);
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(2000);
-  });
+  await act(async () => roomSocket.announceRoomUpdate());
   expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
   expect(screen.getAllByText('No tile')).toHaveLength(2);
   expect(startRoom).not.toHaveBeenCalled();

@@ -13,7 +13,6 @@ If you do not have it already, run the following command:
 
 ```bash
 sudo sh <(curl -L https://nixos.org/nix/install) --daemon
-
 ```
 
 ### 2. Install Direnv (Highly Recommended)
@@ -40,7 +39,6 @@ Clone the repository and enter the directory. If you are using `direnv`, allow t
 ```bash
 git clone <repository-url>
 cd RoboRally
-
 ```
 
 ### 2. Configure the Secrets
@@ -74,14 +72,12 @@ VITE_NEON_AUTH_URL=${SPRING_JWT_ISSUER}/neondb/auth
 # --- Network / CORS ---
 APP_CORS_ALLOWED_ORIGINS=http://localhost:5173
 VITE_API_BASE_URL=http://localhost:8080/api
-
 ```
 
 3. Allow `direnv` to read the new secrets:
 
 ```bash
 direnv allow
-
 ```
 
 ### 3. Start the Local Game Database
@@ -90,7 +86,6 @@ Before launching the backend, you must spin up the local PostgreSQL game data co
 
 ```bash
 docker-compose up -d game-db
-
 ```
 
 *This reads your `.env` file and creates a fresh database on `localhost:5432` matching your configured credentials.*
@@ -103,14 +98,12 @@ Open a terminal, ensure you are in the `backend` directory, and start the server
 
 ```bash
 ./mvnw spring-boot:run
-
 ```
 
 * **Windows (Command Prompt / PowerShell):**
 
 ```cmd
 mvnw.cmd spring-boot:run
-
 ```
 
 > **Troubleshooting: Permission Denied**
@@ -127,7 +120,6 @@ Open a second terminal, navigate to the `frontend` directory, and start the deve
 cd frontend
 npm install
 npm run dev
-
 ```
 
 *The frontend will run on `http://localhost:5173`.*
@@ -137,7 +129,7 @@ npm run dev
 To run the tests for the backend, navigate to the `backend` directory and execute:
 
 ```bash
-./mvnw cleantest
+./mvnw clean test
 ```
 
 To run the tests for the frontend, navigate to the `frontend` directory and execute:

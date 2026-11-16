@@ -1,4 +1,5 @@
-import { useRef, type ReactNode } from 'react';
+import type { RecoveredHand } from '../../types/GameRecoveryResponse';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ProgramRegisters } from './register/ProgramRegisters';
 import { RegisterButtons } from './register/RegisterButtons';
 import { CardPiles } from './CardPiles';
@@ -13,11 +14,16 @@ interface ProgrammingPhaseProps {
   roomId: string;
   round: number | null;
   completed?: boolean;
+  recoveredHand?: RecoveredHand | null;
+  synchronized?: boolean;
+  onSettled?: () => void;
   onCardsLocked?: () => void; // Made optional
   /** Takes the hand's place while the round needs something from the player (e.g. a Weasel or Sandbox Routine action). */
   pendingAction?: ReactNode;
   /** The register (1 to 5) the round replay is running, which lights up. */
   activeRegister?: number;
+  /** Replaces the programming console while a completed match replay is open. */
+  footer?: ReactNode;
 }
 
 export function ProgrammingPhase({
@@ -25,11 +31,16 @@ export function ProgrammingPhase({
   roomId,
   round,
   completed = false,
+  recoveredHand,
+  synchronized = true,
+  onSettled,
   onCardsLocked,
   pendingAction,
   activeRegister,
+  footer,
 }: ProgrammingPhaseProps) {
   const root = useRef<HTMLDivElement>(null);
+  const moveButton = useRef<HTMLButtonElement>(null);
   const {
     hand,
     registers,
@@ -39,12 +50,67 @@ export function ProgrammingPhase({
     isSubmitting,
     placeCardInRegister,
     returnCardToHand,
+    moveRegisterCard,
     clearProgram,
     submitProgram,
-  } = useProgramming(roomId, completed ? null : round);
+    error,
+  } = useProgramming(roomId, completed ? null : round, recoveredHand, synchronized, onSettled);
 
   const isDisabled = completed || isLockedIn || isSubmitting;
   const selectedCount = registers.filter(Boolean).length;
+  const canMove = !isDisabled && !pendingAction && selectedCount > 0;
+  const canReplace = canMove && hand.some(Boolean);
+  const programmingKey = `${roomId}/${round}`;
+  const [edit, setEdit] = useState<{ mode: 'replace' | 'move'; key: string; hand: typeof hand; index: number | null } | null>(
+    null,
+  );
+  const activeEdit =
+    edit?.key === programmingKey && edit.hand === hand && (edit.mode === 'replace' ? canReplace : canMove) ? edit : null;
+  if (edit && !activeEdit) setEdit(null);
+  const activeReplacement = activeEdit?.mode === 'replace' ? activeEdit : null;
+  const activeMove = activeEdit?.mode === 'move' ? activeEdit : null;
+  const replacementIndex = activeReplacement?.index ?? null;
+  const isMoving = activeMove !== null;
+
+  useEffect(() => {
+    const controls = root.current;
+    if (!isMoving || !controls) return;
+    const cancelMove = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setEdit(null);
+      moveButton.current?.focus();
+    };
+    controls.addEventListener('keydown', cancelMove);
+    return () => controls.removeEventListener('keydown', cancelMove);
+  }, [isMoving]);
+
+  const toggleEdit = (mode: 'replace' | 'move') => {
+    setEdit(activeEdit?.mode === mode ? null : { mode, key: programmingKey, hand, index: null });
+  };
+
+  const selectMoveRegister = (index: number, keyboard: boolean) => {
+    if (!activeMove) return;
+    if (activeMove.index === null) {
+      setEdit({ ...activeMove, index });
+    } else if (activeMove.index !== index) {
+      moveRegisterCard(activeMove.index, index);
+      setEdit(null);
+      if (keyboard) moveButton.current?.focus();
+    }
+  };
+
+  const selectHandCard = (index: number, keyboard: boolean) => {
+    if (!activeReplacement) {
+      restoreFocus(() => flyIntoRegister(index), keyboard);
+      return;
+    }
+    setEdit({ ...activeReplacement, index });
+    if (keyboard)
+      requestAnimationFrame(() => {
+        root.current?.querySelector<HTMLButtonElement>('[aria-label="Program Register"] button:not(:disabled)')?.focus();
+      });
+  };
 
   const restoreFocus = (action: () => void, keyboard: boolean) => {
     action();
@@ -86,10 +152,12 @@ export function ProgrammingPhase({
     });
   };
 
-  const handleSubmit = () => {
-    playSound('lockIn');
-    submitProgram();
-    onCardsLocked?.(); // Safe optional call
+  const handleSubmit = async () => {
+    setEdit(null);
+    if (await submitProgram()) {
+      playSound('lockIn');
+      onCardsLocked?.();
+    }
   };
 
   return (
@@ -103,60 +171,112 @@ export function ProgrammingPhase({
           Factory floor
         </GameHeading>
         {board}
-      </div>
-      <footer
-        aria-label="Programming controls"
-        className="game-console relative z-10 grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-clip p-3"
-      >
-        <section
-          aria-label="Program registers"
-          className={cn(
-            'game-panel lobby-fade-in flex min-h-0 min-w-0 flex-col gap-2 p-3 ring-1 transition-[box-shadow] duration-300',
-            isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-transparent',
-          )}
-        >
-          <div className="flex items-center gap-3 text-xs font-bold">
-            <GameHeading>Program registers</GameHeading>
-            <span className="tabular-nums text-text-muted">{selectedCount} / 5</span>
-          </div>
-          <div className="flex min-h-0 flex-1 items-center justify-center">
-            <ProgramRegisters
-              cards={registers}
-              disabled={isDisabled}
-              waitingIndex={isDisabled ? undefined : registers.indexOf(null)}
-              activeIndex={activeRegister === undefined ? undefined : activeRegister - 1}
-              onRemoveCard={(index, keyboard) => restoreFocus(() => returnCardToHand(index), keyboard)}
-            />
-          </div>
-          <RegisterButtons
-            completed={completed}
-            onSubmit={handleSubmit}
-            onClear={clearProgram}
-            selectedCount={selectedCount}
-            isSubmitting={isSubmitting}
-            isLockedIn={isLockedIn}
-          />
-        </section>
-        {pendingAction ?? (
-          <section
-            aria-label="Your hand and piles"
-            className="game-panel lobby-fade-in grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-3 [animation-delay:80ms]"
-          >
-            <div className="flex min-w-0 items-center gap-3 text-xs">
-              <GameHeading className="shrink-0">Your hand</GameHeading>
-              <span className="truncate text-text-muted">{hand.filter(Boolean).length} cards · Select to fill a register</span>
-            </div>
-            <DrawRegister
-              cards={hand}
-              disabled={isDisabled}
-              onSelectCard={(index, keyboard) => restoreFocus(() => flyIntoRegister(index), keyboard)}
-            />
-            <div className="col-start-2 row-span-2 row-start-1 flex">
-              <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
-            </div>
-          </section>
+        {error && (
+          <p role="alert" className="absolute bottom-2 left-4 text-hazard">
+            {error}
+          </p>
         )}
-      </footer>
+      </div>
+      {footer ?? (
+        <footer
+          aria-label="Programming controls"
+          className="game-console relative z-10 grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-clip p-3"
+        >
+          <section
+            aria-label="Program registers"
+            className={cn(
+              'game-panel lobby-fade-in flex min-h-0 min-w-0 flex-col gap-2 p-3 ring-1 transition-[box-shadow] duration-300',
+              isLockedIn ? 'ring-emerald-400/50 shadow-[0_0_24px_rgba(52,211,153,0.2)]' : 'ring-transparent',
+            )}
+          >
+            <header className="flex min-w-0 items-center gap-2 text-xs font-bold">
+              <GameHeading className="min-w-0">
+                <span className="truncate">Program registers</span>
+              </GameHeading>
+              <span className="shrink-0 tabular-nums text-text-muted">{selectedCount} / 5</span>
+              <button
+                type="button"
+                aria-pressed={activeReplacement !== null}
+                disabled={!canReplace}
+                onClick={() => toggleEdit('replace')}
+                className="ml-auto shrink-0 rounded-md border border-hazard bg-hazard px-3 py-1.5 text-xs font-bold text-text-dark enabled:cursor-pointer enabled:hover:bg-hazard/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard disabled:border-white/10 disabled:bg-slate-800 disabled:text-text-muted aria-pressed:ring-2 aria-pressed:ring-cyan-300"
+              >
+                Replace
+              </button>
+              <button
+                ref={moveButton}
+                type="button"
+                aria-pressed={isMoving}
+                disabled={!canMove}
+                onClick={() => toggleEdit('move')}
+                className="shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-slate-800 px-3 py-1.5 text-xs font-bold text-text-light enabled:cursor-pointer enabled:hover:border-cyan-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:text-text-muted aria-pressed:border-cyan-300 aria-pressed:bg-cyan-300 aria-pressed:text-text-dark"
+              >
+                Move / Swap
+              </button>
+            </header>
+            <div className="flex min-h-0 flex-1 items-center justify-center">
+              <ProgramRegisters
+                cards={registers}
+                disabled={isDisabled || (activeReplacement !== null && replacementIndex === null)}
+                waitingIndex={isDisabled || activeEdit ? undefined : registers.indexOf(null)}
+                activeIndex={activeRegister === undefined ? undefined : activeRegister - 1}
+                onMoveCard={activeMove ? selectMoveRegister : undefined}
+                moveSourceIndex={activeMove?.index}
+                onRemoveCard={(index, keyboard) => restoreFocus(() => returnCardToHand(index), keyboard)}
+                onReplaceCard={
+                  replacementIndex === null
+                    ? undefined
+                    : (index, keyboard) => {
+                        setEdit(null);
+                        restoreFocus(() => placeCardInRegister(replacementIndex, index), keyboard);
+                      }
+                }
+              />
+            </div>
+            <RegisterButtons
+              completed={completed}
+              onSubmit={handleSubmit}
+              onClear={() => {
+                setEdit(null);
+                clearProgram();
+              }}
+              selectedCount={selectedCount}
+              isSubmitting={isSubmitting}
+              isLockedIn={isLockedIn}
+            />
+          </section>
+          {pendingAction ?? (
+            <section
+              aria-label="Your hand and piles"
+              className="game-panel lobby-fade-in grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-3 [animation-delay:80ms]"
+            >
+              <div className="flex min-w-0 items-center gap-3 text-xs">
+                <GameHeading className="shrink-0">Your hand</GameHeading>
+                <span aria-live="polite" className="truncate text-text-muted">
+                  {activeMove
+                    ? activeMove.index === null
+                      ? 'Choose a source register'
+                      : `Register ${activeMove.index + 1} selected · Choose a destination`
+                    : activeReplacement
+                      ? replacementIndex === null
+                        ? 'Choose a card from your hand'
+                        : 'Choose a filled register'
+                      : `${hand.filter(Boolean).length} cards · Select to fill a register`}
+                </span>
+              </div>
+              <DrawRegister
+                cards={hand}
+                disabled={isDisabled || isMoving}
+                replacementIndex={activeReplacement ? replacementIndex : undefined}
+                onSelectCard={selectHandCard}
+              />
+              <div className="col-start-2 row-span-2 row-start-1 flex">
+                <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
+              </div>
+            </section>
+          )}
+        </footer>
+      )}
     </div>
   );
 }

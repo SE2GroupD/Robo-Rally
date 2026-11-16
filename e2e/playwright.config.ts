@@ -44,10 +44,15 @@ export default defineConfig({
       timeout: 180_000,
       env: {
         SERVER_PORT: String(BACKEND_PORT),
-        SPRING_DATASOURCE_URL: 'jdbc:h2:mem:e2e',
+        // Both databases (auth and game data) run in memory with H2.
+        SPRING_DATASOURCE_AUTH_URL: 'jdbc:h2:mem:e2e',
+        AUTH_DB_USER: 'sa',
+        AUTH_DB_PASSWORD: '',
         SPRING_DATASOURCE_DRIVER_CLASS_NAME: 'org.h2.Driver',
-        SPRING_DATASOURCE_USERNAME: 'sa',
-        SPRING_DATASOURCE_PASSWORD: '',
+        SPRING_DATASOURCE_GAME_URL: 'jdbc:h2:mem:e2e-game',
+        GAME_DB_USER: 'sa',
+        GAME_DB_PASSWORD: '',
+        SPRING_DATASOURCE_GAME_DRIVER_CLASS_NAME: 'org.h2.Driver',
         SPRING_JWK_SET_URI: `${AUTH_URL}/jwks.json`,
         SPRING_JWT_ISSUER: 'https://auth.e2e.test',
         APP_CORS_ALLOWED_ORIGINS: FRONTEND_URL,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { submitChoice } from '../../api/gameApi';
 import type { CardType } from '../../types/CardType';
 import type { PendingChoiceDto } from '../../types/GameStateDto';
@@ -33,26 +33,38 @@ const ROUTINES: Record<string, { name: string; image: string; title: string }> =
 interface RoutineChoiceProps {
   roomId: string;
   choice: PendingChoiceDto;
+  expectedRound?: number;
+  disabled?: boolean;
+  onSettled?: () => void;
 }
 
 // Shown next to the board while the round waits for this player's Weasel or Sandbox Routine.
-export function RoutineChoice({ roomId, choice }: RoutineChoiceProps) {
+export function RoutineChoice({ roomId, choice, expectedRound, disabled = false, onSettled }: RoutineChoiceProps) {
   const [picked, setPicked] = useState<CardType | null>(null);
   const [error, setError] = useState('');
-  const routine = ROUTINES[choice.card];
+  const pending = useRef(false);
+  const routine = choice.card ? ROUTINES[choice.card] : undefined;
   // Seven Sandbox actions don't fit beside the text like three Weasel turns, so they go below it, smaller.
   const isCompact = choice.options.length > 3;
 
   const choose = async (option: CardType) => {
+    if (disabled || pending.current) return;
+    pending.current = true;
     setPicked(option);
     setError('');
     try {
-      await submitChoice(roomId, option);
+      await submitChoice(roomId, option, expectedRound);
     } catch {
       setError('Could not send your choice. Try again.');
       setPicked(null);
+    } finally {
+      pending.current = false;
+      onSettled?.();
     }
   };
+
+  // A choice for something else (e.g. a reboot facing) has its own panel; draw nothing rather than crash.
+  if (!routine) return null;
 
   const actions = (
     <div className={cn('flex shrink-0', isCompact ? 'gap-2' : 'gap-3')}>
@@ -63,7 +75,7 @@ export function RoutineChoice({ roomId, choice }: RoutineChoiceProps) {
           <button
             key={option}
             type="button"
-            disabled={picked !== null}
+            disabled={disabled || picked !== null}
             onClick={() => void choose(option)}
             className={cn(
               'group flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border-2 border-metal-dark bg-black/40',
