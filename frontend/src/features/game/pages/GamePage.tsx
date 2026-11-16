@@ -91,6 +91,12 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   } = useGameState(room.gameId, started && !closed && !departedState, true);
   const replayOnlyState = departedState ?? (closed || unavailable ? (liveState?.matchReplay?.length ? liveState : null) : null);
   const state = replayOnlyState ?? liveState;
+
+  useEffect(() => {
+    if (closed || unavailable || kicked || departedState) {
+      localStorage.removeItem('roborally.activeRoom');
+    }
+  }, [closed, unavailable, kicked, departedState]);
   const { robots, robotFx, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
   const liveCelebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const matchReplay = useMatchReplay(state?.matchReplay ?? EMPTY_MATCH_REPLAY);
@@ -203,15 +209,9 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
           </div>
         )}
 
-        {error && (
+        {(gameError || error) && (
           <p role="alert" className="m-0 text-hazard">
-            {error}
-          </p>
-        )}
-
-        {gameError && (
-          <p role="alert" className="m-0 text-hazard">
-            {gameError}
+            {gameError || error}
           </p>
         )}
         {!replayOnlyState && state?.stopped && !matchReplay.active && (
@@ -328,6 +328,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                 currentPlayerId={room.playerId}
                 winnerId={matchReplay.active ? undefined : progressState?.winner?.playerId}
                 lockedInPlayerIds={state.lockedInPlayerIds}
+                disconnectedPlayerIds={state.disconnectedPlayerIds ?? []}
                 readinessState={readinessState}
                 onKick={isHost && !raceOver ? setKickTargetId : undefined}
               />

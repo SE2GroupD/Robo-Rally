@@ -13,7 +13,10 @@ public interface GameService {
     /** The player's current hand (dealt on first request each round). */
     PlayerHandResultResponse getPlayerHand(UUID gameId, String playerId);
 
-    /** Locks in the player's registers; resolves the round when the last player locks in. */
+    /**
+     * Locks in the player's registers; resolves the round when the last player
+     * locks in.
+     */
     void submitPlayerRegisters(UUID gameId, String playerId, ProgramSubmission request);
 
     /** The player's pick for the interactive card the round is waiting on. */
@@ -39,4 +42,6 @@ public interface GameService {
     void markPlayerReady(String gameId, String playerId, boolean isReady, Integer expectedRound);
 
     GameRecoveryResultResponse getRecoverySnapshot(UUID gameId, String playerId);
+
+    void handleDisconnectedPlayerTimeout(UUID gameId, String playerId);
 }

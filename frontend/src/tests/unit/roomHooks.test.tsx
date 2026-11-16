@@ -41,7 +41,10 @@ const room: JoinedRoom = {
   ],
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+});
 
 describe('useRoomSetup', () => {
   /** A session whose runAction runs the action and routes failures to onError, like the real hook. */
@@ -234,5 +237,25 @@ describe('useRoomManager', () => {
     act(() => result.current.returnToMenu());
     expect(result.current.activeRoom).toBeNull();
     expect(navigate).toHaveBeenLastCalledWith('/main-menu');
+  });
+
+  it('restores a started room from localStorage, redirects to /game, and keeps the room on pagehide', () => {
+    const startedGuest: JoinedRoom = { ...room, playerId: 'guest', status: 'STARTED' };
+    localStorage.setItem('roborally.activeRoom', JSON.stringify(startedGuest));
+
+    const { result, navigate, unmount } = manager('Bob', '/main-menu');
+    expect(result.current.joinedRoom).toEqual(startedGuest);
+    expect(result.current.activeRoom).toEqual(startedGuest);
+    expect(navigate).toHaveBeenCalledWith('/game', { replace: true });
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(leaveRoom).not.toHaveBeenCalled();
+    unmount();
+
+    // Invalid JSON in localStorage is cleaned up safely.
+    localStorage.setItem('roborally.activeRoom', '{corrupt');
+    const recovered = manager('Ada', '/main-menu');
+    expect(recovered.result.current.activeRoom).toBeNull();
+    expect(localStorage.getItem('roborally.activeRoom')).toBeNull();
   });
 });

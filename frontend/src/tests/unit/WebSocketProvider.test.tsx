@@ -150,6 +150,28 @@ describe('useInGameSocket', () => {
     act(() => result.current.sendReadyStatus(true));
     expect(client.publish).not.toHaveBeenCalled();
   });
+  it('publishes periodic heartbeats while connected and enabled', () => {
+    vi.useFakeTimers();
+    try {
+      const client = { connected: true, publish: vi.fn() };
+      const { unmount } = renderHook(() => useInGameSocket('game-1', 'me', 1), { wrapper: withClient(client) });
+
+      expect(client.publish).toHaveBeenCalledTimes(1);
+      expect(client.publish).toHaveBeenLastCalledWith({
+        destination: '/app/game/game-1/heartbeat',
+        body: '',
+      });
+
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(client.publish).toHaveBeenCalledTimes(2);
+
+      unmount();
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(client.publish).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('useRobotNamePool', () => {

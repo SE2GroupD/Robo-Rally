@@ -9,12 +9,31 @@ interface UseRoomManagerOptions {
 }
 
 const ROOM_ROUTES = ['/game', '/host-battle', '/join-battle'];
+const ACTIVE_ROOM_STORAGE_KEY = 'roborally.activeRoom';
 
 type ActiveRoom = CreatedRoom | JoinedRoom;
 
+function readStoredRoom(): ActiveRoom | null {
+  try {
+    const raw = localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ActiveRoom;
+    return parsed?.status === 'STARTED' ? parsed : null;
+  } catch {
+    localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+    return null;
+  }
+}
+
 export function useRoomManager({ username, pathname, navigate }: UseRoomManagerOptions) {
-  const [hostRoom, setHostRoom] = useState<CreatedRoom | null>(null);
-  const [joinedRoom, setJoinedRoom] = useState<JoinedRoom | null>(null);
+  const [hostRoom, setHostRoom] = useState<CreatedRoom | null>(() => {
+    const saved = readStoredRoom();
+    return saved && saved.hostPlayerId === saved.playerId ? saved : null;
+  });
+  const [joinedRoom, setJoinedRoom] = useState<JoinedRoom | null>(() => {
+    const saved = readStoredRoom();
+    return saved && saved.hostPlayerId !== saved.playerId ? (saved as JoinedRoom) : null;
+  });
   const [soloRoom, setSoloRoom] = useState<JoinedRoom | null>(null);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isStartingSolo, setIsStartingSolo] = useState(false);
@@ -27,7 +46,18 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
 
   const activeRoom: ActiveRoom | null = soloRoom || hostRoom || joinedRoom;
 
+  // Keep localStorage in sync for started games so a browser refresh/reopen can reconnect.
+  useEffect(() => {
+    if (!activeRoom || activeRoom.status !== 'STARTED') return;
+    try {
+      localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, JSON.stringify(activeRoom));
+    } catch {
+      // Ignore storage quota errors; in-memory state still works.
+    }
+  }, [activeRoom]);
+
   const clearRooms = useCallback(() => {
+    localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
     setHostRoom(null);
     setJoinedRoom(null);
     setSoloRoom(null);
@@ -35,6 +65,15 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     setSoloError('');
   }, []);
 
+  // Reopen an active started game if the user closed the tab and reopened the app at /main-menu.
+  useEffect(() => {
+    if (!username || !activeRoom || activeRoom.status !== 'STARTED') return;
+    if (pathname === '/main-menu') {
+      navigate('/game', { replace: true });
+    }
+  }, [username, activeRoom, pathname, navigate]);
+
+  // Explicit route navigation away from a room route still leaves the room cleanly.
   useEffect(() => {
     const isRoomRoute = ROOM_ROUTES.includes(pathname);
     const wasOnRoomRoute = ROOM_ROUTES.includes(previousPathname.current);
@@ -54,7 +93,7 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   }, [activeRoom, pathname, clearRooms]);
 
   useEffect(() => {
-    if (!activeRoom) return;
+    if (!activeRoom || activeRoom.status === 'STARTED') return;
 
     const leaveOnUnload = () => {
       void leaveRoom(activeRoom, { keepalive: true }).catch(() => {});
