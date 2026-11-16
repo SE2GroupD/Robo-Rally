@@ -156,3 +156,10 @@ To access the website on the DTU Server, navigate to the following URL in your b
 https://se2-d.compute.dtu.dk
 ```
 
+## Running the `backend` through terminal with the .env file
+
+```
+cd ./backend
+set -a; source ../.env; set +a 
+./mvnw spring-boot:run
+```
