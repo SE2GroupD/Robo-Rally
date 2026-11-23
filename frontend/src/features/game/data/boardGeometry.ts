@@ -78,8 +78,7 @@ export function validateMapLayout({ boards }: MapLayoutData): string[] {
   const ids = new Set<string>();
 
   for (const board of boards) {
-    if (!board.boardId.trim() || ids.has(board.boardId))
-      errors.push(`Board ID must be nonempty and unique: ${board.boardId}.`);
+    if (!board.boardId.trim() || ids.has(board.boardId)) errors.push(`Board ID must be nonempty and unique: ${board.boardId}.`);
     ids.add(board.boardId);
     if (!Number.isSafeInteger(board.x) || !Number.isSafeInteger(board.y))
       errors.push(`Board ${board.boardId} must have integer coordinates.`);
