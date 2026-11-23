@@ -9,10 +9,10 @@ public record CatalogDefinitions(
         String source,
         CatalogDefinition catalog,
         Map<String, BoardTemplate> templates,
-        Map<String, CourseDefinition> courses) {
+        Map<String, MapDefinition> maps) {
 
     public CatalogDefinitions {
         templates = Collections.unmodifiableMap(new LinkedHashMap<>(templates));
-        courses = Collections.unmodifiableMap(new LinkedHashMap<>(courses));
+        maps = Collections.unmodifiableMap(new LinkedHashMap<>(maps));
     }
 }

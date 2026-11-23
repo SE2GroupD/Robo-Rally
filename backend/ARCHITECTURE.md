@@ -525,7 +525,7 @@ travels over the API, so JSON card names are unchanged and WORM, VIRUS and TROJA
 - Reboot: the player gets 2 SPAM cards in the discard pile and discards the registers that have not activated.
   The robot goes to a reboot token of the board it fell from (the nearest one if the board has several), or to its
   own start space if that board has no token. Tokens belong to the course, like checkpoints: `rebootTokens` in the
-  course file (`boardId`, `x`, `y`, `direction`) on start boards and game boards alike. Board templates cannot carry
+  map file (`boardId`, `x`, `y`, `direction`) on start boards and game boards alike. Board templates cannot carry
   tokens. Special rule "reboot token on the start board": a course with a token on its start board (at most one) sends
   every rebooting robot to it, whichever board it fell from. A robot that lands on any token faces the way its arrow
   points, so no facing is chosen and the round does not pause; the arrow also pushes an occupant. Only a robot that

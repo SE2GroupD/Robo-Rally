@@ -1,12 +1,12 @@
 import type { MapLayoutData } from '../../features/game/types/MapLayout';
 
-/** Synthetic renderer fixture; production courses come exclusively from the backend. */
+/** Synthetic renderer fixture; production maps come exclusively from the backend. */
 export const defaultMapLayout: MapLayoutData = {
-  id: 'extra-crispy',
+  mapId: 'extra-crispy',
   name: 'Extra Crispy',
   boards: [
     {
-      id: 'start',
+      boardId: 'start',
       kind: 'start',
       x: 0,
       y: 0,
@@ -21,7 +21,7 @@ export const defaultMapLayout: MapLayoutData = {
       ],
     },
     {
-      id: 'game-1',
+      boardId: 'game-1',
       kind: 'game',
       x: 3,
       y: 0,
@@ -36,9 +36,11 @@ export const defaultMapLayout: MapLayoutData = {
 
 /** Rotation, negative coordinates, and partial-edge connections. */
 export const offsetMapLayout: MapLayoutData = {
+  mapId: 'offset-map',
+  name: 'Offset Map',
   boards: [
     { ...defaultMapLayout.boards[0], x: -5, y: -3, rotation: 90 },
     { ...defaultMapLayout.boards[1], x: 0, y: 0, rotation: 90 },
-    { id: 'game-2', kind: 'game', x: 10, y: 5, rotation: 180, tiles: [{ x: 1, y: 2, conveyor: { direction: 'NORTH' } }] },
+    { boardId: 'game-2', kind: 'game', x: 10, y: 5, rotation: 180, tiles: [{ x: 1, y: 2, conveyor: { direction: 'NORTH' } }] },
   ],
 };

@@ -18,7 +18,7 @@ class PriorityAntennaMapTests {
 
         for (var layout : layouts) {
             assertEquals(Optional.of(new PriorityAntenna(new Position(0, 4), Direction.EAST)),
-                    GameMap.createFromLayout(layout).getAntenna(), layout.id());
+                    GameMap.createFromLayout(layout).getAntenna(), layout.mapId());
         }
     }
 }

@@ -100,7 +100,7 @@ public class DefaultRoomService implements RoomService {
 
         // Use the actual JWT subject instead of generating a random UUID
         RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null, null, DEFAULT_ROBOT_NAMES.getFirst());
-        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().id(), maxPlayers);
+        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().mapId(), maxPlayers);
         roomRepository.save(room);
         return room;
     }
@@ -353,7 +353,7 @@ public class DefaultRoomService implements RoomService {
             }
 
             var layout = mapLayoutService.getLayout(mapId);
-            if (layout.id().equals(room.mapId())) {
+            if (layout.mapId().equals(room.mapId())) {
                 return room;
             }
 
@@ -364,7 +364,7 @@ public class DefaultRoomService implements RoomService {
             var players = room.players().stream().map(player ->
                     new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), null, player.robotName())).toList();
             GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                    room.status(), room.training(), layout.id(), room.maxPlayers());
+                    room.status(), room.training(), layout.mapId(), room.maxPlayers());
             roomRepository.save(updated);
             publishRoomUpdated(updated);
             return updated;

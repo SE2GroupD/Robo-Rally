@@ -424,7 +424,7 @@ const RING_ARCS: [number, number][] = [
 ];
 
 /**
- * A reboot token: a green rounded tile with a droplet, a power ring and an arrow. It is part of the course,
+ * A reboot token: a green rounded tile with a droplet, a power ring and an arrow. It is part of the map,
  * so it can lie on any tile of a start or game board. Robots that fall land on it.
  */
 export function RebootToken({ direction }: NonNullable<TileData['rebootToken']>) {
