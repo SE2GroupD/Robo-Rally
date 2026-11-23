@@ -224,7 +224,7 @@ public class MovementResolver {
      * The robot fell from {@code fellFrom}: its player takes 2 SPAM cards and discards the registers that
      * have not activated, the robot goes to the reboot token of the board it fell from (or its start space
      * if that was the start board), and takes no further turns this round. Its player then chooses its facing, unless it
-     * reboots onto the course's own token (on the start board), which sets the facing.
+     * reboots onto the map's own token (on the start board), which sets the facing.
      */
     private void reboot(Context context, Robot robot, Position fellFrom, Position fellInto) {
         RoundResolution round = context.round();

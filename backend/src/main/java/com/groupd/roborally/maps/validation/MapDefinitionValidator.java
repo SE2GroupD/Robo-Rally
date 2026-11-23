@@ -7,7 +7,7 @@ import com.groupd.roborally.game.model.Position;
 import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.maps.model.definition.BoardPlacement;
 import com.groupd.roborally.maps.model.definition.BoardTemplate;
-import com.groupd.roborally.maps.model.definition.CourseDefinition;
+import com.groupd.roborally.maps.model.definition.MapDefinition;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,34 +23,34 @@ public final class MapDefinitionValidator {
         loaded.templates().forEach((source, template) -> {
             validateTemplate(source, template);
 
-            require(templates.putIfAbsent(template.id(), template) == null, source, "Duplicate template ID: " + template.id());
+            require(templates.putIfAbsent(template.templateId(), template) == null, source, "Duplicate template ID: " + template.templateId());
             var expectedKind = loaded.catalog().startTemplates().contains(source) ? BoardKind.START : BoardKind.GAME;
-            require(template.kind() == expectedKind, source, "Template " + template.id() + " has the wrong catalog kind.");
+            require(template.kind() == expectedKind, source, "Template " + template.templateId() + " has the wrong catalog kind.");
             validateAntenna(source, template);
         });
 
-        Set<String> courseIds = new HashSet<>();
-        loaded.courses().forEach((source, course) -> {
-            validateCourse(source, course, templates);
-            require(courseIds.add(course.id()), source, "Duplicate course ID: " + course.id());
+        Set<String> mapIds = new HashSet<>();
+        loaded.maps().forEach((source, map) -> {
+            validateMap(source, map, templates);
+            require(mapIds.add(map.mapId()), source, "Duplicate map ID: " + map.mapId());
         });
 
-        require(courseIds.contains(loaded.catalog().defaultMapId()), loaded.source(), "Default map must reference a registered course.");
+        require(mapIds.contains(loaded.catalog().defaultMapId()), loaded.source(), "Default map must reference a registered map.");
     }
 
     private void validateTemplate(String source, BoardTemplate template) {
-        require(isNonempty(template.id()) && isNonempty(template.name()), source, "Template needs an ID and name.");
-        require(template.kind() != null, source, "Template " + template.id() + " needs a kind.");
+        require(isNonempty(template.templateId()) && isNonempty(template.name()), source, "Template needs an ID and name.");
+        require(template.kind() != null, source, "Template " + template.templateId() + " needs a kind.");
         require(template.width() == template.kind().getWidth() && template.height() == 10, source,
-                "Template " + template.id() + " has invalid dimensions.");
+                "Template " + template.templateId() + " has invalid dimensions.");
 
         Set<Position> positions = new HashSet<>();
         int spawnCount = 0;
 
         for (var tile : template.tiles()) {
-            require(isInBounds(tile.x(), tile.y(), template), source, "Out-of-bounds tile in " + template.id());
-            require(positions.add(new Position(tile.x(), tile.y())), source, "Duplicate tile in " + template.id());
-            require(tile.checkpointNumber() == null, source, "Checkpoints belong to courses, not template " + template.id());
+            require(isInBounds(tile.x(), tile.y(), template), source, "Out-of-bounds tile in " + template.templateId());
+            require(positions.add(new Position(tile.x(), tile.y())), source, "Duplicate tile in " + template.templateId());
+            require(tile.checkpointNumber() == null, source, "Checkpoints belong to maps, not template " + template.templateId());
             require(tile.conveyor() == null || tile.conveyor().direction() != null, source, "Conveyor direction is required.");
             require(tile.pushPanel() == null || tile.pushPanel().direction() != null, source, "Push panel direction is required.");
 
@@ -58,7 +58,7 @@ public final class MapDefinitionValidator {
                     source, "A laser needs a direction and at least one beam.");
             require(tile.laser() == null || (!tile.hasPit() && !tile.hasAntenna()), source,
                     "A laser cannot share a tile with a pit or the priority antenna.");
-            require(tile.rebootToken() == null, source, "Reboot tokens belong to courses, not template " + template.id());
+            require(tile.rebootToken() == null, source, "Reboot tokens belong to maps, not template " + template.templateId());
 
             if (tile.isSpawnPoint()) {
                 spawnCount++;
@@ -69,34 +69,34 @@ public final class MapDefinitionValidator {
         require(template.kind() != BoardKind.START || spawnCount > 0, source, "Start template needs spawn tiles.");
     }
 
-    private void validateCourse(String source, CourseDefinition course, Map<String, BoardTemplate> templates) {
-        require(isNonempty(course.id()) && isNonempty(course.name()), source, "Course needs an ID and name.");
+    private void validateMap(String source, MapDefinition map, Map<String, BoardTemplate> templates) {
+        require(isNonempty(map.mapId()) && isNonempty(map.name()), source, "Map needs an ID and name.");
         Map<String, BoardPlacement> boards = new HashMap<>();
 
-        for (var board : course.boards()) {
-            require(isNonempty(board.id()) && boards.putIfAbsent(board.id(), board) == null, source,
-                    "Course " + course.id() + " needs unique nonempty board IDs.");
+        for (var board : map.boards()) {
+            require(isNonempty(board.boardId()) && boards.putIfAbsent(board.boardId(), board) == null, source,
+                    "Map " + map.mapId() + " needs unique nonempty board IDs.");
             require(templates.containsKey(board.templateId()), source, "Unknown template: " + board.templateId());
-            require(board.x() != null && board.y() != null, source, "Board " + board.id() + " needs x and y.");
+            require(board.x() != null && board.y() != null, source, "Board " + board.boardId() + " needs x and y.");
             require(board.rotation() != null && Set.of(0, 90, 180, 270).contains(board.rotation()), source,
-                    "Invalid rotation for board " + board.id());
+                    "Invalid rotation for board " + board.boardId());
         }
 
-        validateCheckpoints(source, course, boards, templates);
-        validateRebootTokens(source, course, boards, templates);
+        validateCheckpoints(source, map, boards, templates);
+        validateRebootTokens(source, map, boards, templates);
     }
 
-    private void validateRebootTokens(String source, CourseDefinition course,
+    private void validateRebootTokens(String source, MapDefinition map,
                                       Map<String, BoardPlacement> boards, Map<String, BoardTemplate> templates) {
         Set<String> positions = new HashSet<>();
-        long startBoardTokens = course.rebootTokens().stream()
+        long startBoardTokens = map.rebootTokens().stream()
                 .filter(token -> boards.get(token.boardId()) != null
                         && templates.get(boards.get(token.boardId()).templateId()).kind() == BoardKind.START)
                 .count();
         require(startBoardTokens <= 1, source,
-                "A course can have only one reboot token on its start board: it is the token every robot reboots onto.");
+                "A map can have only one reboot token on its start board: it is the token every robot reboots onto.");
 
-        for (var token : course.rebootTokens()) {
+        for (var token : map.rebootTokens()) {
             var board = boards.get(token.boardId());
             require(board != null, source, "Reboot token references unknown board: " + token.boardId());
             var template = templates.get(board.templateId());
@@ -109,18 +109,18 @@ public final class MapDefinitionValidator {
             require(template.tiles().stream().noneMatch(tile -> tile.x() == token.x() && tile.y() == token.y()
                             && (tile.hasPit() || tile.hasAntenna())),
                     source, "A reboot token cannot share a tile with a pit or the priority antenna.");
-            require(course.checkpoints().stream().noneMatch(checkpoint -> checkpoint.boardId().equals(token.boardId())
+            require(map.checkpoints().stream().noneMatch(checkpoint -> checkpoint.boardId().equals(token.boardId())
                             && checkpoint.x().equals(token.x()) && checkpoint.y().equals(token.y())),
                     source, "A reboot token cannot share a tile with a checkpoint.");
         }
     }
 
-    private void validateCheckpoints(String source, CourseDefinition course,
+    private void validateCheckpoints(String source, MapDefinition map,
                                      Map<String, BoardPlacement> boards, Map<String, BoardTemplate> templates) {
         Set<Integer> numbers = new HashSet<>();
         Set<String> positions = new HashSet<>();
 
-        for (var checkpoint : course.checkpoints()) {
+        for (var checkpoint : map.checkpoints()) {
             var board = boards.get(checkpoint.boardId());
             require(board != null, source, "Checkpoint references unknown board: " + checkpoint.boardId());
             var template = templates.get(board.templateId());
@@ -136,7 +136,7 @@ public final class MapDefinitionValidator {
                     source, "Checkpoint cannot occupy a pit.");
         }
 
-        require(!numbers.isEmpty(), source, "Course needs at least one checkpoint.");
+        require(!numbers.isEmpty(), source, "Map needs at least one checkpoint.");
         for (int number = 1; number <= numbers.size(); number++) {
             require(numbers.contains(number), source, "Checkpoint numbers must be consecutive from 1.");
         }
@@ -147,10 +147,10 @@ public final class MapDefinitionValidator {
 
         if (template.kind() == BoardKind.START) {
             require(antennas.size() == 1, source,
-                    "Start template " + template.id() + " needs exactly one priority antenna.");
+                    "Start template " + template.templateId() + " needs exactly one priority antenna.");
         } else {
             require(antennas.isEmpty(), source,
-                    "The priority antenna belongs on the start board, not on " + template.id() + ".");
+                    "The priority antenna belongs on the start board, not on " + template.templateId() + ".");
         }
 
         require(antennas.stream().noneMatch(tile -> tile.isSpawnPoint() || tile.hasPit()), source,

@@ -8,7 +8,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** A start board's rotation decides which side the course lies on, and so which way the antenna faces. */
+/** A start board's rotation decides which side the map lies on, and so which way the antenna faces. */
 class PlacedBoardTests {
 
     private static PlacedBoard startRotated(int rotation) {
@@ -16,15 +16,15 @@ class PlacedBoardTests {
     }
 
     @Test
-    void verifyTheCourseLiesOnTheSideTheRotationTurnsTheStartBoardTowards() {
-        assertEquals(Direction.EAST, startRotated(0).getCourseDirection());
-        assertEquals(Direction.SOUTH, startRotated(90).getCourseDirection());
-        assertEquals(Direction.WEST, startRotated(180).getCourseDirection());
-        assertEquals(Direction.NORTH, startRotated(270).getCourseDirection());
+    void verifyTheMapLiesOnTheSideTheRotationTurnsTheStartBoardTowards() {
+        assertEquals(Direction.EAST, startRotated(0).getMapDirection());
+        assertEquals(Direction.SOUTH, startRotated(90).getMapDirection());
+        assertEquals(Direction.WEST, startRotated(180).getMapDirection());
+        assertEquals(Direction.NORTH, startRotated(270).getMapDirection());
     }
 
     @Test
     void verifyAnInvalidRotationFailsInsteadOfGuessing() {
-        assertThrows(IllegalStateException.class, () -> startRotated(45).getCourseDirection());
+        assertThrows(IllegalStateException.class, () -> startRotated(45).getMapDirection());
     }
 }

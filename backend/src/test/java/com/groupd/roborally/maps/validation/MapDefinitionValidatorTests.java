@@ -11,7 +11,7 @@ import com.groupd.roborally.maps.model.definition.BoardPlacement;
 import com.groupd.roborally.maps.model.definition.BoardTemplate;
 import com.groupd.roborally.maps.model.definition.CatalogDefinition;
 import com.groupd.roborally.maps.model.definition.CheckpointPlacement;
-import com.groupd.roborally.maps.model.definition.CourseDefinition;
+import com.groupd.roborally.maps.model.definition.MapDefinition;
 import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
@@ -29,7 +29,7 @@ class MapDefinitionValidatorTests {
 
     private static final String START = "start.json";
     private static final String GAME = "game.json";
-    private static final String COURSE = "course.json";
+    private static final String MAP = "map.json";
 
     private static final BoardTemplate START_TEMPLATE =
             new BoardTemplate("start", "Start", BoardKind.START, 3, 10, List.of(Tile.createSpawnPoint(1, 1), Tile.createAntenna(0, 4)));
@@ -40,35 +40,35 @@ class MapDefinitionValidatorTests {
     private static final BoardPlacement GAME_PLACEMENT = new BoardPlacement("g", "game", 3, 0, 0);
     private static final CheckpointPlacement CHECKPOINT = new CheckpointPlacement("g", 1, 1, 1);
 
-    private static CatalogDefinitions catalog(String defaultMapId, BoardTemplate start, BoardTemplate game, CourseDefinition course) {
+    private static CatalogDefinitions catalog(String defaultMapId, BoardTemplate start, BoardTemplate game, MapDefinition map) {
         return new CatalogDefinitions("catalog.json",
-                new CatalogDefinition(defaultMapId, List.of(START), List.of(GAME), List.of(COURSE)),
+                new CatalogDefinition(defaultMapId, List.of(START), List.of(GAME), List.of(MAP)),
                 Map.of(START, start, GAME, game),
-                Map.of(COURSE, course));
+                Map.of(MAP, map));
     }
 
-    private static CourseDefinition course(List<BoardPlacement> boards, List<CheckpointPlacement> checkpoints) {
-        return new CourseDefinition("course", "Course", boards, checkpoints);
+    private static MapDefinition map(List<BoardPlacement> boards, List<CheckpointPlacement> checkpoints) {
+        return new MapDefinition("map", "Map", boards, checkpoints);
     }
 
-    private static CourseDefinition courseWith(CheckpointPlacement... checkpoints) {
-        return course(List.of(START_PLACEMENT, GAME_PLACEMENT), List.of(checkpoints));
+    private static MapDefinition mapWith(CheckpointPlacement... checkpoints) {
+        return map(List.of(START_PLACEMENT, GAME_PLACEMENT), List.of(checkpoints));
     }
 
-    private static CourseDefinition courseWith(BoardPlacement game) {
-        return course(List.of(START_PLACEMENT, game), List.of(CHECKPOINT));
+    private static MapDefinition mapWith(BoardPlacement game) {
+        return map(List.of(START_PLACEMENT, game), List.of(CHECKPOINT));
     }
 
     private static CatalogDefinitions withStart(BoardTemplate start) {
-        return catalog("course", start, GAME_TEMPLATE, courseWith(CHECKPOINT));
+        return catalog("map", start, GAME_TEMPLATE, mapWith(CHECKPOINT));
     }
 
     private static CatalogDefinitions withGame(BoardTemplate game) {
-        return catalog("course", START_TEMPLATE, game, courseWith(CHECKPOINT));
+        return catalog("map", START_TEMPLATE, game, mapWith(CHECKPOINT));
     }
 
-    private static CatalogDefinitions withCourse(CourseDefinition course) {
-        return catalog("course", START_TEMPLATE, GAME_TEMPLATE, course);
+    private static CatalogDefinitions withMap(MapDefinition map) {
+        return catalog("map", START_TEMPLATE, GAME_TEMPLATE, map);
     }
 
     private static void assertInvalid(CatalogDefinitions loaded, String source, String message) {
@@ -79,11 +79,11 @@ class MapDefinitionValidatorTests {
 
     @Test
     void verifyMinimalCatalogIsValidAndBuildsALayout() {
-        var loaded = withCourse(courseWith(CHECKPOINT));
+        var loaded = withMap(mapWith(CHECKPOINT));
 
         assertDoesNotThrow(() -> new MapDefinitionValidator().validate(loaded));
         var service = new DefaultMapLayoutService(loaded);
-        assertEquals("course", service.getDefaultLayout().id());
+        assertEquals("map", service.getDefaultLayout().mapId());
         assertEquals(List.of(service.getDefaultLayout()), service.getLayouts());
     }
 
@@ -123,55 +123,55 @@ class MapDefinitionValidatorTests {
     }
 
     @Test
-    void verifyCoursesNeedIdNameAndCompletePlacements() {
-        assertInvalid(withCourse(new CourseDefinition(null, "Course", List.of(), List.of())), COURSE, "Course needs an ID and name");
-        assertInvalid(withCourse(new CourseDefinition("course", "", List.of(), List.of())), COURSE, "Course needs an ID and name");
-        assertInvalid(withCourse(courseWith(new BoardPlacement("", "game", 3, 0, 0))), COURSE, "unique nonempty board IDs");
-        assertInvalid(withCourse(courseWith(new BoardPlacement("g", "game", null, 0, 0))), COURSE, "needs x and y");
-        assertInvalid(withCourse(courseWith(new BoardPlacement("g", "game", 3, null, 0))), COURSE, "needs x and y");
-        assertInvalid(withCourse(courseWith(new BoardPlacement("g", "game", 3, 0, null))), COURSE, "Invalid rotation");
-        assertInvalid(withCourse(courseWith(new BoardPlacement("g", "game", 3, 0, 45))), COURSE, "Invalid rotation");
+    void verifyMapsNeedIdNameAndCompletePlacements() {
+        assertInvalid(withMap(new MapDefinition(null, "Map", List.of(), List.of())), MAP, "Map needs an ID and name");
+        assertInvalid(withMap(new MapDefinition("map", "", List.of(), List.of())), MAP, "Map needs an ID and name");
+        assertInvalid(withMap(mapWith(new BoardPlacement("", "game", 3, 0, 0))), MAP, "unique nonempty board IDs");
+        assertInvalid(withMap(mapWith(new BoardPlacement("g", "game", null, 0, 0))), MAP, "needs x and y");
+        assertInvalid(withMap(mapWith(new BoardPlacement("g", "game", 3, null, 0))), MAP, "needs x and y");
+        assertInvalid(withMap(mapWith(new BoardPlacement("g", "game", 3, 0, null))), MAP, "Invalid rotation");
+        assertInvalid(withMap(mapWith(new BoardPlacement("g", "game", 3, 0, 45))), MAP, "Invalid rotation");
     }
 
     @Test
     void checkpointsMustBeOnGameBoardsInsideAndOffPits() {
-        assertInvalid(withCourse(courseWith(new CheckpointPlacement("s", 1, 1, 1))), COURSE, "must be on game boards");
-        assertInvalid(withCourse(courseWith(new CheckpointPlacement("g", null, 1, 1))), COURSE, "outside its board");
-        assertInvalid(withCourse(courseWith(new CheckpointPlacement("g", 1, null, 1))), COURSE, "outside its board");
-        assertInvalid(withCourse(courseWith(new CheckpointPlacement("g", 1, -1, 1))), COURSE, "outside its board");
-        assertInvalid(withCourse(courseWith(new CheckpointPlacement("g", 1, 10, 1))), COURSE, "outside its board");
-        assertInvalid(withCourse(courseWith(new CheckpointPlacement("g", 5, 5, 1))), COURSE, "cannot occupy a pit");
-        assertInvalid(withCourse(courseWith(new CheckpointPlacement("g", 1, 2, 1))), COURSE, "cannot occupy a pit");
+        assertInvalid(withMap(mapWith(new CheckpointPlacement("s", 1, 1, 1))), MAP, "must be on game boards");
+        assertInvalid(withMap(mapWith(new CheckpointPlacement("g", null, 1, 1))), MAP, "outside its board");
+        assertInvalid(withMap(mapWith(new CheckpointPlacement("g", 1, null, 1))), MAP, "outside its board");
+        assertInvalid(withMap(mapWith(new CheckpointPlacement("g", 1, -1, 1))), MAP, "outside its board");
+        assertInvalid(withMap(mapWith(new CheckpointPlacement("g", 1, 10, 1))), MAP, "outside its board");
+        assertInvalid(withMap(mapWith(new CheckpointPlacement("g", 5, 5, 1))), MAP, "cannot occupy a pit");
+        assertInvalid(withMap(mapWith(new CheckpointPlacement("g", 1, 2, 1))), MAP, "cannot occupy a pit");
     }
 
     @Test
     void checkpointNumbersArePositiveUniqueAndConsecutive() {
-        assertInvalid(withCourse(courseWith(new CheckpointPlacement("g", 1, 1, null))), COURSE, "positive and unique");
-        assertInvalid(withCourse(courseWith(new CheckpointPlacement("g", 1, 1, 0))), COURSE, "positive and unique");
-        assertInvalid(withCourse(courseWith(CHECKPOINT, new CheckpointPlacement("g", 1, 1, 2))), COURSE, "same tile");
-        assertInvalid(withCourse(courseWith(CHECKPOINT, new CheckpointPlacement("g", 2, 2, 3))), COURSE, "consecutive from 1");
-        assertInvalid(withCourse(courseWith()), COURSE, "at least one checkpoint");
+        assertInvalid(withMap(mapWith(new CheckpointPlacement("g", 1, 1, null))), MAP, "positive and unique");
+        assertInvalid(withMap(mapWith(new CheckpointPlacement("g", 1, 1, 0))), MAP, "positive and unique");
+        assertInvalid(withMap(mapWith(CHECKPOINT, new CheckpointPlacement("g", 1, 1, 2))), MAP, "same tile");
+        assertInvalid(withMap(mapWith(CHECKPOINT, new CheckpointPlacement("g", 2, 2, 3))), MAP, "consecutive from 1");
+        assertInvalid(withMap(mapWith()), MAP, "at least one checkpoint");
     }
 
     @Test
-    void verifyDefaultMapMustBeARegisteredCourse() {
-        assertInvalid(catalog("missing", START_TEMPLATE, GAME_TEMPLATE, courseWith(CHECKPOINT)),
-                "catalog.json", "Default map must reference a registered course");
+    void verifyDefaultMapMustBeRegistered() {
+        assertInvalid(catalog("missing", START_TEMPLATE, GAME_TEMPLATE, mapWith(CHECKPOINT)),
+                "catalog.json", "Default map must reference a registered map");
     }
 
     @Test
-    void verifyLayoutServiceNamesTheCourseWhoseGeometryIsInvalid() {
+    void verifyLayoutServiceNamesTheMapWhoseGeometryIsInvalid() {
         // Valid definitions, but the game board does not touch the start board.
-        var detached = withCourse(courseWith(new BoardPlacement("g", "game", 5, 0, 0)));
+        var detached = withMap(mapWith(new BoardPlacement("g", "game", 5, 0, 0)));
 
         var error = assertThrows(IllegalArgumentException.class, () -> new DefaultMapLayoutService(detached));
 
-        assertTrue(error.getMessage().startsWith("course.json (course): "), error.getMessage());
+        assertTrue(error.getMessage().startsWith("map.json (map): "), error.getMessage());
     }
 
     @Test
     void verifyUnknownOrMissingMapIdsAreNotFound() {
-        var service = new DefaultMapLayoutService(withCourse(courseWith(CHECKPOINT)));
+        var service = new DefaultMapLayoutService(withMap(mapWith(CHECKPOINT)));
 
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> service.getLayout(null)).getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> service.getLayout("nope")).getStatusCode().value());

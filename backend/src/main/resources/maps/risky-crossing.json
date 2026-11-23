@@ -1,16 +1,16 @@
 {
-  "id": "risky-crossing",
+  "mapId": "risky-crossing",
   "name": "Risky Crossing",
   "boards": [
     {
-      "id": "start",
+      "boardId": "start",
       "templateId": "start-a",
       "x": 0,
       "y": 0,
       "rotation": 0
     },
     {
-      "id": "game-1",
+      "boardId": "game-1",
       "templateId": "5a",
       "x": 3,
       "y": 0,

@@ -159,7 +159,7 @@ describe('Map in 3D', () => {
   });
 
   it('reports a broken layout instead of drawing it', () => {
-    render(<Map layout={{ boards: [] }} width={1} height={1} tiles={[]} robots={[]} />);
+    render(<Map layout={{ mapId: 'broken-map', name: 'Broken Map', boards: [] }} width={1} height={1} tiles={[]} robots={[]} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Map layout is invalid');
   });
 });

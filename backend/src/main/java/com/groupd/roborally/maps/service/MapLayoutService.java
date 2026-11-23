@@ -10,5 +10,5 @@ public interface MapLayoutService {
 
     MapLayout getDefaultLayout();
 
-    MapLayout getLayout(String id);
+    MapLayout getLayout(String mapId);
 }

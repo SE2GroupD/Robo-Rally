@@ -31,18 +31,18 @@ public class DefaultMapLayoutService implements MapLayoutService {
         new MapDefinitionValidator().validate(definitions);
 
         var templates = new LinkedHashMap<String, BoardTemplate>();
-        definitions.templates().values().forEach(template -> templates.put(template.id(), template));
+        definitions.templates().values().forEach(template -> templates.put(template.templateId(), template));
         var assembled = new LinkedHashMap<String, MapLayout>();
         var assembler = new MapLayoutAssembler();
 
-        definitions.courses().forEach((source, course) -> {
+        definitions.maps().forEach((source, map) -> {
             try {
-                var layout = assembler.assemble(course, templates);
+                var layout = assembler.assemble(map, templates);
                 // Includes general layout validation and the current gameplay geometry limits.
                 GameMap.createFromLayout(layout);
-                assembled.put(layout.id(), layout);
+                assembled.put(layout.mapId(), layout);
             } catch (IllegalArgumentException exception) {
-                throw new IllegalArgumentException(source + " (" + course.id() + "): " + exception.getMessage(), exception);
+                throw new IllegalArgumentException(source + " (" + map.mapId() + "): " + exception.getMessage(), exception);
             }
         });
 
@@ -62,8 +62,8 @@ public class DefaultMapLayoutService implements MapLayoutService {
     }
 
     @Override
-    public MapLayout getLayout(String id) {
-        var layout = id == null ? null : layoutsById.get(id);
+    public MapLayout getLayout(String mapId) {
+        var layout = mapId == null ? null : layoutsById.get(mapId);
 
         if (layout == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Map not found.");

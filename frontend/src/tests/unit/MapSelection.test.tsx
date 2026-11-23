@@ -19,7 +19,7 @@ it('centres one map and hides navigation', () => {
 });
 
 it('supports arrows, keyboard, swipe and at most three previews', async () => {
-  const maps = Array.from({ length: 5 }, (_, i) => ({ ...defaultMapLayout, id: String(i), name: `Map ${i}` }));
+  const maps = Array.from({ length: 5 }, (_, i) => ({ ...defaultMapLayout, mapId: String(i), name: `Map ${i}` }));
   const select = vi.fn();
   const { container, rerender } = render(<MapCarusel maps={maps} selectedId="2" disabled={false} onSelect={select} />);
   expect(container.querySelectorAll('foreignObject')).toHaveLength(3);

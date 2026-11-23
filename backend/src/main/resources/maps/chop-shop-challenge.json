@@ -1,23 +1,23 @@
 {
-  "id": "chop-shop-challenge",
+  "mapId": "chop-shop-challenge",
   "name": "Chop Shop Challenge",
   "boards": [
     {
-      "id": "start",
+      "boardId": "start",
       "templateId": "start-a",
       "x": 0,
       "y": 0,
       "rotation": 0
     },
     {
-      "id": "game-1",
+      "boardId": "game-1",
       "templateId": "2a",
       "x": 3,
       "y": 0,
       "rotation": 0
     },
     {
-      "id": "game-2",
+      "boardId": "game-2",
       "templateId": "3a",
       "x": 13,
       "y": 0,
