@@ -9,9 +9,21 @@ describe('ProfileCircle', () => {
     render(<ProfileCircle username="Ada" onClick={onClick} />);
     const button = screen.getByRole('button', { name: 'My Profile' });
 
-    expect(button).toHaveClass('rounded-full');
+    expect(screen.getByTestId('profile-circle')).toHaveClass('rounded-full');
     await userEvent.click(button);
 
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('has a visible My Profile label under the circle that is part of the same button', async () => {
+    const onClick = vi.fn();
+    render(<ProfileCircle username="Ada" onClick={onClick} />);
+    const label = screen.getByText('My Profile');
+    const circle = screen.getByTestId('profile-circle');
+
+    expect(circle.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(label.closest('button')).toBe(circle.closest('button'));
+    await userEvent.click(label);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
