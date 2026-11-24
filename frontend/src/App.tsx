@@ -8,6 +8,7 @@ import { HostBattlePage } from './features/game/pages/HostBattlePage';
 import { JoinBattlePage } from './features/game/pages/JoinBattlePage';
 import { StartPlatformPage } from './features/game/pages/StartPlatformPage';
 import { MatchHistoryPage } from './features/game/pages/MatchHistoryPage';
+import { ProfilePage } from './features/game/pages/ProfilePage';
 import { MenuScreen } from './shared/components/menu-screen/MenuScreen';
 import { VerifyEmailForm } from './features/auth/pages/VerifyEmailForm';
 import { ResetPasswordForm } from './features/auth/pages/ResetPasswordForm';
@@ -171,6 +172,11 @@ function App() {
         element={
           playerInfo ? <MatchHistoryPage username={playerInfo.username} onBack={roomManager.returnToMenu} /> : loginRedirect
         }
+      />
+
+      <Route
+        path="/profile"
+        element={playerInfo ? <ProfilePage username={playerInfo.username} onBack={roomManager.returnToMenu} /> : loginRedirect}
       />
 
       <Route
