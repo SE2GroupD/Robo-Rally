@@ -37,7 +37,14 @@ export function MainMenuPage({
       img={roboRallyImage}
       subtitle={`Pilot ${username}`}
       title="Main Menu"
-      topRight={<ProfileCircle username={username} pictureSrc={pictureSrc} isGuest={isGuest} onClick={onProfile} />}
+      topRight={
+        <div className="flex flex-col items-end gap-2">
+          <ProfileCircle username={username} pictureSrc={pictureSrc} isGuest={isGuest} onClick={onProfile} />
+          <Button className="bg-black/50 uppercase tracking-wider" onClick={onLogout} size="small" variant="secondary">
+            Log Out
+          </Button>
+        </div>
+      }
     >
       <div className="flex flex-col gap-3">
         <Button className="w-full" onClick={onStartGame} size="large">
@@ -63,9 +70,6 @@ export function MainMenuPage({
 
       <Button className="w-full" onClick={onChangePassword} variant="secondary">
         Change Password
-      </Button>
-      <Button className="w-full" onClick={onLogout} variant="secondary">
-        Log Out
       </Button>
     </MenuScreen>
   );
