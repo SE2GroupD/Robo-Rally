@@ -1,6 +1,7 @@
 import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
+import { ProfileCircle } from '../components/ProfileCircle';
 
 interface MainMenuPageProps {
   username: string;
@@ -14,6 +15,8 @@ interface MainMenuPageProps {
   onProfile: () => void;
   /** A visitor who is not logged in cannot have a profile. */
   isGuest?: boolean;
+  /** The picture the player chose for their profile, shown inside the profile circle. */
+  avatarSrc?: string;
 }
 
 export function MainMenuPage({
@@ -26,10 +29,16 @@ export function MainMenuPage({
   onMatchHistory,
   onProfile,
   isGuest = false,
+  avatarSrc,
   username,
 }: MainMenuPageProps) {
   return (
-    <MenuScreen img={roboRallyImage} subtitle={`Pilot ${username}`} title="Main Menu">
+    <MenuScreen
+      img={roboRallyImage}
+      subtitle={`Pilot ${username}`}
+      title="Main Menu"
+      topRight={<ProfileCircle username={username} avatarSrc={avatarSrc} isGuest={isGuest} onClick={onProfile} />}
+    >
       <div className="flex flex-col gap-3">
         <Button className="w-full" onClick={onStartGame} size="large">
           Start Training Run
@@ -50,22 +59,6 @@ export function MainMenuPage({
         <Button className="w-full" onClick={onMatchHistory} size="large" variant="secondary">
           Match History
         </Button>
-
-        <Button
-          aria-describedby={isGuest ? 'profile-guest-note' : undefined}
-          className="w-full"
-          disabled={isGuest}
-          onClick={onProfile}
-          size="large"
-          variant="secondary"
-        >
-          My Profile
-        </Button>
-        {isGuest && (
-          <p className="m-0 text-center text-sm text-text-muted" id="profile-guest-note">
-            You need to log in to edit your profile.
-          </p>
-        )}
       </div>
 
       <Button className="w-full" onClick={onChangePassword} variant="secondary">
