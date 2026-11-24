@@ -16,6 +16,7 @@ import { ForgotPasswordForm } from './features/auth/pages/ForgotPasswordForm';
 import { RegisterForm } from './features/auth/components/RegisterForm';
 import roboRallyImage from './assets/hero.png';
 import { neon } from './features/auth/lib/neon';
+import { useProfileAvatar } from './features/game/hooks/useProfileAvatar';
 import { useRoomManager } from './features/game/hooks/useRoomManager';
 import { preloadBoard3D } from './features/game/components/map/board-3d/preload';
 import { useEffect } from 'react';
@@ -36,6 +37,8 @@ function App() {
 
   // A signed-in pilot is a game away, so the 3D board gets ready in the background.
   const signedIn = Boolean(user);
+  // The profile circle on the main menu shows the picture the pilot chose, loaded each time they arrive there.
+  const profileAvatarSrc = useProfileAvatar(signedIn && location.pathname === '/main-menu');
   useEffect(() => {
     if (signedIn) preloadBoard3D();
   }, [signedIn]);
@@ -143,6 +146,7 @@ function App() {
               onJoinBattle={() => navigate('/join-battle')}
               onMatchHistory={() => navigate('/history')}
               onProfile={() => navigate('/profile')}
+              avatarSrc={profileAvatarSrc}
               onChangePassword={() => navigate('/change-password')}
               onLogout={handleLogout}
               username={playerInfo.username}
