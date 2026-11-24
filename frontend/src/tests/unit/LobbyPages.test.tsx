@@ -10,7 +10,6 @@ import {
   type JoinedRoom,
   type PublicRoom,
 } from '../../features/game/api/roomApi';
-import { StartPlatformPage } from '../../features/game/pages/StartPlatformPage';
 import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
 import { createTestSocket } from '../fixtures/gameStream';
 
@@ -43,11 +42,16 @@ const joined: JoinedRoom = {
 beforeEach(() => {
   vi.clearAllMocks();
   socket.current = null;
+  vi.mocked(listPublicRooms).mockResolvedValue([]);
 });
 
-describe('StartPlatformPage', () => {
+describe('JoinBattlePage public battles', () => {
   function renderPage(onJoined = vi.fn(), onBack = vi.fn()) {
-    render(<StartPlatformPage username="Pilot" onBack={onBack} onJoined={onJoined} />);
+    render(
+      <MemoryRouter>
+        <JoinBattlePage username="Pilot" room={null} onBack={onBack} onJoined={onJoined} />
+      </MemoryRouter>,
+    );
     return { onJoined, onBack };
   }
 
@@ -179,7 +183,7 @@ describe('JoinBattlePage', () => {
   it('asks for a code before calling the server', async () => {
     renderPage();
     await userEvent.type(screen.getByLabelText('Room code'), '   ');
-    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join Private Room' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a room code.');
     expect(joinRoom).not.toHaveBeenCalled();
@@ -192,7 +196,7 @@ describe('JoinBattlePage', () => {
     vi.mocked(joinRoom).mockResolvedValue(joined);
     const onJoined = renderPage();
     await userEvent.type(screen.getByLabelText('Room code'), ' abcdef ');
-    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join Private Room' }));
 
     expect(joinRoom).toHaveBeenCalledWith('abcdef', 'Pilot');
     expect(onJoined).toHaveBeenCalledWith(joined);
@@ -204,7 +208,7 @@ describe('JoinBattlePage', () => {
     renderPage();
     await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join Private Room' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This room is not accepting players.');
 
     await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
@@ -215,7 +219,7 @@ describe('JoinBattlePage', () => {
     vi.mocked(joinRoom).mockRejectedValueOnce(new RoomFullError(4, 4)).mockResolvedValueOnce(joined);
     const onJoined = renderPage();
     await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
-    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join Private Room' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Arena's full!");
@@ -229,7 +233,7 @@ describe('JoinBattlePage', () => {
     vi.mocked(joinRoom).mockRejectedValueOnce(new RoomFullError(6, 6));
     renderPage();
     await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
-    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join Private Room' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Arena's full!");
@@ -241,7 +245,7 @@ describe('JoinBattlePage', () => {
     vi.mocked(joinRoom).mockRejectedValueOnce(new Error('Could not find that room. Check the code with your host.'));
     renderPage();
     await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
-    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join Private Room' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Can't join this room");
@@ -253,10 +257,10 @@ describe('JoinBattlePage', () => {
     vi.mocked(joinRoom).mockReturnValue(new Promise((resolve) => (finish = resolve)));
     renderPage();
     await userEvent.type(screen.getByLabelText('Room code'), 'ABCDEF');
-    await userEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join Private Room' }));
     expect(screen.getByText('Joining room…')).toBeInTheDocument();
 
-    screen.getByRole('button', { name: 'Join Room' }).closest('form')!.requestSubmit();
+    screen.getByRole('button', { name: 'Join Private Room' }).closest('form')!.requestSubmit();
     await act(async () => finish(joined));
     expect(joinRoom).toHaveBeenCalledTimes(1);
   });

@@ -6,8 +6,9 @@ import { fetchRoom, listPublicRooms, RoomRequestError, type JoinedRoom } from '.
 import { useGameState } from '../../features/game/hooks/useGameState';
 import { useMapCatalog } from '../../features/game/hooks/useMapCatalog';
 import { useRoomSession } from '../../features/game/hooks/useRoomSession';
-import { StartPlatformPage } from '../../features/game/pages/StartPlatformPage';
+import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../../features/game/api/gameApi', async (original) => {
   const { createGameApiMock } = await import('../fixtures/gameStream');
@@ -70,7 +71,11 @@ describe('responses that arrive after the screen closed are ignored', () => {
   it.each(['resolve', 'reject'] as const)('public room list (%s)', async (outcome) => {
     const request = deferred<never[]>();
     vi.mocked(listPublicRooms).mockReturnValue(request.promise);
-    const { unmount } = render(<StartPlatformPage username="Ada" onBack={vi.fn()} onJoined={vi.fn()} />);
+    const { unmount } = render(
+      <MemoryRouter>
+        <JoinBattlePage username="Ada" room={null} onBack={vi.fn()} onJoined={vi.fn()} />
+      </MemoryRouter>,
+    );
     await act(async () => {});
     unmount();
     await act(async () => (outcome === 'resolve' ? request.resolve([]) : request.reject(new Error('late'))));
