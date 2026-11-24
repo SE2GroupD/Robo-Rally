@@ -11,6 +11,9 @@ interface MainMenuPageProps {
   onHostBattle: () => void;
   onJoinBattle: () => void;
   onMatchHistory: () => void;
+  onProfile: () => void;
+  /** A visitor who is not logged in cannot have a profile. */
+  isGuest?: boolean;
 }
 
 export function MainMenuPage({
@@ -21,6 +24,8 @@ export function MainMenuPage({
   onHostBattle,
   onJoinBattle,
   onMatchHistory,
+  onProfile,
+  isGuest = false,
   username,
 }: MainMenuPageProps) {
   return (
@@ -45,6 +50,22 @@ export function MainMenuPage({
         <Button className="w-full" onClick={onMatchHistory} size="large" variant="secondary">
           Match History
         </Button>
+
+        <Button
+          aria-describedby={isGuest ? 'profile-guest-note' : undefined}
+          className="w-full"
+          disabled={isGuest}
+          onClick={onProfile}
+          size="large"
+          variant="secondary"
+        >
+          My Profile
+        </Button>
+        {isGuest && (
+          <p className="m-0 text-center text-sm text-text-muted" id="profile-guest-note">
+            You need to log in to edit your profile.
+          </p>
+        )}
       </div>
 
       <Button className="w-full" onClick={onChangePassword} variant="secondary">

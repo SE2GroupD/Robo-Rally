@@ -142,6 +142,7 @@ function App() {
               onHostBattle={roomManager.hostBattle}
               onJoinBattle={() => navigate('/join-battle')}
               onMatchHistory={() => navigate('/history')}
+              onProfile={() => navigate('/profile')}
               onChangePassword={() => navigate('/change-password')}
               onLogout={handleLogout}
               username={playerInfo.username}
