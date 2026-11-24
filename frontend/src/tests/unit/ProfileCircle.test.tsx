@@ -28,7 +28,7 @@ describe('ProfileCircle', () => {
   });
 
   it('shows my chosen avatar picture', () => {
-    render(<ProfileCircle username="Ada" avatarSrc="/rocket.svg" onClick={vi.fn()} />);
+    render(<ProfileCircle username="Ada" pictureSrc="/rocket.svg" onClick={vi.fn()} />);
 
     expect(screen.getByRole('button', { name: 'My Profile' }).querySelector('img')).toHaveAttribute('src', '/rocket.svg');
     expect(screen.queryByText('A')).not.toBeInTheDocument();

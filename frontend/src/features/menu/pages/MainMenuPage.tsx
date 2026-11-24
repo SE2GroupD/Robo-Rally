@@ -15,8 +15,8 @@ interface MainMenuPageProps {
   onProfile: () => void;
   /** A visitor who is not logged in cannot have a profile. */
   isGuest?: boolean;
-  /** The picture the player chose for their profile, shown inside the profile circle. */
-  avatarSrc?: string;
+  /** The picture that stands for the player (avatar, else favourite robot), shown in the profile circle. */
+  pictureSrc?: string;
 }
 
 export function MainMenuPage({
@@ -29,7 +29,7 @@ export function MainMenuPage({
   onMatchHistory,
   onProfile,
   isGuest = false,
-  avatarSrc,
+  pictureSrc,
   username,
 }: MainMenuPageProps) {
   return (
@@ -37,7 +37,7 @@ export function MainMenuPage({
       img={roboRallyImage}
       subtitle={`Pilot ${username}`}
       title="Main Menu"
-      topRight={<ProfileCircle username={username} avatarSrc={avatarSrc} isGuest={isGuest} onClick={onProfile} />}
+      topRight={<ProfileCircle username={username} pictureSrc={pictureSrc} isGuest={isGuest} onClick={onProfile} />}
     >
       <div className="flex flex-col gap-3">
         <Button className="w-full" onClick={onStartGame} size="large">

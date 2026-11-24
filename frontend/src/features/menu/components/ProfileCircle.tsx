@@ -2,15 +2,15 @@ import { cn } from '../../../utils/cn';
 
 interface ProfileCircleProps {
   username: string;
-  /** The picture the player chose for their profile. Without one, their first letter is shown. */
-  avatarSrc?: string;
+  /** A picture for the player, such as their avatar or favourite robot. Without one, their first letter is shown. */
+  pictureSrc?: string;
   /** A visitor who is not logged in cannot have a profile. */
   isGuest?: boolean;
   onClick: () => void;
 }
 
 /** A round button that opens the player's profile. */
-export function ProfileCircle({ username, avatarSrc, isGuest = false, onClick }: ProfileCircleProps) {
+export function ProfileCircle({ username, pictureSrc, isGuest = false, onClick }: ProfileCircleProps) {
   const initial = username.trim().charAt(0).toUpperCase() || '?';
 
   return (
@@ -31,8 +31,8 @@ export function ProfileCircle({ username, avatarSrc, isGuest = false, onClick }:
           'disabled:cursor-not-allowed disabled:border-metal-dark disabled:text-metal-dark disabled:shadow-none disabled:hover:scale-100',
         )}
       >
-        {avatarSrc ? (
-          <img src={avatarSrc} alt="" className="h-full w-full object-contain p-1" />
+        {pictureSrc ? (
+          <img src={pictureSrc} alt="" className="h-full w-full object-contain p-1" />
         ) : (
           <span aria-hidden="true">{initial}</span>
         )}

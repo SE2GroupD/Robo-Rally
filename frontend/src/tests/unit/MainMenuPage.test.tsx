@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MainMenuPage } from '../../features/menu/pages/MainMenuPage';
 
-function renderMenu(props: { isGuest?: boolean; avatarSrc?: string; onProfile?: () => void } = {}) {
+function renderMenu(props: { isGuest?: boolean; pictureSrc?: string; onProfile?: () => void } = {}) {
   const onProfile = props.onProfile ?? vi.fn();
   render(
     <MainMenuPage
       username="Ada"
       isGuest={props.isGuest}
-      avatarSrc={props.avatarSrc}
+      pictureSrc={props.pictureSrc}
       onLogout={vi.fn()}
       onChangePassword={vi.fn()}
       onStartGame={vi.fn()}
@@ -44,7 +44,7 @@ describe('MainMenuPage profile circle', () => {
   });
 
   it('shows my chosen avatar inside the circle', () => {
-    renderMenu({ avatarSrc: '/rocket.svg' });
+    renderMenu({ pictureSrc: '/rocket.svg' });
 
     expect(screen.getByRole('button', { name: 'My Profile' }).querySelector('img')).toHaveAttribute('src', '/rocket.svg');
   });
