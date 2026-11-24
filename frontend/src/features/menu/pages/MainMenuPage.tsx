@@ -1,7 +1,7 @@
 import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
-import { ProfileCircle } from '../components/ProfileCircle';
+import { ProfileMenu } from '../components/ProfileMenu';
 
 interface MainMenuPageProps {
   username: string;
@@ -38,12 +38,13 @@ export function MainMenuPage({
       subtitle={`Pilot ${username}`}
       title="Main Menu"
       topRight={
-        <div className="flex flex-col items-end gap-2">
-          <ProfileCircle username={username} pictureSrc={pictureSrc} isGuest={isGuest} onClick={onProfile} />
-          <Button className="bg-black/50 uppercase tracking-wider" onClick={onLogout} size="small" variant="secondary">
-            Log Out
-          </Button>
-        </div>
+        <ProfileMenu
+          username={username}
+          pictureSrc={pictureSrc}
+          isGuest={isGuest}
+          onEditProfile={onProfile}
+          onLogout={onLogout}
+        />
       }
     >
       <div className="flex flex-col gap-3">

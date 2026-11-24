@@ -204,7 +204,8 @@ describe('application navigation', () => {
     expect(await screen.findByText('Pilot pilot')).toBeInTheDocument();
 
     vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: false, error: null } as any);
-    await user.click(screen.getByRole('button', { name: 'Log Out' }));
+    await user.click(screen.getByRole('button', { name: 'My Profile' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Log Out' }));
     await expectPath('/login');
     expect(await screen.findByRole('button', { name: 'Log In' })).toBeInTheDocument();
   });
