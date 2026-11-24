@@ -32,6 +32,35 @@ describe('ProfilePage', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
+  it('marks "No avatar" as chosen until I pick an avatar, and says the robot is shown instead', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByLabelText('Bio');
+
+    expect(screen.getByRole('button', { name: 'No avatar' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/your favourite robot is shown instead/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Avatar Rocket' }));
+
+    expect(screen.getByRole('button', { name: 'No avatar' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Avatar Rocket' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('removes my avatar when I choose "No avatar" and saves that', async () => {
+    vi.mocked(profileApi.fetchMyProfile).mockResolvedValue({ favouriteRobot: 2, avatarId: 3, bio: null });
+    vi.mocked(profileApi.saveMyProfile).mockResolvedValue({ favouriteRobot: 2, avatarId: null, bio: null });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByLabelText('Bio');
+    expect(screen.getByRole('button', { name: 'Avatar Gear' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'No avatar' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(profileApi.saveMyProfile).toHaveBeenCalledWith({ favouriteRobot: 2, avatarId: null, bio: null });
+    expect(screen.getByRole('button', { name: 'Avatar Gear' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('offers the six robots and the preset avatars', async () => {
     renderPage();
     await screen.findByLabelText('Bio');
@@ -89,7 +118,7 @@ describe('ProfilePage', () => {
     await screen.findByDisplayValue('Hello');
 
     await user.click(screen.getByRole('button', { name: 'Clear robot' }));
-    await user.click(screen.getByRole('button', { name: 'Clear avatar' }));
+    await user.click(screen.getByRole('button', { name: 'No avatar' }));
     await user.click(screen.getByRole('button', { name: 'Clear bio' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 

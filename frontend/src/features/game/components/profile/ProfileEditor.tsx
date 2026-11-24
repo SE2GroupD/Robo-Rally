@@ -93,9 +93,21 @@ export function ProfileEditor({ username, profile, isSaving, saveError, saved, o
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <div className="flex items-center justify-between gap-3">
           <legend className="float-left p-0 text-sm font-bold uppercase tracking-wider text-hazard">Avatar</legend>
-          <ClearButton label="Clear avatar" disabled={avatar === null} onClick={() => edit(setAvatar, null)} />
         </div>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-9">
+          <button
+            type="button"
+            aria-label="No avatar"
+            aria-pressed={avatar === null}
+            onClick={() => edit(setAvatar, null)}
+            className={cn(choiceClasses(avatar === null), 'flex-col gap-0.5')}
+          >
+            <svg viewBox="0 0 48 48" className="h-10 w-10 text-metal-light" aria-hidden="true">
+              <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="5 4" />
+              <path d="M11 37 L37 11" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+            <span className="text-[0.6rem] font-bold uppercase tracking-wider text-metal-light">None</span>
+          </button>
           {PROFILE_AVATARS.map(({ id, label, src }) => (
             <button
               key={id}
@@ -109,6 +121,11 @@ export function ProfileEditor({ username, profile, isSaving, saveError, saved, o
             </button>
           ))}
         </div>
+        <p className="m-0 text-xs text-text-muted">
+          {avatar === null
+            ? 'No avatar chosen: your favourite robot is shown instead.'
+            : 'Choose "None" to show your favourite robot instead.'}
+        </p>
       </fieldset>
 
       <div className="flex flex-col gap-2">
