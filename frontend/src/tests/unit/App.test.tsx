@@ -418,7 +418,8 @@ describe('change password navigation', () => {
   it('opens the protected page from the menu and returns', async () => {
     const user = userEvent.setup();
     renderApp();
-    await user.click(screen.getByRole('button', { name: 'Change Password' }));
+    await user.click(screen.getByRole('button', { name: 'My Profile' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Change Password' }));
     await expectPath('/change-password');
     expect(screen.getByLabelText('Current Password')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Back to Main Menu' }));

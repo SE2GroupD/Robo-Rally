@@ -8,6 +8,7 @@ interface ProfileMenuProps {
   /** A visitor who is not logged in cannot have a profile. */
   isGuest?: boolean;
   onEditProfile: () => void;
+  onChangePassword: () => void;
   onLogout: () => void;
 }
 
@@ -17,8 +18,15 @@ const itemClasses = cn(
   'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-hazard',
 );
 
-/** A round picture with a "My Profile" label. Clicking it opens a small menu: Edit Profile and Log Out. */
-export function ProfileMenu({ username, pictureSrc, isGuest = false, onEditProfile, onLogout }: ProfileMenuProps) {
+/** A round picture with a "My Profile" label. Clicking it opens a small menu: Edit Profile, Change Password and Log Out. */
+export function ProfileMenu({
+  username,
+  pictureSrc,
+  isGuest = false,
+  onEditProfile,
+  onChangePassword,
+  onLogout,
+}: ProfileMenuProps) {
   const initial = username.trim().charAt(0).toUpperCase() || '?';
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -164,10 +172,40 @@ export function ProfileMenu({ username, pictureSrc, isGuest = false, onEditProfi
                   <span className="text-xs text-text-muted">Robot, avatar and bio</span>
                 </span>
               </button>
-              <hr className="mx-2 my-0.5 h-px border-0 bg-white/10" />
               <button
                 ref={(element) => {
                   itemRefs.current[1] = element;
+                }}
+                type="button"
+                role="menuitem"
+                aria-label="Change Password"
+                className={itemClasses}
+                onClick={() => choose(onChangePassword)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5 shrink-0 text-hazard"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="8" cy="15" r="4" />
+                  <path d="m11 12 9-9" />
+                  <path d="m16 7 3 3" />
+                  <path d="m14 9 2 2" />
+                </svg>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-bold">Change Password</span>
+                  <span className="text-xs text-text-muted">Account security</span>
+                </span>
+              </button>
+              <hr className="mx-2 my-0.5 h-px border-0 bg-white/10" />
+              <button
+                ref={(element) => {
+                  itemRefs.current[2] = element;
                 }}
                 type="button"
                 role="menuitem"

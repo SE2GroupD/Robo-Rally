@@ -3,7 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MainMenuPage } from '../../features/menu/pages/MainMenuPage';
 
-function renderMenu(props: { isGuest?: boolean; pictureSrc?: string; onProfile?: () => void; onLogout?: () => void } = {}) {
+function renderMenu(
+  props: {
+    isGuest?: boolean;
+    pictureSrc?: string;
+    onProfile?: () => void;
+    onLogout?: () => void;
+    onChangePassword?: () => void;
+  } = {},
+) {
   const onProfile = props.onProfile ?? vi.fn();
   render(
     <MainMenuPage
@@ -11,7 +19,7 @@ function renderMenu(props: { isGuest?: boolean; pictureSrc?: string; onProfile?:
       isGuest={props.isGuest}
       pictureSrc={props.pictureSrc}
       onLogout={props.onLogout ?? vi.fn()}
-      onChangePassword={vi.fn()}
+      onChangePassword={props.onChangePassword ?? vi.fn()}
       onStartGame={vi.fn()}
       onStartPlatform={vi.fn()}
       onHostBattle={vi.fn()}
@@ -72,9 +80,14 @@ describe('MainMenuPage profile menu', () => {
     expect(onProfile).not.toHaveBeenCalled();
   });
 
-  it('still lists Change Password in the menu panel', () => {
-    renderMenu();
+  it('has Change Password in the profile menu, not in the list of menu buttons', async () => {
+    const onChangePassword = vi.fn();
+    renderMenu({ onChangePassword });
 
-    expect(screen.getByRole('button', { name: 'Change Password' }).closest('section')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change Password' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'My Profile' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change Password' }));
+
+    expect(onChangePassword).toHaveBeenCalledTimes(1);
   });
 });

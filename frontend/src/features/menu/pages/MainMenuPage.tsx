@@ -43,6 +43,7 @@ export function MainMenuPage({
           pictureSrc={pictureSrc}
           isGuest={isGuest}
           onEditProfile={onProfile}
+          onChangePassword={onChangePassword}
           onLogout={onLogout}
         />
       }
@@ -68,10 +69,6 @@ export function MainMenuPage({
           Match History
         </Button>
       </div>
-
-      <Button className="w-full" onClick={onChangePassword} variant="secondary">
-        Change Password
-      </Button>
     </MenuScreen>
   );
 }

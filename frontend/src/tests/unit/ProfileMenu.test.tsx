@@ -6,6 +6,7 @@ import { ProfileMenu } from '../../features/menu/components/ProfileMenu';
 function renderMenu(props: { username?: string; pictureSrc?: string; isGuest?: boolean } = {}) {
   const onEditProfile = vi.fn();
   const onLogout = vi.fn();
+  const onChangePassword = vi.fn();
   render(
     <div>
       <button type="button">Elsewhere</button>
@@ -14,11 +15,12 @@ function renderMenu(props: { username?: string; pictureSrc?: string; isGuest?: b
         pictureSrc={props.pictureSrc}
         isGuest={props.isGuest}
         onEditProfile={onEditProfile}
+        onChangePassword={onChangePassword}
         onLogout={onLogout}
       />
     </div>,
   );
-  return { onEditProfile, onLogout, trigger: screen.getByRole('button', { name: 'My Profile' }) };
+  return { onEditProfile, onChangePassword, onLogout, trigger: screen.getByRole('button', { name: 'My Profile' }) };
 }
 
 describe('ProfileMenu picture', () => {
@@ -66,13 +68,13 @@ describe('ProfileMenu menu', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('offers Edit Profile first and Log Out under it', async () => {
+  it('offers Edit Profile, then Change Password, then Log Out', async () => {
     const { trigger } = renderMenu({ username: 'Ada' });
 
     await userEvent.click(trigger);
 
     const items = screen.getAllByRole('menuitem');
-    expect(items.map((item) => item.getAttribute('aria-label'))).toEqual(['Edit Profile', 'Log Out']);
+    expect(items.map((item) => item.getAttribute('aria-label'))).toEqual(['Edit Profile', 'Change Password', 'Log Out']);
     expect(screen.getByText('Robot, avatar and bio')).toBeInTheDocument();
     expect(screen.getByText('Signed in as')).toHaveTextContent('Signed in as Ada');
   });
@@ -92,6 +94,18 @@ describe('ProfileMenu menu', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit Profile' }));
 
     expect(onEditProfile).toHaveBeenCalledTimes(1);
+    expect(onLogout).not.toHaveBeenCalled();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('opens Change Password and closes the menu when I choose it', async () => {
+    const { trigger, onChangePassword, onEditProfile, onLogout } = renderMenu();
+    await userEvent.click(trigger);
+
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change Password' }));
+
+    expect(onChangePassword).toHaveBeenCalledTimes(1);
+    expect(onEditProfile).not.toHaveBeenCalled();
     expect(onLogout).not.toHaveBeenCalled();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
@@ -148,8 +162,11 @@ describe('ProfileMenu menu', () => {
     const { trigger } = renderMenu();
     await userEvent.click(trigger);
     const edit = screen.getByRole('menuitem', { name: 'Edit Profile' });
+    const password = screen.getByRole('menuitem', { name: 'Change Password' });
     const logout = screen.getByRole('menuitem', { name: 'Log Out' });
 
+    await userEvent.keyboard('{ArrowDown}');
+    expect(password).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
     expect(logout).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
