@@ -22,13 +22,13 @@ Verify with the runtime account that `SELECT COUNT(*) FROM public.matches` and `
 
 The response contains `id` (`extra-crispy`), `name` (`Extra Crispy`), and `boards`. Each board has:
 
-| Field | Meaning |
-| --- | --- |
-| `id` | Unique, nonempty board instance ID |
-| `kind` | `start` (3 × 10 tiles) or `game` (10 × 10 tiles) |
-| `x`, `y` | Integer top-left position of the rotated block in map tile coordinates; negative positions are supported |
-| `rotation` | Clockwise degrees: `0`, `90`, `180`, or `270` |
-| `tiles` | Special tiles, with coordinates and directions local to the unrotated board |
+| Field      | Meaning                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| `id`       | Unique, nonempty board instance ID                                                                       |
+| `kind`     | `start` (3 × 10 tiles) or `game` (10 × 10 tiles)                                                         |
+| `x`, `y`   | Integer top-left position of the rotated block in map tile coordinates; negative positions are supported |
+| `rotation` | Clockwise degrees: `0`, `90`, `180`, or `270`                                                            |
+| `tiles`    | Special tiles, with coordinates and directions local to the unrotated board                              |
 
 Tile fields reuse the existing `Tile` JSON contract. Unset optional properties are omitted; boolean flags are included. Missing tile positions inside a board represent ordinary floor. Spaces outside placed boards are not floor tiles.
 
@@ -52,7 +52,6 @@ Run backend tests from the repository root:
 mvn -q -f backend/pom.xml test
 ```
 
-
 ## Lobby map and start selection
 
 `GET /api/maps` returns the authenticated playable catalog. Register resource paths in `map-catalog.json`; its course list determines display order and `defaultMapId` selects the default. Catalog entries must have unique IDs and pass gameplay compilation, which currently supports unrotated, nonnegative, filled rectangular layouts.
@@ -66,13 +65,38 @@ Room responses include `mapId` and nullable `players[].startPosition` (zero-base
 
 The frontend renders at most three memoized previews, with a shared selection for the room. Extra Crispy remains the default; Risky Crossing is also available in the catalog.
 
-
 ## Risky Crossing (5A)
 
 `risky-crossing` uses the same start template and a game board at global `(3,0)`. In 1-based local coordinates, checkpoint 1 is at `(6,8)`, checkpoint 2 at `(9,1)`, and a clockwise gear at `(2,10)`. The supplied image defines a closed loop of 28 regular conveyor tiles and four corner paths totaling 16 express conveyor tiles. Game-board energy spaces are omitted because their mechanics are not implemented. There are no game-board pits or walls in this definition.
 
 The host selects it through the existing map endpoint; the frontend catalog and carousel require no hardcoded map additions.
 
+## Worm and Trojan Horse card options
+
+`POST /api/games` accepts the optional booleans `wormInStartingDecks` and `trojanHorseInStartingDecks` (both default
+`false`, independent of each other). When `true`, every player's starting deck holds one Worm card (`WORM`), or one
+Trojan Horse card (`TROJAN_HORSE`), in addition to the default cards. Room responses and the saved game snapshot (older
+snapshots read as `false`) include them.
+
+The host can change them in the lobby with `PUT /api/games/{gameId}/deck-options`, body
+`{"wormInStartingDecks":true,"trojanHorseInStartingDecks":false}`; an option left out keeps its value and a body with
+neither is rejected with 400. Only the host may ask (403 otherwise), and only while the room is waiting (409 once the
+game has started). It answers with the updated room and announces the change to the lobby like the other setup
+changes. Decks are built when the game starts, so the choice at that moment is the one that counts.
+
+The Worm is a damage card like SPAM: it can be drawn, programmed in any register, and is discarded unplayed at the end of
+the round. When its register activates the robot reboots immediately (see "Board lasers and reboot tokens"): the Worm
+leaves the deck, no card is played in its place, the player takes 2 SPAM cards, and the rest of the program is discarded.
+In the round replay the step shows `card: "WORM"` with `rebooted: true`, `damageTaken: 2` and no `fellX`/`fellY`. A Worm
+drawn as the replacement of an activating SPAM reboots the robot the same way (`card: "SPAM"`, `replacement: "WORM"`).
+
+The Trojan Horse is a damage card too. When its register activates the player takes 2 SPAM cards (into the discard pile),
+the Trojan Horse leaves the deck, and the top card of the deck is played in that register instead; if the deck is empty,
+the discard pile, including the new SPAM, is shuffled into a new deck. A damage card drawn as the replacement is handled
+the same way until a card that is not damage is played (SPAM is removed, another Trojan Horse gives 2 more SPAM, a Worm
+reboots the robot). The replay shows `card: "TROJAN_HORSE"`, the card played as `replacement`, and `damageTaken` with the
+SPAM. An `AGAIN` in the next register does not repeat the Trojan Horse: it plays the top card of the deck instead
+(`card: "AGAIN"`, `replacement` is that card).
 
 ## Resource definitions
 
@@ -95,9 +119,7 @@ For example, add `maps/new-race.json` to reuse 4A with a different checkpoint:
     { "boardId": "start", "templateId": "start-a", "x": 0, "y": 0, "rotation": 0 },
     { "boardId": "game", "templateId": "4a", "x": 3, "y": 0, "rotation": 0 }
   ],
-  "checkpoints": [
-    { "boardId": "game", "x": 7, "y": 2, "number": 1 }
-  ]
+  "checkpoints": [{ "boardId": "game", "x": 7, "y": 2, "number": 1 }]
 }
 ```
 
@@ -139,14 +161,24 @@ triple, and it is also how many SPAM cards a hit deals. The laser is bolted to a
 **behind** the laser (the opposite of `direction`), as for push panels:
 
 ```json
-{ "x": 4, "y": 0, "walls": { "north": true }, "laser": { "direction": "SOUTH", "beams": 1 } }
+{
+  "x": 4,
+  "y": 0,
+  "walls": { "north": true },
+  "laser": { "direction": "SOUTH", "beams": 1 }
+}
 ```
 
 This laser sits in column 4 of the top row, is mounted on the north edge and fires south down the column. A double
 laser firing west from the right edge of the board, in row 6:
 
 ```json
-{ "x": 9, "y": 6, "walls": { "east": true }, "laser": { "direction": "WEST", "beams": 2 } }
+{
+  "x": 9,
+  "y": 6,
+  "walls": { "east": true },
+  "laser": { "direction": "WEST", "beams": 2 }
+}
 ```
 
 A laser can share a tile with a conveyor or a gear, but not with a pit or the antenna. The beam stops at the first

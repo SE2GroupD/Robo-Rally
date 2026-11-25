@@ -20,7 +20,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Programming and activation rules for one game (Game in domainModel.md).
+ * Programming and activation rules for one game.
  * Callers own synchronization; this class has no transport or storage dependencies.
  */
 public final class GameEngine {
@@ -107,8 +107,9 @@ public final class GameEngine {
                 List<RobotActionSnapshot> robotSteps = round.getProgrammed().keySet().stream()
                         .map(robot -> {
                             Card card = cardsPlayed.get(robot);
-                            Card replacement = card != null && card.isDamage() ? round.getReplacement(robot) : null;
-                            Position fell = events.rebooted().get(robot);
+                            Card replacement = card == null ? null : round.getReplacement(robot); // set only for a damage card, or an Again after a Trojan Horse
+                            boolean rebooted = events.rebooted().containsKey(robot);
+                            Position fell = events.rebooted().get(robot); // null for a Worm: it reboots without falling
                             return new RobotActionSnapshot(
                                     robot.getPlayerId(),
                                     card == null ? null : card.type(),
@@ -117,7 +118,7 @@ public final class GameEngine {
                                     robot.getDirection(),
                                     replacement == null ? null : replacement.type(),
                                     events.damage().getOrDefault(robot, 0),
-                                    fell != null,
+                                    rebooted,
                                     fell == null ? null : fell.x(),
                                     fell == null ? null : fell.y());
                         })

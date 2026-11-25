@@ -19,13 +19,16 @@ export interface CheckpointEventDto {
 // `card` is only set in the CARD phase. The optional fields are absent from older servers.
 export interface RobotStepDto extends RobotStateDto {
   card: CardType | null;
-  /** The card played in place of a SPAM `card` (null if the deck had none to play). */
+  /**
+   * The card played in place of a SPAM or TROJAN_HORSE `card`, or of an AGAIN that followed a Trojan Horse (null if
+   * the deck had none to play). It is WORM when a Worm was drawn: that reboots the robot too.
+   */
   replacement?: CardType | null;
   /** SPAM cards the robot received in this phase (a reboot, a laser). */
   damageTaken?: number;
-  /** The robot fell off the board or into a pit and was put back on a reboot token or start space. */
+  /** The robot was put back on a reboot token or start space: it fell off the board or into a pit, or a Worm activated. */
   rebooted?: boolean;
-  /** The pit or off-board space the robot fell into; may lie outside the map. */
+  /** The pit or off-board space the robot fell into; may lie outside the map. Absent when a Worm caused the reboot. */
   fellX?: number | null;
   fellY?: number | null;
 }

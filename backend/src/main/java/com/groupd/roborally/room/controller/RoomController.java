@@ -11,6 +11,7 @@ import com.groupd.roborally.room.dto.request.RobotNameRequest;
 import com.groupd.roborally.room.dto.request.JoinRoomRequest;
 import com.groupd.roborally.room.dto.request.CreateRoomRequest;
 import com.groupd.roborally.room.dto.response.RobotNameSuggestionResponse;
+import com.groupd.roborally.room.dto.request.DeckOptionsRequest;
 import com.groupd.roborally.room.dto.request.MaxPlayersRequest;
 import com.groupd.roborally.room.dto.request.JoinPublicRoomRequest;
 import com.groupd.roborally.room.exception.PlayerKickedException;
@@ -49,7 +50,9 @@ public class RoomController {
             @AuthenticationPrincipal Jwt jwt) {
 
         int maxPlayers = request.maxPlayers() != null ? request.maxPlayers() : GameRoom.MAX_PLAYERS;
-        GameRoom room = roomService.createRoom(request.playerName(), jwt.getSubject(), Boolean.TRUE.equals(request.training()), maxPlayers);
+        GameRoom room = roomService.createRoom(request.playerName(), jwt.getSubject(), Boolean.TRUE.equals(request.training()), maxPlayers,
+                Boolean.TRUE.equals(request.wormInStartingDecks()),
+                Boolean.TRUE.equals(request.trojanHorseInStartingDecks()));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(createRoomResponse(room, room.hostPlayerId()));
     }
@@ -89,6 +92,18 @@ public class RoomController {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Player limit is required.");
         }
         return createRoomResponse(roomService.setMaxPlayers(gameId, jwt.getSubject(), request.maxPlayers()), jwt.getSubject());
+    }
+
+    @PutMapping("/{gameId}/deck-options")
+    public RoomResponse setDeckOptions(
+            @PathVariable UUID gameId,
+            @RequestBody DeckOptionsRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (request.wormInStartingDecks() == null && request.trojanHorseInStartingDecks() == null) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "A deck option is required.");
+        }
+        return createRoomResponse(roomService.setDeckOptions(gameId, jwt.getSubject(), request.wormInStartingDecks(),
+                request.trojanHorseInStartingDecks()), jwt.getSubject());
     }
 
     @PostMapping("/join")

@@ -19,8 +19,8 @@ sudo sh <(curl -L https://nixos.org/nix/install) --daemon
 
 Direnv automatically loads the Nix environment and local secrets when you enter the project directory.
 
-* **Arch Linux:** `sudo pacman -S direnv`
-* **macOS:** `brew install direnv`
+- **Arch Linux:** `sudo pacman -S direnv`
+- **macOS:** `brew install direnv`
 
 > **Note:** Be sure to hook direnv into your shell. For example, add `eval "$(direnv hook bash)"` to your `~/.bashrc` and restart your terminal.
 
@@ -88,19 +88,19 @@ Before launching the backend, you must spin up the local PostgreSQL game data co
 docker-compose up -d game-db
 ```
 
-*This reads your `.env` file and creates a fresh database on `localhost:5432` matching your configured credentials.*
+_This reads your `.env` file and creates a fresh database on `localhost:5432` matching your configured credentials._
 
 ### 4. Run the Backend (Spring Boot)
 
 Open a terminal, ensure you are in the `backend` directory, and start the server:
 
-* **Linux / macOS:**
+- **Linux / macOS:**
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-* **Windows (Command Prompt / PowerShell):**
+- **Windows (Command Prompt / PowerShell):**
 
 ```cmd
 mvnw.cmd spring-boot:run
@@ -110,7 +110,7 @@ mvnw.cmd spring-boot:run
 > If you receive a "Permission denied" error when trying to run the wrapper on Linux or macOS, the script is missing execution rights. Run this command to fix it:
 > `chmod +x mvnw`
 
-*The backend will run on `http://localhost:8080`.*
+_The backend will run on `http://localhost:8080`._
 
 ### 5. Run the Frontend (React / Vite)
 
@@ -122,7 +122,7 @@ npm install
 npm run dev
 ```
 
-*The frontend will run on `http://localhost:5173`.*
+_The frontend will run on `http://localhost:5173`._
 
 ## 🧪 Running Tests
 
@@ -145,6 +145,7 @@ To access the DTU server, you will need to use SSH. The server details are as fo
 1. Connect to the DTU VPN
 
 2. Use the following command to SSH into the server:
+
 ```bash
 ssh your_username@dtu_server_address
 ```
@@ -152,6 +153,7 @@ ssh your_username@dtu_server_address
 ## Accessing the website on the DTU Server 🌐
 
 To access the website on the DTU Server, navigate to the following URL in your browser (DTU VPN on):
+
 ```
 https://se2-d.compute.dtu.dk
 ```
@@ -160,6 +162,6 @@ https://se2-d.compute.dtu.dk
 
 ```
 cd ./backend
-set -a; source ../.env; set +a 
+set -a; source ../.env; set +a
 ./mvnw spring-boot:run
 ```

@@ -69,8 +69,18 @@ public class GameSession {
     }
 
     public void addPlayer(String playerId, Position start, Direction facing) {
+        addPlayer(playerId, start, facing, false);
+    }
+
+    /** Adds a player whose starting deck holds a Worm card if {@code wormInDeck}. */
+    public void addPlayer(String playerId, Position start, Direction facing, boolean wormInDeck) {
+        addPlayer(playerId, start, facing, wormInDeck, false);
+    }
+
+    /** Adds a player whose starting deck holds a Worm and/or a Trojan Horse if the room's options are on. */
+    public void addPlayer(String playerId, Position start, Direction facing, boolean wormInDeck, boolean trojanHorseInDeck) {
         robots.put(playerId, new Robot(playerId, start, facing));
-        playerMats.put(playerId, new PlayerMat());
+        playerMats.put(playerId, new PlayerMat(wormInDeck, trojanHorseInDeck));
         nextCheckpointByPlayer.put(playerId, 1);
     }
 

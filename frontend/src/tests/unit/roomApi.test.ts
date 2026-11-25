@@ -66,6 +66,7 @@ describe('authentication', () => {
     'listPublicRooms',
     'setRoomVisibility',
     'setMaxPlayers',
+    'setDeckOptions',
     'joinPublicRoom',
     'selectRobot',
     'setRobotName',
@@ -239,6 +240,41 @@ describe('public rooms', () => {
 
     reply(409);
     await expect(api.setMaxPlayers(room, 1)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('changes the damage cards in the starting decks and validates the result', async () => {
+    const api = await loadApi();
+    reply(200, { ...room, wormInStartingDecks: true, trojanHorseInStartingDecks: false });
+    await expect(
+      api.setDeckOptions(room, { wormInStartingDecks: true, trojanHorseInStartingDecks: false }),
+    ).resolves.toMatchObject({ wormInStartingDecks: true });
+    expect(lastCall().url).toBe('https://api.test/api/games/g1/deck-options');
+    expect(lastCall().init.method).toBe('PUT');
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ wormInStartingDecks: true, trojanHorseInStartingDecks: false });
+
+    reply(403);
+    await expect(
+      api.setDeckOptions(room, { wormInStartingDecks: false, trojanHorseInStartingDecks: false }),
+    ).rejects.toMatchObject({ status: 403 });
+    reply(200, { ...room, gameId: 'other' });
+    await expect(api.setDeckOptions(room, { wormInStartingDecks: false, trojanHorseInStartingDecks: false })).rejects.toThrow(
+      'Unexpected room response',
+    );
+  });
+
+  it('does not report a closed room when only the deck options call is unknown to the server', async () => {
+    const api = await loadApi();
+    const off = { wormInStartingDecks: false, trojanHorseInStartingDecks: false };
+    reply(404); // the PUT
+    reply(200, room); // the room is still there
+    await expect(api.setDeckOptions(room, off)).rejects.toMatchObject({ status: 501 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(lastCall().url).toMatch(/\/games\/g1\?/);
+    expect(lastCall().init.method).toBe('GET');
+
+    reply(404); // the PUT
+    reply(404); // and the room is really gone
+    await expect(api.setDeckOptions(room, off)).rejects.toMatchObject({ status: 404 });
   });
 
   it('changes visibility and validates the result', async () => {

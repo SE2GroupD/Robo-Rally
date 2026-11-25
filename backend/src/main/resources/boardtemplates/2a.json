@@ -38,10 +38,7 @@
       "y": 1,
       "pushPanel": {
         "direction": "SOUTH",
-        "activeRegisters": [
-          2,
-          4
-        ]
+        "activeRegisters": [2, 4]
       },
       "walls": {
         "north": true
@@ -78,10 +75,7 @@
       "y": 1,
       "pushPanel": {
         "direction": "WEST",
-        "activeRegisters": [
-          2,
-          4
-        ]
+        "activeRegisters": [2, 4]
       },
       "walls": {
         "east": true
@@ -97,11 +91,7 @@
       "y": 2,
       "pushPanel": {
         "direction": "EAST",
-        "activeRegisters": [
-          1,
-          3,
-          5
-        ]
+        "activeRegisters": [1, 3, 5]
       },
       "walls": {
         "west": true
@@ -117,10 +107,7 @@
       "y": 2,
       "pushPanel": {
         "direction": "SOUTH",
-        "activeRegisters": [
-          2,
-          4
-        ]
+        "activeRegisters": [2, 4]
       },
       "walls": {
         "north": true
@@ -138,11 +125,7 @@
       "y": 3,
       "pushPanel": {
         "direction": "EAST",
-        "activeRegisters": [
-          1,
-          3,
-          5
-        ]
+        "activeRegisters": [1, 3, 5]
       },
       "walls": {
         "west": true
@@ -184,10 +167,7 @@
       "y": 4,
       "pushPanel": {
         "direction": "WEST",
-        "activeRegisters": [
-          2,
-          4
-        ]
+        "activeRegisters": [2, 4]
       },
       "walls": {
         "east": true
@@ -198,10 +178,7 @@
       "y": 4,
       "pushPanel": {
         "direction": "EAST",
-        "activeRegisters": [
-          2,
-          4
-        ]
+        "activeRegisters": [2, 4]
       },
       "walls": {
         "west": true
@@ -278,11 +255,7 @@
       "y": 6,
       "pushPanel": {
         "direction": "WEST",
-        "activeRegisters": [
-          1,
-          3,
-          5
-        ]
+        "activeRegisters": [1, 3, 5]
       },
       "walls": {
         "east": true
@@ -300,10 +273,7 @@
       "y": 7,
       "pushPanel": {
         "direction": "NORTH",
-        "activeRegisters": [
-          2,
-          4
-        ]
+        "activeRegisters": [2, 4]
       },
       "walls": {
         "south": true
@@ -319,10 +289,7 @@
       "y": 7,
       "pushPanel": {
         "direction": "WEST",
-        "activeRegisters": [
-          2,
-          4
-        ]
+        "activeRegisters": [2, 4]
       },
       "walls": {
         "east": true
@@ -345,10 +312,7 @@
       "y": 8,
       "pushPanel": {
         "direction": "EAST",
-        "activeRegisters": [
-          2,
-          4
-        ]
+        "activeRegisters": [2, 4]
       },
       "walls": {
         "west": true
@@ -385,10 +349,7 @@
       "y": 8,
       "pushPanel": {
         "direction": "NORTH",
-        "activeRegisters": [
-          2,
-          4
-        ]
+        "activeRegisters": [2, 4]
       },
       "walls": {
         "south": true
