@@ -153,6 +153,25 @@ public class GameApplicationService implements GameService {
     }
 
     @Override
+    public void updateRegisterProgress(UUID gameId, String playerId, int filledRegisters, Integer expectedRound) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            requireCurrentRound(session, expectedRound);
+            if (session.isOver() || session.getActiveRound() != null) {
+                throw new IllegalStateException("Programming is closed right now.");
+            }
+            if (session.getPlayerMat(playerId).isLockedIn()) {
+                return; // Already submitted: the count is 5 and cannot change.
+            }
+            int before = session.getRegisterProgress(playerId);
+            session.setRegisterProgress(playerId, filledRegisters);
+            if (session.getRegisterProgress(playerId) != before) {
+                publishChangedState(gameId, session);
+            }
+        });
+    }
+
+    @Override
     public void chooseAction(UUID gameId, String playerId, CardType choice) {
         chooseAction(gameId, playerId, choice, null);
     }

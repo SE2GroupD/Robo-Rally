@@ -36,6 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -107,6 +108,51 @@ class GameControllerEndpointTests {
                                 .andExpect(jsonPath("$.antenna.y").value(4))
                                 .andExpect(jsonPath("$.antenna.facing").value("EAST"))
                                 .andExpect(jsonPath("$.registerCounts['player-1']").value(3));
+        }
+
+        @Test
+        void verifyFilledRegistersAreReportedForTheAuthenticatedPlayer() throws Exception {
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"filledRegisters\":3,\"expectedRound\":2}"))
+                                .andExpect(status().isNoContent());
+
+                verify(service).updateRegisterProgress(roomId, "player-1", 3, 2);
+        }
+
+        @Test
+        void verifyTheRoundIsOptionalWhenReportingFilledRegisters() throws Exception {
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"filledRegisters\":0}"))
+                                .andExpect(status().isNoContent());
+
+                verify(service).updateRegisterProgress(roomId, "player-1", 0, null);
+        }
+
+        @Test
+        void verifyReportingFilledRegistersWithoutANumberIsABadRequest() throws Exception {
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                                .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void verifyAnInvalidCountBecomesBadRequestAndAStaleRoundAConflict() throws Exception {
+                doThrow(new IllegalArgumentException("Filled registers must be between 0 and 5."))
+                                .when(service).updateRegisterProgress(roomId, "player-1", 9, null);
+                doThrow(new IllegalStateException("The round changed. Refresh the game snapshot before retrying."))
+                                .when(service).updateRegisterProgress(roomId, "player-1", 2, 1);
+
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"filledRegisters\":9}"))
+                                .andExpect(status().isBadRequest());
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"filledRegisters\":2,\"expectedRound\":1}"))
+                                .andExpect(status().isConflict());
         }
 
         @Test
