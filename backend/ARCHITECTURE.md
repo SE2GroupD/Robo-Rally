@@ -421,11 +421,12 @@ Keep these existing routes and messages during structural refactoring:
 | Lobby configuration         | PUT suffixes /visibility, /max-players, /deck-options, /robot-name; POST suffixes /robot, /robot-name/suggestion, /map, /start-tile |
 | Gameplay queries            | GET /api/game/{roomId}/hand and /state; additive /snapshot for reconnect recovery                                                   |
 | Gameplay commands           | POST /api/game/{roomId}/registers and /choice (interactive card `choice`, or reboot `direction`)                                    |
+| Programming progress        | PUT /api/game/{roomId}/register-progress with `filledRegisters` (0 to 5) and optional `expectedRound`: only the number is sent     |
 | Map catalog                 | GET /api/maps                                                                                                                       |
 | SockJS/STOMP connection     | /api/ws-roborally                                                                                                                   |
 | Ready command               | /app/game/{roomId}/player-ready                                                                                                     |
 | Ready broadcast             | /topic/game/{roomId}/ready-status with playerId and isReady                                                                         |
-| Public game state           | /topic/game/{roomId}/state-update with GameStateResponse, revision and readyPlayers                                                 |
+| Public game state           | /topic/game/{roomId}/state-update with GameStateResponse, revision, readyPlayers and registerCounts (filled registers per player)  |
 | Room broadcasts             | /topic/game/{roomId}/kicked and /robot-names                                                                                        |
 
 The singular /api/game and plural /api/games are intentional existing contracts.
