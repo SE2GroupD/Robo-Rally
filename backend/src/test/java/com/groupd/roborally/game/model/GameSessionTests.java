@@ -99,7 +99,7 @@ class GameSessionTests {
         session.addPlayer("a", new Position(0, 0), Direction.EAST);
         session.submitRegisters("a", PROGRAM);
         session.setPlayerReady("a", true);
-        RoundReplay resolution = new RoundReplay(1, List.of(), List.of());
+        RoundReplay resolution = new RoundReplay(1, List.of(), List.of(), List.of());
 
         session.finishRound(resolution);
 

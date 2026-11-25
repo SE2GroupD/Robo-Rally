@@ -40,6 +40,23 @@ public class RoundResolution {
     private final Map<Robot, Integer> damageInStep = new LinkedHashMap<>();
     private final Map<Robot, Position> rebootedInStep = new LinkedHashMap<>(); // robot -> the space it fell into
     private final List<LaserBeam> beamsInStep = new ArrayList<>();
+    // One public snapshot per opened register, indexed from zero like the program.
+    private final List<Map<String, CardType>> revealedRegisters = new ArrayList<>();
+
+    public void revealCurrentRegister() {
+        if (revealedRegisters.size() >= nextRegister) return;
+        Map<String, CardType> cards = new LinkedHashMap<>();
+        for (Robot robot : programmed.keySet()) {
+            Card card = getCardAt(robot, nextRegister);
+            if (card != null && !hasRebooted(robot)) cards.put(robot.getPlayerId(), card.type());
+        }
+        revealedRegisters.add(Map.copyOf(cards));
+    }
+
+    public List<Map<String, CardType>> getRevealedRegisters() {
+        return List.copyOf(revealedRegisters);
+    }
+
     private int nextRegister = 1;
     private int nextRobot; // index into programmed of whose card plays next in nextRegister
     private ActivationStep nextStep = ActivationStep.CARD;

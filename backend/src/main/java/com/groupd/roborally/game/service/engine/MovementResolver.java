@@ -97,6 +97,7 @@ public class MovementResolver {
 
             switch (round.getNextStep()) {
                 case CARD -> {
+                    round.revealCurrentRegister();
                     //making sure that order isnt recalculated during special interaction cards, calculating order according to antenna here
                     if (round.isAtRegisterStart()) {
                         gameMap.getAntenna().ifPresent(antenna ->

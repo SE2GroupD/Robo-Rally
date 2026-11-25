@@ -104,6 +104,82 @@ it('settles on no robots if the state disappears during a replay, and places rob
   expect(result.current.robots).toEqual([]);
 });
 
+it('reveals all cards before movement, keeps prior registers and clears after the last animation', async () => {
+  const first = { A: 'MOVE_2', B: 'MOVE_1' } as const;
+  const second = { A: 'SPAM', B: 'TURN_RIGHT' } as const;
+  const state = {
+    ...after,
+    lastResolution: {
+      ...resolution,
+      revealedRegisters: [first, second],
+      steps: [
+        ...resolution.steps,
+        {
+          registerNumber: 2,
+          phases: [
+            {
+              phase: 'CARD' as const,
+              robots: [{ ...start, card: 'SPAM' as const, replacement: 'POWER_UP' as const, x: 3, y: 2 }],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: state });
+  expect(result.current.revealed).toEqual([first]);
+  expect(result.current.robots).toEqual([start]);
+  await act(async () => vi.advanceTimersByTimeAsync(4 * 350));
+  expect(result.current.revealed).toEqual([first, second]);
+  expect(result.current.replacements[1]).toEqual({});
+  await tick();
+  expect(result.current.replacements[1]).toEqual({ A: 'POWER_UP' });
+  await tick();
+  expect(result.current.revealed).toBeUndefined();
+});
+
+it('continues an updated replay without duplicating a register when another player answers mid-animation', async () => {
+  const reveals = [{ A: 'MOVE_2', B: 'WEASEL_ROUTINE' }] as const;
+  const partial = { ...resolution, revealedRegisters: [...reveals] };
+  const paused = {
+    ...before,
+    lastResolution: partial,
+    pendingChoices: [
+      {
+        playerId: 'B',
+        registerNumber: 1,
+        card: 'WEASEL_ROUTINE' as const,
+        options: ['TURN_LEFT' as const],
+      },
+    ],
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: paused });
+  await tick();
+  const turn = { ...start, playerId: 'B', direction: 'WEST' as const, card: 'WEASEL_ROUTINE' as const };
+  rerender({
+    s: {
+      ...after,
+      lastResolution: {
+        ...partial,
+        steps: [
+          ...partial.steps,
+          {
+            registerNumber: 1,
+            phases: [{ phase: 'CARD', robots: [turn] }],
+          },
+        ],
+      },
+    },
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(4 * 350));
+  expect(result.current.robots.find((robot) => robot.playerId === 'B')?.direction).toBe('WEST');
+  expect(result.current.revealed).toEqual(reveals);
+  await tick();
+  expect(result.current.revealed).toBeUndefined();
+});
+
 it('replays a round up to where it stopped for a choice, then the rest once it carries on', async () => {
   const register = (registerNumber: number, x: number, direction: 'EAST' | 'SOUTH') => ({
     registerNumber,

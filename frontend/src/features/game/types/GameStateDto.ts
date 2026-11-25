@@ -61,6 +61,8 @@ export interface TurnResolutionDto {
   round: number;
   startingRobots: RobotStateDto[];
   steps: RegisterStepDto[];
+  /** One map of programmed cards per opened register, starting at register 1. */
+  revealedRegisters?: Record<string, CardType>[];
 }
 
 export interface CheckpointProgressDto {

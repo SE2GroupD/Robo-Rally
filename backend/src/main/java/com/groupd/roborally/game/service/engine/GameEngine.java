@@ -82,7 +82,7 @@ public final class GameEngine {
 
     private void startRound(GameSession session) {
         RoundResolution round = new RoundResolution(session.buildResolutionInput());
-        session.startResolution(round, new RoundReplay(session.getRound(), captureRobotStates(session), List.of()));
+        session.startResolution(round, new RoundReplay(session.getRound(), captureRobotStates(session), List.of(), List.of()));
         continueRound(session);
     }
 
@@ -130,7 +130,7 @@ public final class GameEngine {
 
         List<RegisterReplay> steps = new ArrayList<>(soFar.steps());
         phasesByRegister.forEach((registerNumber, phases) -> steps.add(new RegisterReplay(registerNumber, phases)));
-        RoundReplay resolution = new RoundReplay(soFar.round(), soFar.startingRobots(), steps);
+        RoundReplay resolution = new RoundReplay(soFar.round(), soFar.startingRobots(), steps, round.getRevealedRegisters());
         if (!round.isFinished()) {
             session.showResolutionSoFar(resolution);
             return;
