@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class RoomLifecycleServiceTests {
@@ -24,8 +25,9 @@ class RoomLifecycleServiceTests {
         when(rooms.getRoom(id, "host")).thenReturn(room);
         lifecycle.leave(id, "host");
         var order = inOrder(rooms, games);
-        order.verify(rooms).leaveRoom(id, "host");
+        order.verify(games).ensureSessionStarted(id, "host");
         order.verify(games).endGame(id);
+        order.verify(rooms).leaveRoom(id, "host");
         verify(games, never()).removePlayer(any(), any());
         verify(publicRooms).removeRoom(id);
     }
@@ -42,6 +44,7 @@ class RoomLifecycleServiceTests {
 
     @Test
     void rejectedKickNeverChangesActiveGame() {
+        when(rooms.getRoom(id, "guest")).thenReturn(room);
         when(rooms.kickPlayer(id, "guest", "host", null)).thenThrow(new IllegalStateException("not host"));
         assertThrows(IllegalStateException.class, () -> lifecycle.kick(id, "guest", "host", null));
         verifyNoInteractions(games);
