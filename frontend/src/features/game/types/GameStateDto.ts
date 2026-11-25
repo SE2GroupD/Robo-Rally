@@ -64,6 +64,8 @@ export interface TurnResolutionDto {
   round: number;
   startingRobots: RobotStateDto[];
   steps: RegisterStepDto[];
+  /** One map of programmed cards per opened register, starting at register 1. */
+  revealedRegisters?: Record<string, CardType>[];
 }
 
 export interface CheckpointProgressDto {
@@ -124,6 +126,8 @@ export interface BoardStateDto {
   tiles: TileDto[];
   round: number;
   lockedInPlayerIds: string[];
+  /** How many of the 5 registers each player has filled (5 once submitted). Only the number, never the cards. */
+  registerCounts?: Record<string, number>;
   checkpointProgress: CheckpointProgressDto[];
   totalCheckpoints: number;
   lastResolution: TurnResolutionDto | null;

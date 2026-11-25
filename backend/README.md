@@ -26,6 +26,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.custom_maps TO game_runtime
 
 The table stores each validated layout under a server-generated ID and its authenticated owner. If this script has not been applied, the built-in catalog still loads, but personal map library requests cannot succeed.
 
+## US57 finished public rooms
+
+Apply `src/main/resources/db/schema-finished-public-rooms.sql` to the same game database before starting this version of the backend. If the runtime account differs from the schema owner, grant it `SELECT` and `INSERT` on `public.finished_public_rooms`. The public list shows the 15 most recent finishes from this table, including after the backend restarts.
+
 # Backend map layout preview
 
 `GET /api/maps/default` returns a static board layout compatible with the frontend's `MapLayoutData`. It requires the existing bearer-token authentication. It does not require a room, create a game session, or change any live game.

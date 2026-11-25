@@ -15,6 +15,7 @@ import com.groupd.roborally.room.dto.request.DeckOptionsRequest;
 import com.groupd.roborally.room.dto.request.MaxPlayersRequest;
 import com.groupd.roborally.room.dto.request.JoinPublicRoomRequest;
 import com.groupd.roborally.room.exception.PlayerKickedException;
+import com.groupd.roborally.room.exception.PublicRoomStatusException;
 import com.groupd.roborally.room.exception.RoomFullException;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.service.RoomLifecycleService;
@@ -58,8 +59,8 @@ public class RoomController {
     }
 
     @GetMapping("/public")
-    public List<PublicRoomResponse> listPublicRooms() {
-        return publicRoomService.listPublicRooms().stream().map(PublicRoomResponse::mapToPublicRoomResponse).toList();
+    public List<PublicRoomResponse> listPublicRooms(@AuthenticationPrincipal Jwt jwt) {
+        return publicRoomService.listPublicRooms(jwt.getSubject()).stream().map(PublicRoomResponse::mapToPublicRoomResponse).toList();
     }
 
     @PostMapping("/public/{gameId}/join")
@@ -70,6 +71,12 @@ public class RoomController {
         String playerId = jwt.getSubject();
         GameRoom room = publicRoomService.joinPublicRoom(gameId, request.playerName(), playerId);
         return ResponseEntity.ok(createRoomResponse(room, playerId));
+    }
+
+    @GetMapping("/public/{gameId}/rejoin")
+    public RoomResponse rejoinPublicRoom(@PathVariable UUID gameId, @AuthenticationPrincipal Jwt jwt) {
+        String playerId = jwt.getSubject();
+        return createRoomResponse(publicRoomService.rejoinPublicRoom(gameId, playerId), playerId);
     }
 
     @PutMapping("/{gameId}/visibility")
@@ -214,6 +221,13 @@ public class RoomController {
                 "message", exception.getMessage(),
                 "playerCount", exception.getPlayerCount(),
                 "maxPlayers", exception.getMaxPlayers()));
+    }
+
+    @ExceptionHandler(PublicRoomStatusException.class)
+    public ResponseEntity<Map<String, Object>> handlePublicRoomStatus(PublicRoomStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(Map.of(
+                "roomStatus", exception.getRoomStatus(),
+                "message", exception.getReason()));
     }
 
     /** A kicked player gets error KICKED and the host's reason (null when none was given). */

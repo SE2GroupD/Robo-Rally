@@ -16,7 +16,8 @@ import java.util.UUID;
  * round is stopped for a choice, `lastResolution` is that round so far (same
  * `round` number) and `pendingChoices` names who the game is waiting on.
  * `stopped` means the race ended without a winner because fewer than 2 players
- * are left.
+ * are left. `registerCounts` is how many of the 5 registers each player has filled
+ * (5 once their program is submitted): only the number, never which cards.
  */
 public record GameStateResponse(
         UUID gameId,
@@ -39,5 +40,6 @@ public record GameStateResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL)
         AntennaResponse antenna,
         long revision,
-        Map<String, Boolean> readyPlayers) {
+        Map<String, Boolean> readyPlayers,
+        Map<String, Integer> registerCounts) {
 }

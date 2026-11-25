@@ -1,6 +1,8 @@
 package com.groupd.roborally.integration;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlConfig;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
@@ -119,6 +121,8 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
     }
 
     @Test
+    @Sql(scripts = "/db/schema-finished-public-rooms.sql",
+            config = @SqlConfig(dataSource = "gameDataSource", transactionManager = "gameTransactionManager"))
     void verifyPublicRoomIsListedAndJoinable() {
         Response created = post("/api/games", host, Map.of("playerName", "Host"));
         assertThat(created.status()).isEqualTo(201);

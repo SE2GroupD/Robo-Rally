@@ -73,6 +73,10 @@ class GameServiceWeaselTests {
         assertEquals(List.of(new PendingChoiceResultResponse("a", 2, CardType.WEASEL_ROUTINE, TURNS)), state.pendingChoices());
         assertEquals(1, state.lastResolution().round());
         assertEquals(1, state.lastResolution().steps().size());
+        var revealed = state.lastResolution().revealedRegisters();
+        assertEquals(2, revealed.size());
+        assertEquals(java.util.Map.of("a", CardType.WEASEL_ROUTINE, "b", CardType.MOVE_1), revealed.get(1));
+        assertEquals(revealed, games.getGameState(gameId, "a").lastResolution().revealedRegisters());
         assertEquals(0, state.lastResolution().startingRobots().getFirst().x());
         assertEquals(1, state.robots().getFirst().x());
         // Still locked in: nobody can program until the round is over.
@@ -85,6 +89,8 @@ class GameServiceWeaselTests {
         assertTrue(done.pendingChoices().isEmpty());
         assertEquals(1, done.lastResolution().round());
         assertEquals(5, done.lastResolution().steps().size());
+        assertEquals(5, done.lastResolution().revealedRegisters().size());
+        assertEquals(revealed, done.lastResolution().revealedRegisters().subList(0, 2));
         assertEquals(CardType.WEASEL_ROUTINE, done.lastResolution().steps().get(1).phases().getFirst().robots().getFirst().card());
         assertEquals(Direction.SOUTH, done.robots().getFirst().direction());
         assertEquals(2, done.robots().getFirst().y());

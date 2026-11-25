@@ -287,8 +287,9 @@ describe('useRoomManager', () => {
     expect(leaveRoom).toHaveBeenCalledWith(created);
     expect(result.current.activeRoom).toBeNull();
 
-    act(() => result.current.joinPublicRoom(room));
-    expect(result.current.joinedRoom).toEqual(room);
+    const guestRoom = { ...room, playerId: 'guest' };
+    act(() => result.current.joinPublicRoom(guestRoom));
+    expect(result.current.joinedRoom).toEqual(guestRoom);
     expect(navigate).toHaveBeenCalledWith('/join-battle');
     act(() => result.current.returnToMenu());
     expect(result.current.activeRoom).toBeNull();
@@ -313,5 +314,18 @@ describe('useRoomManager', () => {
     const recovered = manager('Ada', '/main-menu');
     expect(recovered.result.current.activeRoom).toBeNull();
     expect(localStorage.getItem('roborally.activeRoom')).toBeNull();
+  });
+
+  it('reopens a started public match directly and a waiting hosted room in its setup screen', () => {
+    const { result, navigate } = manager('Ada', '/start-platform');
+    const startedGuest: JoinedRoom = { ...room, playerId: 'guest', status: 'STARTED' };
+
+    act(() => result.current.joinPublicRoom(startedGuest));
+    expect(result.current.activeRoom).toEqual(startedGuest);
+    expect(navigate).toHaveBeenLastCalledWith('/game');
+
+    act(() => result.current.joinPublicRoom(created));
+    expect(result.current.activeRoom).toEqual(created);
+    expect(navigate).toHaveBeenLastCalledWith('/host-battle');
   });
 });
