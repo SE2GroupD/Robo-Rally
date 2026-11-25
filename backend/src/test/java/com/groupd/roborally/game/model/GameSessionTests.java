@@ -99,7 +99,7 @@ class GameSessionTests {
         session.addPlayer("a", new Position(0, 0), Direction.EAST);
         session.submitRegisters("a", PROGRAM);
         session.setPlayerReady("a", true);
-        RoundReplay resolution = new RoundReplay(1, List.of(), List.of());
+        RoundReplay resolution = new RoundReplay(1, List.of(), List.of(), List.of());
 
         session.finishRound(resolution);
 
@@ -116,5 +116,113 @@ class GameSessionTests {
 
         assertTrue(session.setPlayerReady("a", true));
         assertTrue(session.setPlayerReady("a", false));
+    }
+
+    private static PlayerMat matWithHandOfNineMoves() {
+        PlayerMat mat = new PlayerMat(java.util.Collections.nCopies(9, Card.MOVE_1));
+        mat.drawCards(9);
+        return mat;
+    }
+
+    @Test
+    void everyPlayerStartsWithZeroFilledRegisters() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+        session.addPlayer("b", new Position(1, 0), Direction.EAST);
+
+        assertEquals(java.util.Map.of("a", 0, "b", 0), session.getRegisterCounts());
+    }
+
+    @Test
+    void registerCountsFollowWhatEachPlayerReports() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+        session.addPlayer("b", new Position(1, 0), Direction.EAST);
+
+        session.setRegisterProgress("a", 3);
+        session.setRegisterProgress("b", 1);
+        assertEquals(java.util.Map.of("a", 3, "b", 1), session.getRegisterCounts());
+
+        session.setRegisterProgress("a", 2);
+        session.setRegisterProgress("b", 0);
+        assertEquals(java.util.Map.of("a", 2, "b", 0), session.getRegisterCounts());
+    }
+
+    @Test
+    void registerCountsKeepJoinOrder() {
+        session.addPlayer("b", new Position(0, 0), Direction.EAST);
+        session.addPlayer("a", new Position(1, 0), Direction.EAST);
+
+        assertEquals(List.of("b", "a"), List.copyOf(session.getRegisterCounts().keySet()));
+    }
+
+    @Test
+    void registerCountsAreReadOnly() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+
+        assertThrows(UnsupportedOperationException.class, () -> session.getRegisterCounts().put("a", 5));
+    }
+
+    @Test
+    void aCountOutsideZeroToFiveIsRejected() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+
+        assertThrows(IllegalArgumentException.class, () -> session.setRegisterProgress("a", -1));
+        assertThrows(IllegalArgumentException.class, () -> session.setRegisterProgress("a", 6));
+        assertEquals(0, session.getRegisterProgress("a"));
+        session.setRegisterProgress("a", 5);
+        assertEquals(5, session.getRegisterProgress("a"));
+    }
+
+    @Test
+    void anUnknownPlayerCannotReportProgress() {
+        assertThrows(IllegalStateException.class, () -> session.setRegisterProgress("ghost", 2));
+    }
+
+    @Test
+    void aSubmittedProgramCountsAsFiveWhateverWasReportedBefore() {
+        PlayerMat mat = matWithHandOfNineMoves();
+        session.addPlayer("a", new Position(0, 0), Direction.EAST, mat);
+        session.setRegisterProgress("a", 2);
+
+        mat.discardRemainingHand(PROGRAM);
+        session.submitRegisters("a", PROGRAM);
+
+        assertEquals(5, session.getRegisterCounts().get("a"));
+        assertEquals(0, session.getRegisterProgress("a"));
+    }
+
+    @Test
+    void aProgramFilledInForAPlayerAlsoCountsAsFive() {
+        PlayerMat mat = matWithHandOfNineMoves();
+        session.addPlayer("a", new Position(0, 0), Direction.EAST, mat);
+        session.addPlayer("b", new Position(1, 0), Direction.EAST);
+
+        mat.discardRemainingHand(PROGRAM);
+
+        assertEquals(java.util.Map.of("a", 5, "b", 0), session.getRegisterCounts());
+    }
+
+    @Test
+    void everyPlayerStartsTheNextRoundAtZero() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+        session.addPlayer("b", new Position(1, 0), Direction.EAST);
+        session.setRegisterProgress("a", 4);
+        session.setRegisterProgress("b", 5);
+
+        session.finishRound(new RoundReplay(1, List.of(), List.of()));
+
+        assertEquals(java.util.Map.of("a", 0, "b", 0), session.getRegisterCounts());
+        assertEquals(2, session.getRound());
+    }
+
+    @Test
+    void aRemovedPlayerNoLongerHasACount() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+        session.addPlayer("b", new Position(1, 0), Direction.EAST);
+        session.setRegisterProgress("b", 3);
+
+        session.removePlayer("b");
+
+        assertEquals(java.util.Map.of("a", 0), session.getRegisterCounts());
+        assertEquals(0, session.getRegisterProgress("b"));
     }
 }

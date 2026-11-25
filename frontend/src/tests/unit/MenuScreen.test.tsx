@@ -30,6 +30,24 @@ describe('MenuScreen', () => {
     expect(screen.getByRole('button', { name: 'Start Game' })).toBeInTheDocument();
   });
 
+  it('renders the top-right content outside the panel', () => {
+    render(
+      <MenuScreen img="/factory.png" title="Main Menu" topRight={<button type="button">Corner</button>}>
+        Start
+      </MenuScreen>,
+    );
+
+    const corner = screen.getByRole('button', { name: 'Corner' });
+    expect(corner.parentElement).toHaveClass('absolute', 'right-4', 'top-4');
+    expect(corner.closest('section')).toBeNull();
+  });
+
+  it('has no corner content by default', () => {
+    render(<MenuScreen img="/factory.png">Start</MenuScreen>);
+
+    expect(document.querySelector('.absolute.right-4')).toBeNull();
+  });
+
   it('passes image to Background', () => {
     render(<MenuScreen img="/factory.png">Start</MenuScreen>);
 

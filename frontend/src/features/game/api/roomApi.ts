@@ -1,7 +1,16 @@
 import type { TileData } from '../types/Board';
 import { API_BASE_URL, getValidToken } from './apiClient';
 
-export interface CreatedRoom {
+/**
+ * Damage cards the host put in every player's starting deck, changed in the lobby until the game starts.
+ * Both are off unless chosen. Absent from older servers, which have neither card.
+ */
+export interface DeckOptions {
+  wormInStartingDecks?: boolean;
+  trojanHorseInStartingDecks?: boolean;
+}
+
+export interface CreatedRoom extends DeckOptions {
   gameId: string;
   roomCode: string;
   playerId: string;
@@ -98,7 +107,7 @@ function roomFullError(body: { error?: string; playerCount: number; maxPlayers: 
     : null;
 }
 
-export interface JoinedRoom {
+export interface JoinedRoom extends DeckOptions {
   gameId: string;
   roomCode: string;
   playerId: string;
@@ -285,6 +294,33 @@ export async function setMaxPlayers(room: JoinedRoom, maxPlayers: number): Promi
   });
   if (!response.ok) throw new RoomRequestError('Could not change the player limit.', response.status);
   return readRoom(response, room);
+}
+
+/** Host only: which damage cards every player's starting deck holds. Both options are sent, so the room ends up as shown. */
+export async function setDeckOptions(room: JoinedRoom, options: Required<DeckOptions>): Promise<JoinedRoom> {
+  if (!API_BASE_URL) throw new Error('Room service is unavailable. Please try again later.');
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/games/${encodeURIComponent(room.gameId)}/deck-options`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(options),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (response.status === 404 && (await roomStillExists(room))) {
+    // The room is fine: a server without this call also answers 404, and that must not close the lobby.
+    throw new RoomRequestError('The server cannot change the damage cards yet. Is the backend up to date?', 501);
+  }
+  if (!response.ok) throw new RoomRequestError('Could not change the damage cards.', response.status);
+  return readRoom(response, room);
+}
+
+async function roomStillExists(room: JoinedRoom): Promise<boolean> {
+  try {
+    await fetchRoom(room, AbortSignal.timeout(15000));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function joinPublicRoom(gameId: string, playerName: string): Promise<JoinedRoom> {

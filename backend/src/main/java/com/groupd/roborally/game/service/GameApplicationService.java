@@ -117,7 +117,8 @@ public class GameApplicationService implements GameService {
         for (int i = 0; i < room.players().size(); i++) {
             var player = room.players().get(i);
             Position spawn = player.startPosition() == null ? spawns.get(i) : player.startPosition();
-            session.addPlayer(player.playerId(), spawn, Direction.EAST);
+            session.addPlayer(player.playerId(), spawn, Direction.EAST,
+                    room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
         }
         if (snapshotService != null) {
             snapshotService.saveSnapshot(room, session);
@@ -160,6 +161,25 @@ public class GameApplicationService implements GameService {
             gameEngine.submitRegisters(session, playerId, request.registers());
             persistRoundTransition(gameId, session, roundBefore);
             publishChangedState(gameId, session);
+        });
+    }
+
+    @Override
+    public void updateRegisterProgress(UUID gameId, String playerId, int filledRegisters, Integer expectedRound) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            requireCurrentRound(session, expectedRound);
+            if (session.isOver() || session.getActiveRound() != null) {
+                throw new IllegalStateException("Programming is closed right now.");
+            }
+            if (session.getPlayerMat(playerId).isLockedIn()) {
+                return; // Already submitted: the count is 5 and cannot change.
+            }
+            int before = session.getRegisterProgress(playerId);
+            session.setRegisterProgress(playerId, filledRegisters);
+            if (session.getRegisterProgress(playerId) != before) {
+                publishChangedState(gameId, session);
+            }
         });
     }
 

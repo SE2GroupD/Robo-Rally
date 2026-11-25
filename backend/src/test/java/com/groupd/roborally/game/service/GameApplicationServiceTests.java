@@ -106,6 +106,99 @@ class GameApplicationServiceTests {
         org.mockito.Mockito.verifyNoMoreInteractions(publisher);
     }
 
+    @Test
+    void reportedRegistersShowUpInTheStateOfEveryPlayerAndArePublished() {
+        startedWith("a", "b");
+        games.getGameState(gameId, "a");
+
+        games.updateRegisterProgress(gameId, "a", 3, 1);
+        games.updateRegisterProgress(gameId, "b", 1, 1);
+
+        assertEquals(java.util.Map.of("a", 3, "b", 1), games.getGameState(gameId, "b").registerCounts());
+        org.mockito.Mockito.verify(publisher, org.mockito.Mockito.times(2))
+                .publishGameState(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void reportingTheSameCountAgainChangesNothingAndPublishesNothing() {
+        startedWith("a", "b");
+        games.updateRegisterProgress(gameId, "a", 2, null);
+        long revision = games.getGameState(gameId, "a").revision();
+
+        games.updateRegisterProgress(gameId, "a", 2, null);
+        games.updateRegisterProgress(gameId, "b", 0, null);
+
+        assertEquals(revision, games.getGameState(gameId, "a").revision());
+        org.mockito.Mockito.verify(publisher, org.mockito.Mockito.times(1))
+                .publishGameState(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void removingACardLowersTheCountForEveryone() {
+        startedWith("a", "b");
+
+        games.updateRegisterProgress(gameId, "a", 4, null);
+        games.updateRegisterProgress(gameId, "a", 3, null);
+
+        assertEquals(3, games.getGameState(gameId, "b").registerCounts().get("a"));
+    }
+
+    @Test
+    void aSubmittedPlayerShowsFiveOfFiveAndSubmittedAndCannotChangeIt() {
+        startedWith("a", "b");
+        games.updateRegisterProgress(gameId, "a", 2, null);
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+
+        games.updateRegisterProgress(gameId, "a", 1, null);
+
+        GameStateResultResponse state = games.getGameState(gameId, "b");
+        assertEquals(5, state.registerCounts().get("a"));
+        assertEquals(0, state.registerCounts().get("b"));
+        assertEquals(List.of("a"), state.lockedInPlayerIds());
+    }
+
+    @Test
+    void everyPlayersCountStartsAtZeroInTheNextRound() {
+        startedWith("a", "b");
+        games.updateRegisterProgress(gameId, "a", 4, null);
+        games.updateRegisterProgress(gameId, "b", 2, null);
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+
+        GameStateResultResponse state = games.getGameState(gameId, "a");
+
+        assertEquals(2, state.round());
+        assertEquals(java.util.Map.of("a", 0, "b", 0), state.registerCounts());
+        assertTrue(state.lockedInPlayerIds().isEmpty());
+    }
+
+    @Test
+    void aProgramFilledInForAPlayerShowsFiveOfFiveAndSubmitted() {
+        startedWith("a", "b");
+        games.updateRegisterProgress(gameId, "a", 1, null);
+
+        games.handleDisconnectedPlayerTimeout(gameId, "a");
+
+        GameStateResultResponse state = games.getGameState(gameId, "b");
+        assertEquals(5, state.registerCounts().get("a"));
+        assertEquals(0, state.registerCounts().get("b"));
+        assertEquals(List.of("a"), state.lockedInPlayerIds());
+    }
+
+    @Test
+    void registerProgressIsRefusedForABadCountAStaleRoundAnOutsiderAndAFinishedGame() {
+        startedWith("a", "b");
+        when(rooms.getRoom(gameId, "outsider")).thenThrow(new IllegalStateException("not a member"));
+
+        assertThrows(IllegalArgumentException.class, () -> games.updateRegisterProgress(gameId, "a", 6, null));
+        assertThrows(IllegalArgumentException.class, () -> games.updateRegisterProgress(gameId, "a", -1, null));
+        assertThrows(IllegalStateException.class, () -> games.updateRegisterProgress(gameId, "a", 2, 5));
+        assertThrows(IllegalStateException.class, () -> games.updateRegisterProgress(gameId, "outsider", 2, null));
+        sessionRepository.find(gameId).stop();
+        assertThrows(IllegalStateException.class, () -> games.updateRegisterProgress(gameId, "a", 2, null));
+        assertEquals(0, games.getGameState(gameId, "a").registerCounts().get("a"));
+    }
+
     private final GameMap board = walledOffCheckpoints();
 
     /**

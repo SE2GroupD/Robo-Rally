@@ -14,8 +14,15 @@ public class PlayerMat {
 
     public static final int REGISTER_COUNT = 5;
 
-    /** What a damage card in a register turned into when it activated. */
-    public record DamageReplacement(Card played, int damageCardsRemoved) {
+    /**
+     * What a damage card in a register turned into when it activated: the card played in its place (null if no cards
+     * were left; a Worm is returned for the caller to reboot with), the damage cards removed from the deck, and the
+     * SPAM cards the player took on the way (Trojan Horse), which are already in the discard pile.
+     */
+    public record DamageReplacement(Card played, int damageCardsRemoved, int spamTaken) {
+        public DamageReplacement(Card played, int damageCardsRemoved) {
+            this(played, damageCardsRemoved, 0);
+        }
     }
 
     private final List<Card> drawPile;
@@ -35,12 +42,22 @@ public class PlayerMat {
     private final List<Card> replacementsPlayed = new ArrayList<>();
 
     public PlayerMat() {
+        this(false);
+    }
+
+    /** A mat with the 20 standard cards, plus one Worm if {@code wormInDeck} (the room's "Worm card in starting decks" option). */
+    public PlayerMat(boolean wormInDeck) {
+        this(wormInDeck, false);
+    }
+
+    /** A mat with the standard cards, plus one Worm and/or one Trojan Horse if the room's options are on. */
+    public PlayerMat(boolean wormInDeck, boolean trojanHorseInDeck) {
         this.drawPile = new ArrayList<>();
         this.discardPile = new ArrayList<>();
         this.currentHand = new ArrayList<>();
         this.lockedRegisters = new ArrayList<>();
         this.lockedIn = false;
-        initializeStandardDeck();
+        initializeStandardDeck(wormInDeck, trojanHorseInDeck);
     }
 
     /**
@@ -55,7 +72,7 @@ public class PlayerMat {
         this.lockedIn = false;
     }
 
-    private void initializeStandardDeck() {
+    private void initializeStandardDeck(boolean wormInDeck, boolean trojanHorseInDeck) {
         addCards(Card.MOVE_1, 4);
         addCards(Card.MOVE_2, 3);
         addCards(Card.MOVE_3, 2);
@@ -67,6 +84,12 @@ public class PlayerMat {
         addCards(Card.AGAIN, 1);
         addCards(Card.WEASEL_ROUTINE, 1);
         addCards(Card.SANDBOX_ROUTINE, 1);
+        if (wormInDeck) {
+            addCards(Card.WORM, 1);
+        }
+        if (trojanHorseInDeck) {
+            addCards(Card.TROJAN_HORSE, 1);
+        }
 
         Collections.shuffle(this.drawPile);
     }
@@ -99,7 +122,7 @@ public class PlayerMat {
         if (drawPile.isEmpty()) {
             reshuffleDiscardIntoDraw();
         }
-        return drawPile.isEmpty() ? null : drawPile.remove(0);
+        return drawPile.isEmpty() ? null : drawPile.removeFirst();
     }
 
     public void discardRemainingHand(List<Card> playedCards) {
@@ -151,24 +174,63 @@ public class PlayerMat {
     }
 
     /**
-     * A damage card in register {@code registerNumber} activates: it is removed
-     * from the deck, and
-     * the top card of the draw pile is played instead. A replacement that is itself
-     * a damage card is
-     * removed the same way, until a card that is not damage is played. If no cards
-     * are left nothing is played.
+     * A SPAM in register {@code registerNumber} activates: it is removed from the deck and the top card of the
+     * draw pile is played instead, see {@link #playTopCard()} for what happens when that card is a damage card too.
      */
     public DamageReplacement activateDamageCard(int registerNumber) {
         settledRegisters[registerNumber - 1] = true; // removed from the deck: never discarded
-        int removed = 1;
+        return playReplacement(1, 0);
+    }
+
+    /**
+     * A Trojan Horse in register {@code registerNumber} activates: its player takes
+     * {@value TrojanHorse#SPAM_DAMAGE} SPAM cards into the discard pile, it is removed from the deck, and the top card
+     * of the draw pile is played instead. The SPAM goes to the discard pile first, so if the draw pile is empty the
+     * new deck is made from the discard pile including those cards.
+     */
+    public DamageReplacement activateTrojanHorse(int registerNumber) {
+        settledRegisters[registerNumber - 1] = true; // removed from the deck: never discarded
+        takeDamage(Card.SPAM, TrojanHorse.SPAM_DAMAGE);
+        return playReplacement(1, TrojanHorse.SPAM_DAMAGE);
+    }
+
+    /**
+     * Plays the top card of the draw pile (the discard pile is shuffled in if the draw pile is empty) without
+     * removing a card from the deck: an Again that follows a Trojan Horse does this instead of repeating it.
+     * A damage card drawn here is handled the same way, until a card that is not damage is played: a SPAM is removed
+     * and the next card is drawn, a Trojan Horse also gives its player 2 SPAM first, and a Worm is removed and
+     * returned as the card played, its effect (a reboot) being the caller's to apply. If no cards are left nothing is
+     * played. The card played is discarded with the round's other cards, except a Worm, which is gone from the deck.
+     */
+    public DamageReplacement playTopCard() {
+        return playReplacement(0, 0);
+    }
+
+    private DamageReplacement playReplacement(int removed, int spamTaken) {
         Card next = drawTopCard();
-        while (next != null && next.isDamage()) {
+        while (next instanceof Spam || next instanceof TrojanHorse) {
             removed++;
+            if (next instanceof TrojanHorse) {
+                takeDamage(Card.SPAM, TrojanHorse.SPAM_DAMAGE);
+                spamTaken += TrojanHorse.SPAM_DAMAGE;
+            }
             next = drawTopCard();
+        }
+        if (next instanceof Worm) {
+            removed++;
+            return new DamageReplacement(next, removed, spamTaken);
         }
         if (next != null)
             replacementsPlayed.add(next);
-        return new DamageReplacement(next, removed);
+        return new DamageReplacement(next, removed, spamTaken);
+    }
+
+    /**
+     * The Worm in register {@code registerNumber} activates: it is removed from the deck (never discarded)
+     * and nothing replaces it. The caller reboots the robot.
+     */
+    public void activateWorm(int registerNumber) {
+        settledRegisters[registerNumber - 1] = true;
     }
 
     /**

@@ -24,6 +24,13 @@ public interface RoomService {
 
     GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers);
 
+    /** As above; {@code wormInStartingDecks} puts one Worm card in each player's starting deck. */
+    GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers, boolean wormInStartingDecks);
+
+    /** As above; {@code trojanHorseInStartingDecks} also puts one Trojan Horse card in each player's starting deck. */
+    GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers, boolean wormInStartingDecks,
+                        boolean trojanHorseInStartingDecks);
+
     GameRoom joinRoom(String roomCode, String playerName, String playerId);
 
     GameRoom getRoom(UUID gameId, String playerId);
@@ -47,6 +54,12 @@ public interface RoomService {
     List<ReservedRobotName> getReservedRobotNames(GameRoom room);
 
     GameRoom setMaxPlayers(UUID gameId, String playerId, int maxPlayers);
+
+    /**
+     * Host only, while the room waits: puts a Worm and/or a Trojan Horse in every player's starting deck. A null
+     * option keeps its current value.
+     */
+    GameRoom setDeckOptions(UUID gameId, String playerId, Boolean wormInStartingDecks, Boolean trojanHorseInStartingDecks);
 
     GameRoom getRoomByGameId(UUID gameId);
 }

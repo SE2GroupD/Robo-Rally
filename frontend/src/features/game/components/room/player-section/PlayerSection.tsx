@@ -5,6 +5,7 @@ import { cn } from '../../../../../utils/cn';
 import { LobbyPanel } from '../lobby/LobbyPanel';
 import { KickIcon } from '../lobby/LobbyIcons';
 import { KickPlayerDialog } from '../kick-player/KickPlayerDialog';
+import { PlayerProfileDialog } from '../../profile/PlayerProfileDialog';
 
 /** A small status line: green when done, amber while still missing. */
 function Status({ done, label }: { done: boolean; label: string }) {
@@ -32,6 +33,7 @@ interface PlayerSectionProps {
 export function PlayerSection({ room, onKick }: PlayerSectionProps) {
   const maxPlayers = room.maxPlayers ?? 6;
   const [kickTarget, setKickTarget] = useState<Player | null>(null);
+  const [profileTarget, setProfileTarget] = useState<Player | null>(null);
   // Players already ready when the lobby opened do not flash; anyone who becomes ready later does.
   const [readyOnOpen, setReadyOnOpen] = useState(() => room.players.filter(isReady).map((player) => player.playerId));
   const stillReady = readyOnOpen.filter((id) => room.players.some((player) => player.playerId === id && isReady(player)));
@@ -98,7 +100,14 @@ export function PlayerSection({ room, onKick }: PlayerSectionProps) {
                     </span>
                   )}
                   <span className="block truncate">
-                    <span className="text-sm font-medium text-white">{player.playerName}</span>
+                    <button
+                      type="button"
+                      aria-label={`View ${player.playerName}'s profile`}
+                      onClick={() => setProfileTarget(player)}
+                      className="cursor-pointer rounded-sm border-0 bg-transparent p-0 text-sm font-medium text-white underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard"
+                    >
+                      {player.playerName}
+                    </button>
                     <span className="ml-1.5 text-xs text-text-muted">
                       {player.playerId === room.hostPlayerId ? 'Host' : 'Guest'}
                       {player.playerId === room.playerId ? ' · You' : ''}
@@ -151,6 +160,13 @@ export function PlayerSection({ room, onKick }: PlayerSectionProps) {
             </li>
           ))}
         </ul>
+      )}
+      {profileTarget && (
+        <PlayerProfileDialog
+          playerId={profileTarget.playerId}
+          playerName={profileTarget.playerName}
+          onClose={() => setProfileTarget(null)}
+        />
       )}
       {kickTarget && onKick && (
         <KickPlayerDialog
