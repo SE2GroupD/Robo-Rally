@@ -101,4 +101,32 @@ describe('game requests', () => {
     reply(500);
     await expect(api.fetchMaps()).rejects.toThrow('Could not load maps.');
   });
+
+  it('reports only the number of filled registers', async () => {
+    const api = await loadApi('https://api.test/api');
+    reply(204);
+
+    await api.reportRegisterProgress('g1', 3, 2);
+
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/register-progress');
+    expect(lastCall().init.method).toBe('PUT');
+    expect(lastCall().init.headers.Authorization).toBe('Bearer jwt');
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ filledRegisters: 3, expectedRound: 2 });
+  });
+
+  it('reports a count without a round', async () => {
+    const api = await loadApi('https://api.test/api');
+    reply(204);
+
+    await api.reportRegisterProgress('g1', 0);
+
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ filledRegisters: 0 });
+  });
+
+  it('fails when the server refuses the progress', async () => {
+    const api = await loadApi('https://api.test/api');
+    reply(409);
+
+    await expect(api.reportRegisterProgress('g1', 2, 1)).rejects.toThrow('Failed to report register progress');
+  });
 });
