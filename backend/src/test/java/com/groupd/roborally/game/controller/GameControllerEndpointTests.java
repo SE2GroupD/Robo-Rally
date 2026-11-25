@@ -96,7 +96,8 @@ class GameControllerEndpointTests {
                 when(service.getGameState(roomId, "player-1")).thenReturn(new GameStateResultResponse(
                                 roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), List.of(), 2, null,
                                 false, null, List.of(), List.of(), null,
-                                new AntennaResultResponse(0, 4, Direction.EAST), 1L, java.util.Map.of()));
+                                new AntennaResultResponse(0, 4, Direction.EAST), 1L, java.util.Map.of(),
+                                java.util.Map.of("player-1", 3)));
 
                 mvc.perform(get("/api/game/" + roomId + "/state"))
                                 .andExpect(status().isOk())
@@ -104,7 +105,8 @@ class GameControllerEndpointTests {
                                 .andExpect(jsonPath("$.round").value(3))
                                 .andExpect(jsonPath("$.antenna.x").value(0))
                                 .andExpect(jsonPath("$.antenna.y").value(4))
-                                .andExpect(jsonPath("$.antenna.facing").value("EAST"));
+                                .andExpect(jsonPath("$.antenna.facing").value("EAST"))
+                                .andExpect(jsonPath("$.registerCounts['player-1']").value(3));
         }
 
         @Test
