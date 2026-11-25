@@ -12,6 +12,7 @@ import { RoomVisibility } from './room-visability/RoomVisibility';
 import { PlayerLimit } from './player-limit/PlayerLimit';
 import { MapSelection } from './map-selection/MapSelection';
 import { LaunchBar } from './launch-bar/LaunchBar';
+import { GameSettings } from './game-settings/GameSettings';
 import { playerSetupReason } from '../../data/roomReadiness';
 
 interface RoomSessionProps {
@@ -54,12 +55,15 @@ export function RoomSession(props: RoomSessionProps) {
         )}
       </RobotSelection>
       <PlayerSection room={room} onKick={isHost ? kick : undefined} />
+      {/* Guests only hear about the game settings when the host turned something on. */}
+      {!isHost && (room.wormInStartingDecks || room.trojanHorseInStartingDecks) && <GameSettings value={room} />}
       <MapSelection
         room={room}
         error={setupError}
         onMap={(mapId) => setup.updateSetup('map', { mapId })}
         onStart={(position) => setup.updateSetup('start-tile', { mapId: room.mapId!, position })}
       />
+      {isHost && <GameSettings value={room} onChange={setup.changeDeckOptions} disabled={busy} />}
 
       <LaunchBar
         isHost={isHost}

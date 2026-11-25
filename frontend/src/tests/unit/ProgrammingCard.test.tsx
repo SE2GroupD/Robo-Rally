@@ -44,3 +44,17 @@ it('shows the Sandbox Routine with its card from the rulebook', () => {
   expect(screen.getByRole('button', { name: 'Sandbox Routine' })).toBeInTheDocument();
   expect(screen.getByAltText('Sandbox Routine')).toHaveAttribute('src', expect.stringContaining('sandboxRoutine'));
 });
+
+it.each([
+  ['WORM', 'Worm', 'worm'],
+  ['TROJAN_HORSE', 'Trojan Horse', 'trojanHorse'],
+] as const)('marks the %s as a damage card and shows its card art', (type, label, image) => {
+  render(<ProgrammingCard type={type} variant="hand" />);
+  expect(screen.getByRole('button', { name: label })).toHaveAttribute('data-damage', 'true');
+  expect(screen.getByAltText(label)).toHaveAttribute('src', expect.stringContaining(image));
+});
+
+it('does not mark programming cards as damage', () => {
+  render(<ProgrammingCard type="MOVE_1" variant="hand" />);
+  expect(screen.getByRole('button', { name: 'Move 1' })).not.toHaveAttribute('data-damage');
+});

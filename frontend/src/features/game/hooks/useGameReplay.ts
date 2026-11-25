@@ -8,11 +8,11 @@ export interface Playback {
   registerNumber: number;
   phase: ResolutionPhase;
   cards: Record<string, CardType>;
-  /** The card played in place of a SPAM, by player. */
+  /** The card played in place of a SPAM, Trojan Horse or Again that followed a Trojan Horse, by player. */
   replacements?: Record<string, CardType>;
   /** SPAM cards each player received in this phase. */
   damage?: Record<string, number>;
-  /** Players whose robot fell and rebooted in this phase. */
+  /** Players whose robot rebooted in this phase (a fall, or a Worm). */
   rebooted?: string[];
   /** The board lasers firing in this phase. */
   beams?: LaserBeamDto[];
