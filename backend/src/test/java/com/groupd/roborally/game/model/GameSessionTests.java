@@ -208,7 +208,7 @@ class GameSessionTests {
         session.setRegisterProgress("a", 4);
         session.setRegisterProgress("b", 5);
 
-        session.finishRound(new RoundReplay(1, List.of(), List.of()));
+        session.finishRound(new RoundReplay(1, List.of(), List.of(), List.of()));
 
         assertEquals(java.util.Map.of("a", 0, "b", 0), session.getRegisterCounts());
         assertEquals(2, session.getRound());
