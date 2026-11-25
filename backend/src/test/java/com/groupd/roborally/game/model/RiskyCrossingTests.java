@@ -86,7 +86,7 @@ class RiskyCrossingTests {
         assertEquals(new DefaultMapLayoutService().getLayout("risky-crossing"), state.layout());
         assertEquals(1, state.robots().getFirst().x());
         assertEquals(1, state.robots().getFirst().y());
-        assertEquals("extra-crispy", catalog.getDefaultLayout().id());
+        assertEquals("extra-crispy", catalog.getDefaultLayout().mapId());
 
         var board = GameMap.createFromLayout(state.layout());
         var session = new GameSession(board);

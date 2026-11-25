@@ -58,8 +58,8 @@ export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayou
       </div>
       {layout.boards.map((board) => (
         <section
-          key={board.id}
-          aria-label={`${board.kind === 'start' ? 'Start' : 'Game'} board ${board.id}`}
+          key={board.boardId}
+          aria-label={`${board.kind === 'start' ? 'Start' : 'Game'} board ${board.boardId}`}
           className="absolute"
           style={{ left: (board.x - bounds.x) * TILE_PITCH, top: (board.y - bounds.y) * TILE_PITCH }}
         >

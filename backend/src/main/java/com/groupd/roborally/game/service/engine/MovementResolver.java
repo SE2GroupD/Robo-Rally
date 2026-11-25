@@ -1,6 +1,7 @@
 package com.groupd.roborally.game.service.engine;
 
 import com.groupd.roborally.game.model.ActivationStep;
+import com.groupd.roborally.game.model.Again;
 import com.groupd.roborally.game.model.BackUp;
 import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.Conveyor;
@@ -16,7 +17,9 @@ import com.groupd.roborally.game.model.Position;
 import com.groupd.roborally.game.model.PushPanel;
 import com.groupd.roborally.game.model.Robot;
 import com.groupd.roborally.game.model.RoundResolution;
+import com.groupd.roborally.game.model.TrojanHorse;
 import com.groupd.roborally.game.model.Turn;
+import com.groupd.roborally.game.model.Worm;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -97,6 +100,7 @@ public class MovementResolver {
 
             switch (round.getNextStep()) {
                 case CARD -> {
+                    round.revealCurrentRegister();
                     //making sure that order isnt recalculated during special interaction cards, calculating order according to antenna here
                     if (round.isAtRegisterStart()) {
                         gameMap.getAntenna().ifPresent(antenna ->
@@ -149,8 +153,12 @@ public class MovementResolver {
         Map<Robot, Card> played = new LinkedHashMap<>();
         for (Robot robot = round.getCurrentRobot(); robot != null; robot = round.getCurrentRobot()) {
             Card card = round.hasRebooted(robot) ? null : round.getCardAt(robot, registerNumber);
-            if (card != null && card.isDamage()) {
-                resolveDamageCard(context, robot, registerNumber);
+            if (card instanceof Worm) {
+                activateWorm(context, robot, registerNumber);
+            } else if (card != null && card.isDamage()) {
+                resolveDamageCard(context, robot, registerNumber, card);
+            } else if (card instanceof Again && round.followsTrojanHorse(robot)) {
+                playTopCardInsteadOfAgain(context, robot);
             }
             if (round.isWaitingForCardChoice(robot)) break;
             if (card != null) {
@@ -165,12 +173,57 @@ public class MovementResolver {
         return played;
     }
 
-    /** The damage card in the register is removed and the top card of the deck takes its place (once per register). */
-    private void resolveDamageCard(Context context, Robot robot, int registerNumber) {
+    /**
+     * The SPAM or Trojan Horse in the register is removed from the deck and the top card of the deck takes its place
+     * (once per register). A Trojan Horse also gives its player 2 SPAM first. Damage cards drawn as the replacement are
+     * handled the same way, until a card that is not damage is played; a Worm drawn that way reboots the robot.
+     */
+    private void resolveDamageCard(Context context, Robot robot, int registerNumber, Card card) {
         RoundResolution round = context.round();
         if (round.hasResolvedDamageCard(robot)) return;
-        PlayerMat.DamageReplacement result = context.decks().activateDamageCard(robot, registerNumber);
+        PlayerMat.DamageReplacement result;
+        if (card instanceof TrojanHorse) {
+            round.markTrojanHorse(robot);
+            result = context.decks().activateTrojanHorse(robot, registerNumber);
+        } else {
+            result = context.decks().activateDamageCard(robot, registerNumber);
+        }
+        settleReplacement(context, robot, result);
+    }
+
+    /** An Again right after a Trojan Horse does not repeat it: the top card of the deck is played instead (once per register). */
+    private void playTopCardInsteadOfAgain(Context context, Robot robot) {
+        RoundResolution round = context.round();
+        if (round.hasResolvedDamageCard(robot)) return;
+        round.markDeckCardInstead(robot);
+        settleReplacement(context, robot, context.decks().playTopCard(robot));
+    }
+
+    /**
+     * Records what replaced the card, and the SPAM taken on the way. A replacement Again that also follows a Trojan
+     * Horse plays the top card of the deck in its turn, and a Worm reboots the robot.
+     */
+    private void settleReplacement(Context context, Robot robot, PlayerMat.DamageReplacement result) {
+        RoundResolution round = context.round();
+        int spamTaken = result.spamTaken();
+        while (result.played() instanceof Again && round.followsTrojanHorse(robot)) {
+            result = context.decks().playTopCard(robot);
+            spamTaken += result.spamTaken();
+        }
+        if (spamTaken > 0) round.recordDamage(robot, spamTaken);
         round.setReplacement(robot, result.played());
+        if (result.played() instanceof Worm) {
+            reboot(context, robot, robot.getPosition(), null);
+        }
+    }
+
+    /**
+     * The Worm in the register is removed from the deck and the robot reboots at once, where it stands. Nothing
+     * replaces the Worm: the reboot discards the registers that have not activated.
+     */
+    private void activateWorm(Context context, Robot robot, int registerNumber) {
+        context.decks().activateWorm(robot, registerNumber);
+        reboot(context, robot, robot.getPosition(), null);
     }
 
     private void applyCard(Context context, Robot robot, Card card) {
@@ -221,10 +274,11 @@ public class MovementResolver {
     // rebooting
 
     /**
-     * The robot fell from {@code fellFrom}: its player takes 2 SPAM cards and discards the registers that
-     * have not activated, the robot goes to the reboot token of the board it fell from (or its start space
-     * if that was the start board), and takes no further turns this round. Its player then chooses its facing, unless it
-     * reboots onto the course's own token (on the start board), which sets the facing.
+     * The robot reboots from {@code fellFrom}: its player takes 2 SPAM cards and discards the registers that
+     * have not activated, the robot goes to the reboot token of the board it came from (or its start space
+     * if there is none), and takes no further turns this round. A reboot token fixes the facing; otherwise its
+     * player chooses it. {@code fellInto} is the pit or off-map space the robot fell into, or null when it did not
+     * fall (a Worm reboots it where it stands, so {@code fellFrom} is its own position).
      */
     private void reboot(Context context, Robot robot, Position fellFrom, Position fellInto) {
         RoundResolution round = context.round();

@@ -19,7 +19,9 @@ public record RoomResponse(
         List<Tile> startBoardConfig,
         boolean publicRoom,
         int maxPlayers,
-        List<ReservedRobotName> reservedRobotNames) {
+        List<ReservedRobotName> reservedRobotNames,
+        boolean wormInStartingDecks,
+        boolean trojanHorseInStartingDecks) {
 
     public static RoomResponse mapToRoomResponse(GameRoom room, String securePlayerId) {
         return mapToRoomResponse(room, securePlayerId, List.of());
@@ -46,6 +48,8 @@ public record RoomResponse(
                 startBoardConfig,
                 publicRoom,
                 room.maxPlayers(),
-                reservedRobotNames);
+                reservedRobotNames,
+                room.wormInStartingDecks(),
+                room.trojanHorseInStartingDecks());
     }
 }

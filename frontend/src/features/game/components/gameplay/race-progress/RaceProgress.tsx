@@ -1,7 +1,7 @@
 import type { JoinedRoom } from '../../../api/roomApi';
 import type { CheckpointProgressDto } from '../../../types/GameStateDto';
 import { rankRacePlayers } from '../../../data/raceStandings';
-import { RacePlayerWidget } from './RacePlayerWidget';
+import { RacePlayerWidget, type RegisterProgress } from './RacePlayerWidget';
 import { KickIcon } from '../../room/lobby/LobbyIcons';
 
 interface RaceProgressProps {
@@ -13,6 +13,10 @@ interface RaceProgressProps {
   lockedInPlayerIds: string[];
   disconnectedPlayerIds?: readonly string[];
   readinessState: Record<string, boolean>;
+  /** How many of the 5 registers each player has filled. Only the number, never which cards. */
+  registerCounts?: Readonly<Record<string, number>>;
+  /** Show the registers filled and the submitted mark: while the players are programming. */
+  showRegisterProgress?: boolean;
   /** Given to the host while the race is on: every other player gets a Kick button. */
   onKick?: (playerId: string) => void;
 }
@@ -26,9 +30,16 @@ export function RaceProgress({
   lockedInPlayerIds,
   disconnectedPlayerIds = [],
   readinessState,
+  registerCounts,
+  showRegisterProgress = false,
   onKick,
 }: RaceProgressProps) {
   const standings = rankRacePlayers(players, progress, winnerId);
+  // A submitted program always counts as 5 of 5, whatever count came with the state.
+  const registerProgressOf = (playerId: string): RegisterProgress => {
+    const submitted = lockedInPlayerIds.includes(playerId);
+    return { submitted, filled: submitted ? 5 : (registerCounts?.[playerId] ?? 0) };
+  };
   return (
     <section aria-label="Race positions" className="min-h-0 w-full min-w-0 flex-1">
       <ol className="m-0 flex h-full list-none flex-col gap-2.5 p-0.5 pt-2.5">
@@ -41,6 +52,7 @@ export function RaceProgress({
                 totalCheckpoints={totalCheckpoints}
                 isCurrentPlayer={player.playerId === currentPlayerId}
                 ready={lockedInPlayerIds.includes(player.playerId) || Boolean(readinessState[player.playerId])}
+                registerProgress={showRegisterProgress ? registerProgressOf(player.playerId) : undefined}
               />
               {isDisconnected && (
                 <output className="pointer-events-none absolute -top-2 left-3 flex items-center gap-1 rounded-full bg-slate-900 px-1.5 text-[9px] font-black leading-4 tracking-wider text-hazard ring-1 ring-hazard/60">

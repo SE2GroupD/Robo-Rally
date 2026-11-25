@@ -16,7 +16,7 @@ vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
 });
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
 
-const maps = ['alpha', 'bravo', 'charlie'].map((id) => ({ ...defaultMapLayout, id, name: id.toUpperCase() }));
+const maps = ['alpha', 'bravo', 'charlie'].map((mapId) => ({ ...defaultMapLayout, mapId, name: mapId.toUpperCase() }));
 
 function carousel(props: Partial<Parameters<typeof MapCarusel>[0]> = {}) {
   const onSelect = vi.fn();

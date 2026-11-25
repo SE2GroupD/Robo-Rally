@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ClasspathMapCatalogRepositoryEdgeCaseTests {
 
     private static final String BOARD = """
-            {"id":"board","name":"Board","kind":"game","width":10,"height":10,"tiles":[]}
+            {"templateId":"board","name":"Board","kind":"game","width":10,"height":10,"tiles":[]}
             """;
 
     @TempDir
@@ -37,7 +37,7 @@ class ClasspathMapCatalogRepositoryEdgeCaseTests {
         Files.writeString(directory.resolve("board.json"), BOARD);
 
         assertContains("duplicate template resource board.json", loadError("""
-                {"defaultMapId":"x","startTemplates":["board.json"],"boardTemplates":["board.json"],"courses":[]}
+                {"defaultMapId":"x","startTemplates":["board.json"],"boardTemplates":["board.json"],"maps":[]}
                 """));
     }
 
@@ -46,14 +46,14 @@ class ClasspathMapCatalogRepositoryEdgeCaseTests {
         Files.writeString(directory.resolve("board.json"), BOARD);
 
         assertContains("Duplicate resource: board.json", loadError("""
-                {"defaultMapId":"x","startTemplates":[],"boardTemplates":["board.json","board.json"],"courses":[]}
+                {"defaultMapId":"x","startTemplates":[],"boardTemplates":["board.json","board.json"],"maps":[]}
                 """));
     }
 
     @Test
     void verifyResourcePathsMustBeNonempty() throws Exception {
         assertContains("Resource path must be nonempty.", loadError("""
-                {"defaultMapId":"x","startTemplates":[" "],"boardTemplates":[],"courses":[]}
+                {"defaultMapId":"x","startTemplates":[" "],"boardTemplates":[],"maps":[]}
                 """));
     }
 
@@ -77,33 +77,33 @@ class ClasspathMapCatalogRepositoryEdgeCaseTests {
     @Test
     void verifyDimensionsMustBeIntegers() throws Exception {
         Files.writeString(directory.resolve("board.json"), """
-                {"id":"board","name":"Board","kind":"game","width":10.5,"height":10,"tiles":[]}
+                {"templateId":"board","name":"Board","kind":"game","width":10.5,"height":10,"tiles":[]}
                 """);
 
         assertContains("width must be a 32-bit integer.", loadError("""
-                {"defaultMapId":"x","startTemplates":[],"boardTemplates":["board.json"],"courses":[]}
+                {"defaultMapId":"x","startTemplates":[],"boardTemplates":["board.json"],"maps":[]}
                 """));
     }
 
     @Test
     void verifyDimensionsMustFitInAnInt() throws Exception {
         Files.writeString(directory.resolve("board.json"), """
-                {"id":"board","name":"Board","kind":"game","width":2147483648,"height":10,"tiles":[]}
+                {"templateId":"board","name":"Board","kind":"game","width":2147483648,"height":10,"tiles":[]}
                 """);
 
         assertContains("width must be a 32-bit integer.", loadError("""
-                {"defaultMapId":"x","startTemplates":[],"boardTemplates":["board.json"],"courses":[]}
+                {"defaultMapId":"x","startTemplates":[],"boardTemplates":["board.json"],"maps":[]}
                 """));
     }
 
     @Test
     void verifyNestedArraysAreCheckedToo() throws Exception {
-        Files.writeString(directory.resolve("course.json"), """
-                {"id":"c","name":"C","boards":[{"id":"g","templateId":"board","x":"3","y":0,"rotation":0}],"checkpoints":[]}
+        Files.writeString(directory.resolve("map.json"), """
+                {"mapId":"m","name":"M","boards":[{"boardId":"g","templateId":"board","x":"3","y":0,"rotation":0}],"checkpoints":[]}
                 """);
 
         assertContains("x must be a 32-bit integer.", loadError("""
-                {"defaultMapId":"c","startTemplates":[],"boardTemplates":[],"courses":["course.json"]}
+                {"defaultMapId":"m","startTemplates":[],"boardTemplates":[],"maps":["map.json"]}
                 """));
     }
 }

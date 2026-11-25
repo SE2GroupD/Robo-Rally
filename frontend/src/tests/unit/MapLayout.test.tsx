@@ -6,9 +6,9 @@ import { defaultMapLayout, offsetMapLayout } from '../fixtures/mapLayouts';
 import type { BoardRotation, MapLayoutData, PlacedBoard } from '../../features/game/types/MapLayout';
 import type { TileData } from '../../features/game/types/Board';
 
-const start: PlacedBoard = { id: 'start', kind: 'start', x: 0, y: 0, rotation: 0, tiles: [] };
-const game: PlacedBoard = { id: 'game', kind: 'game', x: 3, y: 0, rotation: 0, tiles: [] };
-const errorsFor = (...boards: PlacedBoard[]) => validateMapLayout({ boards }).join(' ');
+const start: PlacedBoard = { boardId: 'start', kind: 'start', x: 0, y: 0, rotation: 0, tiles: [] };
+const game: PlacedBoard = { boardId: 'game', kind: 'game', x: 3, y: 0, rotation: 0, tiles: [] };
+const errorsFor = (...boards: PlacedBoard[]) => validateMapLayout({ mapId: 'test-map', name: 'Test Map', boards }).join(' ');
 
 it.each([
   [0, 3, 0, 3, 10],
@@ -35,21 +35,21 @@ it.each([
   [3, 10],
   [3, -10],
 ])('allows a further game board at (%i, %i)', (x, y) => {
-  expect(errorsFor(start, game, { ...game, id: 'next', x, y })).toBe('');
+  expect(errorsFor(start, game, { ...game, boardId: 'next', x, y })).toBe('');
 });
 
 it('requires exactly one start and at least one game board', () => {
   expect(errorsFor(game)).toContain('Exactly one start board');
-  expect(errorsFor(start, { ...start, id: 'other' }, game)).toContain('Exactly one start board');
+  expect(errorsFor(start, { ...start, boardId: 'other' }, game)).toContain('Exactly one start board');
   expect(errorsFor(start)).toContain('At least one game board');
   expect(errorsFor()).toContain('Exactly one start board');
 });
 
 it('rejects overlapping, isolated, and corner-only boards', () => {
   expect(errorsFor(start, { ...game, x: 2 })).toContain('overlap');
-  expect(errorsFor(start, game, { ...game, id: 'far', x: 30 })).toContain('edge-connected');
+  expect(errorsFor(start, game, { ...game, boardId: 'far', x: 30 })).toContain('edge-connected');
   expect(errorsFor(start, { ...game, y: 10 })).toContain('start board exit');
-  expect(errorsFor(start, game, { ...game, id: 'corner', x: 13, y: 10 })).toContain('edge-connected');
+  expect(errorsFor(start, game, { ...game, boardId: 'corner', x: 13, y: 10 })).toContain('edge-connected');
 });
 
 it.each([
@@ -57,12 +57,12 @@ it.each([
   [0, 10],
   [-10, 0],
 ])('rejects attaching to the wrong start edge at (%i, %i)', (x, y) => {
-  expect(errorsFor(start, game, { ...game, id: 'wrong-edge', x, y })).toContain('only along its exit edge');
+  expect(errorsFor(start, game, { ...game, boardId: 'wrong-edge', x, y })).toContain('only along its exit edge');
 });
 
 it('rejects invalid IDs, positions, rotations and local tile data', () => {
-  expect(errorsFor(start, { ...game, id: 'start' })).toContain('unique');
-  expect(errorsFor(start, { ...game, id: '' })).toContain('nonempty');
+  expect(errorsFor(start, { ...game, boardId: 'start' })).toContain('unique');
+  expect(errorsFor(start, { ...game, boardId: '' })).toContain('nonempty');
   expect(errorsFor(start, { ...game, x: 3.5 })).toContain('integer');
   expect(errorsFor(start, { ...game, rotation: 45 as BoardRotation })).toContain('rotation');
   expect(errorsFor({ ...start, tiles: [{ x: 3, y: 0 }] }, game)).toContain('tile position');
@@ -149,6 +149,8 @@ it('leaves missing board areas empty and offsets the entire map into view', () =
 
 it('renders rotated directions while keeping checkpoint labels upright', () => {
   const layout: MapLayoutData = {
+    mapId: 'rotated-map',
+    name: 'Rotated Map',
     boards: [
       start,
       {
@@ -169,7 +171,7 @@ it('renders rotated directions while keeping checkpoint labels upright', () => {
 });
 
 it('shows an accessible error instead of rendering an invalid map', () => {
-  render(<MapLayout layout={{ boards: [start] }} />);
+  render(<MapLayout layout={{ mapId: 'invalid-map', name: 'Invalid Map', boards: [start] }} />);
   expect(screen.getByRole('alert')).toHaveTextContent('Map layout is invalid');
   expect(screen.queryByRole('region', { name: 'Map layout' })).not.toBeInTheDocument();
 });
@@ -182,7 +184,7 @@ it('preserves arbitrary backend grid dimensions and special tile placement', () 
 });
 
 it('allows a game board to attach to the west of another game board away from the start', () => {
-  expect(errorsFor(start, game, { ...game, id: 'south', x: 3, y: 10 }, { ...game, id: 'west', x: -7, y: 11 })).toBe('');
+  expect(errorsFor(start, game, { ...game, boardId: 'south', x: 3, y: 10 }, { ...game, boardId: 'west', x: -7, y: 11 })).toBe('');
 });
 
 it('places a live robot using global coordinates across the board seam', () => {
@@ -200,5 +202,5 @@ it('places a live robot using global coordinates across the board seam', () => {
 
 it('finds the start board wherever it is listed', () => {
   expect(errorsFor(game, start)).toBe('');
-  expect(errorsFor({ ...game, id: 'wrong-edge', y: -10, x: 0 }, start, game)).toContain('only along its exit edge');
+  expect(errorsFor({ ...game, boardId: 'wrong-edge', y: -10, x: 0 }, start, game)).toContain('only along its exit edge');
 });

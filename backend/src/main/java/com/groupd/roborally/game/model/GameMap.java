@@ -24,10 +24,10 @@ public class GameMap {
     private final Map<Position, Tile> specialTiles;
     private final List<Position> spawnPositions;
     private final PriorityAntenna antenna;
-    /** Reboot tokens of the course by the id of the board they lie on, in a stable order. */
+    /** Reboot tokens of the map by the board ID they lie on, in a stable order. */
     private final Map<String, List<Position>> rebootPositionsByBoard;
     /** Special rule: a reboot token on the start board is the one every robot reboots onto. */
-    private final List<Position> courseRebootPositions;
+    private final List<Position> mapRebootPositions;
     private final List<BoardArea> boardAreas;
 
     /** Where one placed board lies on the map. */
@@ -54,21 +54,21 @@ public class GameMap {
     private GameMap(int width, int height, List<Tile> seedTiles, List<Position> spawnPositions, MapLayout layout, Direction antennaFacing) {
         this.layout = layout;
         this.boardAreas = layout == null ? List.of() : layout.boards().stream()
-                .map(board -> new BoardArea(board.id(), board.kind(), board.x(), board.y(), board.kind().getWidth(), 10))
+                .map(board -> new BoardArea(board.boardId(), board.kind(), board.x(), board.y(), board.kind().getWidth(), 10))
                 .toList();
         Map<String, List<Position>> rebootByBoard = new HashMap<>();
         if (layout != null) {
             for (var board : layout.boards()) {
                 for (Tile tile : board.tiles()) {
                     if (tile.rebootToken() != null) {
-                        rebootByBoard.computeIfAbsent(board.id(), id -> new ArrayList<>())
+                        rebootByBoard.computeIfAbsent(board.boardId(), boardId -> new ArrayList<>())
                                 .add(new Position(board.x() + tile.x(), board.y() + tile.y()));
                     }
                 }
             }
         }
         this.rebootPositionsByBoard = Map.copyOf(rebootByBoard);
-        this.courseRebootPositions = boardAreas.stream()
+        this.mapRebootPositions = boardAreas.stream()
                 .filter(area -> area.kind() == BoardKind.START)
                 .flatMap(area -> rebootByBoard.getOrDefault(area.boardId(), List.of()).stream())
                 .toList();
@@ -195,13 +195,13 @@ public class GameMap {
 
     /**
      * The reboot token a robot that fell from {@code from} goes to. If the course has a reboot token on its start
-     * board, every robot reboots onto it (the course's special rule), wherever it fell from. Otherwise it is
+     * board, every robot reboots onto it (the map's special rule), wherever it fell from. Otherwise it is
      * the token of the board {@code from} lies on (the nearest one if the board has several). Empty when there
      * is no such token: the robot then reboots on its start space.
      */
     public Optional<Position> findRebootPositionFor(Position from) {
-        if (!courseRebootPositions.isEmpty()) {
-            return nearest(courseRebootPositions, from);
+        if (!mapRebootPositions.isEmpty()) {
+            return nearest(mapRebootPositions, from);
         }
         for (BoardArea area : boardAreas) {
             if (area.contains(from)) {
@@ -297,6 +297,6 @@ public class GameMap {
             throw new IllegalArgumentException("A playable map needs a priority antenna.");
         }
 
-        return new GameMap(width, height, tiles, spawns, layout, startBoard.getCourseDirection());
+        return new GameMap(width, height, tiles, spawns, layout, startBoard.getMapDirection());
     }
 }

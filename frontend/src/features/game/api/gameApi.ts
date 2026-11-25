@@ -36,6 +36,25 @@ export async function submitProgramRegister(roomId: string, payload: ProgramRegi
   if (!response.ok) throw new Error('Failed to submit registers');
 }
 
+/**
+ * Tells the other players how many registers are filled so far. Only the number is sent: which cards sit in
+ * which registers stays on this player's screen until activation.
+ */
+export async function reportRegisterProgress(roomId: string, filledRegisters: number, expectedRound?: number): Promise<void> {
+  const token = await getValidToken();
+
+  const response = await fetch(`${API_BASE_URL}/game/${roomId}/register-progress`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ filledRegisters, expectedRound }),
+  });
+
+  if (!response.ok) throw new Error('Failed to report register progress');
+}
+
 export async function submitChoice(roomId: string, choice: CardType, expectedRound?: number): Promise<void> {
   const token = await getValidToken();
 
@@ -88,7 +107,7 @@ export async function fetchMaps(signal?: AbortSignal): Promise<MapLayoutData[]> 
   if (!response.ok) throw new Error('Could not load maps.');
 
   const maps: MapLayoutData[] = await response.json();
-  if (!Array.isArray(maps) || maps.some((map) => !map.id || !map.name || validateMapLayout(map).length)) {
+  if (!Array.isArray(maps) || maps.some((map) => !map.mapId || !map.name || validateMapLayout(map).length)) {
     throw new Error('Invalid map catalog.');
   }
 

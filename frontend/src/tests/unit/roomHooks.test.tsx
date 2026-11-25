@@ -11,6 +11,7 @@ import {
   type CreatedRoom,
   type JoinedRoom,
 } from '../../features/game/api/roomApi';
+import { fetchMyProfile } from '../../features/game/api/profileApi';
 import { useRoomSetup } from '../../features/game/hooks/useRoomSetup';
 import { useRoomManager } from '../../features/game/hooks/useRoomManager';
 import type { useRoomSession } from '../../features/game/hooks/useRoomSession';
@@ -24,6 +25,7 @@ vi.mock('../../features/game/api/roomApi', async (original) => ({
   startRoom: vi.fn(),
   updateRoomSetup: vi.fn(),
 }));
+vi.mock('../../features/game/api/profileApi', () => ({ fetchMyProfile: vi.fn() }));
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
 
 const room: JoinedRoom = {
@@ -44,6 +46,7 @@ const room: JoinedRoom = {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  vi.mocked(fetchMyProfile).mockResolvedValue({ favouriteRobot: null, avatarId: null, bio: null });
 });
 
 describe('useRoomSetup', () => {
@@ -150,6 +153,59 @@ describe('useRoomManager', () => {
     expect(createRoom).toHaveBeenCalledTimes(1);
   });
 
+  it('trains with my favourite robot from my profile', async () => {
+    const withRobot: JoinedRoom = { ...created, players: [{ ...created.players[0], avatarId: 4 }] };
+    vi.mocked(fetchMyProfile).mockResolvedValue({ favouriteRobot: 4, avatarId: null, bio: null });
+    vi.mocked(createRoom).mockResolvedValue(created);
+    vi.mocked(selectRobot).mockResolvedValue(withRobot);
+    vi.mocked(startRoom).mockResolvedValue({ ...withRobot, status: 'STARTED' });
+    const { result } = manager();
+
+    await act(() => result.current.startSoloGame());
+
+    expect(selectRobot).toHaveBeenCalledWith(created, 4);
+    expect(startRoom).toHaveBeenCalledWith(withRobot);
+    expect(result.current.activeRoom?.status).toBe('STARTED');
+  });
+
+  it('keeps the default robot in training when my profile has no favourite robot', async () => {
+    vi.mocked(createRoom).mockResolvedValue(created);
+    vi.mocked(startRoom).mockResolvedValue(started);
+    const { result } = manager();
+
+    await act(() => result.current.startSoloGame());
+
+    expect(selectRobot).not.toHaveBeenCalled();
+    expect(startRoom).toHaveBeenCalledWith(created);
+  });
+
+  it('still starts training when my profile cannot be loaded', async () => {
+    vi.mocked(fetchMyProfile).mockRejectedValue(new Error('offline'));
+    vi.mocked(createRoom).mockResolvedValue(created);
+    vi.mocked(startRoom).mockResolvedValue(started);
+    const { result } = manager();
+
+    await act(() => result.current.startSoloGame());
+
+    expect(selectRobot).not.toHaveBeenCalled();
+    expect(result.current.activeRoom).toEqual(started);
+    expect(result.current.soloError).toBe('');
+  });
+
+  it('still starts training when the favourite robot cannot be selected', async () => {
+    vi.mocked(fetchMyProfile).mockResolvedValue({ favouriteRobot: 4, avatarId: null, bio: null });
+    vi.mocked(createRoom).mockResolvedValue(created);
+    vi.mocked(selectRobot).mockRejectedValue(new Error('nope'));
+    vi.mocked(startRoom).mockResolvedValue(started);
+    const { result } = manager();
+
+    await act(() => result.current.startSoloGame());
+
+    expect(startRoom).toHaveBeenCalledWith(created);
+    expect(result.current.activeRoom).toEqual(started);
+    expect(result.current.soloError).toBe('');
+  });
+
   it('cleans up a half-created solo room when starting fails', async () => {
     vi.mocked(createRoom).mockResolvedValue(created);
     vi.mocked(startRoom).mockRejectedValue(new Error('boom'));
@@ -231,8 +287,9 @@ describe('useRoomManager', () => {
     expect(leaveRoom).toHaveBeenCalledWith(created);
     expect(result.current.activeRoom).toBeNull();
 
-    act(() => result.current.joinPublicRoom(room));
-    expect(result.current.joinedRoom).toEqual(room);
+    const guestRoom = { ...room, playerId: 'guest' };
+    act(() => result.current.joinPublicRoom(guestRoom));
+    expect(result.current.joinedRoom).toEqual(guestRoom);
     expect(navigate).toHaveBeenCalledWith('/join-battle');
     act(() => result.current.returnToMenu());
     expect(result.current.activeRoom).toBeNull();
@@ -257,5 +314,18 @@ describe('useRoomManager', () => {
     const recovered = manager('Ada', '/main-menu');
     expect(recovered.result.current.activeRoom).toBeNull();
     expect(localStorage.getItem('roborally.activeRoom')).toBeNull();
+  });
+
+  it('reopens a started public match directly and a waiting hosted room in its setup screen', () => {
+    const { result, navigate } = manager('Ada', '/start-platform');
+    const startedGuest: JoinedRoom = { ...room, playerId: 'guest', status: 'STARTED' };
+
+    act(() => result.current.joinPublicRoom(startedGuest));
+    expect(result.current.activeRoom).toEqual(startedGuest);
+    expect(navigate).toHaveBeenLastCalledWith('/game');
+
+    act(() => result.current.joinPublicRoom(created));
+    expect(result.current.activeRoom).toEqual(created);
+    expect(navigate).toHaveBeenLastCalledWith('/host-battle');
   });
 });

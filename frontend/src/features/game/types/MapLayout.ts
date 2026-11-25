@@ -4,7 +4,7 @@ export type BoardRotation = 0 | 90 | 180 | 270;
 export type BoardKind = 'start' | 'game';
 
 export interface PlacedBoard {
-  id: string;
+  boardId: string;
   kind: BoardKind;
 
   /** Top-left of the rotated board in map tile coordinates. */
@@ -17,7 +17,7 @@ export interface PlacedBoard {
 }
 
 export interface MapLayoutData {
-  id?: string;
-  name?: string;
+  mapId: string;
+  name: string;
   boards: PlacedBoard[];
 }
