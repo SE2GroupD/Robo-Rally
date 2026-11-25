@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
+import com.groupd.roborally.room.model.RoomPlayer;
 
 /**
  * Live state of one started room: gameMap, robots, each player's playerMat, the
@@ -30,8 +31,31 @@ public class GameSession {
     private boolean stopped; // too few players left to race
     private boolean historyRecorded;
 
+    private List<RoomPlayer> originalParticipants = List.of();
+
+    private final Map<String, Integer> departedPlayerCheckpoints =
+        new HashMap<>();
+
     public GameSession(GameMap gameMap) {
         this.gameMap = gameMap;
+    }
+
+    public void initializeParticipants(List<RoomPlayer> players) {
+        if (originalParticipants.isEmpty()) {
+            originalParticipants = List.copyOf(players);
+        }
+    }
+
+    public List<RoomPlayer> getOriginalParticipants() {
+        return originalParticipants;
+    }
+
+    public int getHistoricalCompletedCheckpoints(String playerId) {
+        if (departedPlayerCheckpoints.containsKey(playerId)) {
+            return departedPlayerCheckpoints.get(playerId);
+        }
+
+        return getCompletedCheckpointsFor(playerId).size();
     }
 
     public GameMap getGameMap() { return gameMap; }
@@ -84,14 +108,23 @@ public class GameSession {
     }
 
     public void removePlayer(String playerId) {
-        Robot robot = robots.remove(playerId);
-        if (activeRound != null)
-            activeRound.removeRobot(robot);
-        playerMats.remove(playerId);
-        readyPlayers.remove(playerId);
-        submittedRegisters.remove(playerId);
-        nextCheckpointByPlayer.remove(playerId);
+    if (nextCheckpointByPlayer.containsKey(playerId)) {
+        departedPlayerCheckpoints.put(
+            playerId,
+            getCompletedCheckpointsFor(playerId).size()
+        );
     }
+
+    Robot robot = robots.remove(playerId);
+
+    if (activeRound != null)
+        activeRound.removeRobot(robot);
+
+    playerMats.remove(playerId);
+    readyPlayers.remove(playerId);
+    submittedRegisters.remove(playerId);
+    nextCheckpointByPlayer.remove(playerId);
+}
 
     public PlayerMat getPlayerMat(String playerId) {
         PlayerMat playerMat = playerMats.get(playerId);

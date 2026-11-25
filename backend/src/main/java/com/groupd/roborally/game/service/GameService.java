@@ -30,6 +30,8 @@ public interface GameService {
     /** Board, robots, lock-in status and the last round's replay. */
     GameStateResultResponse getGameState(UUID gameId, String playerId);
 
+    void ensureSessionStarted(UUID gameId, String playerId);
+    
     /** A non-host player left mid-game. */
     void removePlayer(UUID gameId, String playerId);
 
