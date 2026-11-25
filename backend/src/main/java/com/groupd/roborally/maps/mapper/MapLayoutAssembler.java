@@ -5,7 +5,7 @@ import com.groupd.roborally.maps.model.MapLayout;
 import com.groupd.roborally.game.model.RebootToken;
 import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.maps.model.definition.BoardTemplate;
-import com.groupd.roborally.maps.model.definition.CourseDefinition;
+import com.groupd.roborally.maps.model.definition.MapDefinition;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,27 +15,27 @@ import java.util.function.UnaryOperator;
 /** Composes validated definitions without modifying shared terrain. */
 public final class MapLayoutAssembler {
 
-    public MapLayout assemble(CourseDefinition course, Map<String, BoardTemplate> templates) {
-        var boards = course.boards().stream().map(placement -> {
+    public MapLayout assemble(MapDefinition map, Map<String, BoardTemplate> templates) {
+        var boards = map.boards().stream().map(placement -> {
             var template = templates.get(placement.templateId());
             var tiles = new ArrayList<>(template.tiles());
 
-            for (var checkpoint : course.checkpoints()) {
-                if (checkpoint.boardId().equals(placement.id())) {
+            for (var checkpoint : map.checkpoints()) {
+                if (checkpoint.boardId().equals(placement.boardId())) {
                     updateTile(tiles, checkpoint.x(), checkpoint.y(), tile -> tile.copyWithCheckpoint(checkpoint.number()));
                 }
             }
-            for (var token : course.rebootTokens()) {
-                if (token.boardId().equals(placement.id())) {
+            for (var token : map.rebootTokens()) {
+                if (token.boardId().equals(placement.boardId())) {
                     updateTile(tiles, token.x(), token.y(), tile -> tile.copyWithRebootToken(new RebootToken(token.direction())));
                 }
             }
 
-            return new PlacedBoard(placement.id(), template.kind(), placement.x(), placement.y(),
+            return new PlacedBoard(placement.boardId(), template.kind(), placement.x(), placement.y(),
                     placement.rotation(), tiles);
         }).toList();
 
-        return new MapLayout(course.id(), course.name(), boards);
+        return new MapLayout(map.mapId(), map.name(), boards);
     }
 
     /** Changes the tile at (x, y), adding a blank one first if the template has nothing there. */

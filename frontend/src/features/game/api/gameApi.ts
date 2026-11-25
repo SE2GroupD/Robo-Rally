@@ -88,7 +88,7 @@ export async function fetchMaps(signal?: AbortSignal): Promise<MapLayoutData[]> 
   if (!response.ok) throw new Error('Could not load maps.');
 
   const maps: MapLayoutData[] = await response.json();
-  if (!Array.isArray(maps) || maps.some((map) => !map.id || !map.name || validateMapLayout(map).length)) {
+  if (!Array.isArray(maps) || maps.some((map) => !map.mapId || !map.name || validateMapLayout(map).length)) {
     throw new Error('Invalid map catalog.');
   }
 

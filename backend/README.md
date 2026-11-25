@@ -102,34 +102,34 @@ SPAM. An `AGAIN` in the next register does not repeat the Trojan Horse: it plays
 
 All paths below are relative to `src/main/resources`. Resources are read as classpath streams, including inside a packaged JAR.
 
-- `map-catalog.json`: `defaultMapId`, ordered `startTemplates`, `boardTemplates`, and `courses` resource paths.
+- `map-catalog.json`: `defaultMapId`, ordered `startTemplates`, `boardTemplates`, and `maps` resource paths.
 - `starttemplates/start-a.json`: reusable Start A terrain; tile array order determines automatic spawn assignment.
 - `boardtemplates/4a.json` and `5a.json`: reusable terrain, without checkpoints.
-- `racingcourses/*.json`: course ID/name, board placements, and checkpoint overlays.
+- `maps/*.json`: map ID/name, board placements, and checkpoint overlays.
 
-A template has `id`, `name`, `kind`, `width`, `height`, and `tiles`. Tiles use the existing API fields; omitted boolean properties default to false. Coordinates must be present, unique and in bounds. Checkpoints belong exclusively to courses.
+A template has `templateId`, `name`, `kind`, `width`, `height`, and `tiles`. Tiles use the existing API fields; omitted boolean properties default to false. Coordinates must be present, unique and in bounds. Checkpoints belong exclusively to maps.
 
-For example, add `racingcourses/new-race.json` to reuse 4A with a different checkpoint:
+For example, add `maps/new-race.json` to reuse 4A with a different checkpoint:
 
 ```json
 {
-  "id": "new-race",
+  "mapId": "new-race",
   "name": "New Race",
   "boards": [
-    { "id": "start", "templateId": "start-a", "x": 0, "y": 0, "rotation": 0 },
-    { "id": "game", "templateId": "4a", "x": 3, "y": 0, "rotation": 0 }
+    { "boardId": "start", "templateId": "start-a", "x": 0, "y": 0, "rotation": 0 },
+    { "boardId": "game", "templateId": "4a", "x": 3, "y": 0, "rotation": 0 }
   ],
   "checkpoints": [{ "boardId": "game", "x": 7, "y": 2, "number": 1 }]
 }
 ```
 
-Append its path to `courses` in `map-catalog.json`. To introduce terrain, create a new template and register its path in the appropriate template list. No Java or frontend change is needed. Restart the backend to load changes.
+Append its path to `maps` in `map-catalog.json`. To introduce terrain, create a new template and register its path in the appropriate template list. No Java or frontend change is needed. Restart the backend to load changes.
 
 All resource coordinates are **zero-based**. Checkpoint coordinates and tile directions are local to the unrotated template; placement coordinates identify the rotated board's top-left corner. Checkpoint numbers must be unique and consecutive from 1, and cannot occupy pits. Overlays preserve the tile's other properties and never mutate shared templates.
 
-`ClasspathMapCatalogRepository` handles reading/deserialization; `MapDefinitionValidator` checks definitions and references; `MapLayoutAssembler` adds course checkpoints; `MapLayoutValidator` checks geometry. Invalid definitions abort initialization with their resource path. The catalog additionally enforces the existing gameplay restriction to unrotated, nonnegative, filled rectangles. Rotation metadata remains local for the frontend renderer; this change does not add rotated gameplay.
+`ClasspathMapCatalogRepository` handles reading/deserialization; `MapDefinitionValidator` checks definitions and references; `MapLayoutAssembler` adds map checkpoints; `MapLayoutValidator` checks geometry. Invalid definitions abort initialization with their resource path. The catalog additionally enforces the existing gameplay restriction to unrotated, nonnegative, filled rectangles. Rotation metadata remains local for the frontend renderer; this change does not add rotated gameplay.
 
-Frontend renderer tests use small synthetic fixtures under `src/tests/fixtures`; they are not production course definitions. Production previews always use the backend catalog.
+Frontend renderer tests use small synthetic fixtures under `src/tests/fixtures`; they are not production map definitions. Production previews always use the backend catalog.
 
 ## Burnout (2B)
 
@@ -187,10 +187,10 @@ register fires it in the board laser step. Directions are `NORTH`, `EAST`, `SOUT
 orientation; a rotated board turns its lasers with it. The frontend draws the emitter (2D and 3D) and the beam in
 the replay without any further setup.
 
-### A reboot token: in the course, not the board
+### A reboot token: in the map, not the board
 
-Reboot tokens belong to the course, like checkpoints, because the same board can have a token in one course and
-none in another. Put them in the course file (`resources/racingcourses/<id>.json`) next to `checkpoints`. `x` and `y`
+Reboot tokens belong to the map, like checkpoints, because the same board can have a token in one map and
+none in another. Put them in the map file (`resources/maps/<mapId>.json`) next to `checkpoints`. `x` and `y`
 are tile coordinates on the board `boardId` (not on the whole map):
 
 ```json

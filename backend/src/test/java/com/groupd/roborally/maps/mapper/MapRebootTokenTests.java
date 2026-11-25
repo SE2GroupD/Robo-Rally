@@ -9,7 +9,7 @@ import com.groupd.roborally.maps.model.definition.BoardTemplate;
 import com.groupd.roborally.maps.model.definition.CatalogDefinition;
 import com.groupd.roborally.maps.model.definition.CatalogDefinitions;
 import com.groupd.roborally.maps.model.definition.CheckpointPlacement;
-import com.groupd.roborally.maps.model.definition.CourseDefinition;
+import com.groupd.roborally.maps.model.definition.MapDefinition;
 import com.groupd.roborally.maps.model.definition.RebootTokenPlacement;
 import com.groupd.roborally.maps.validation.MapDefinitionValidator;
 import org.junit.jupiter.api.Test;
@@ -23,12 +23,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Reboot tokens are set per course (like checkpoints), on start boards and game boards, and a course can have several. */
-class CourseRebootTokenTests {
+/** Reboot tokens are set per map (like checkpoints), on start boards and game boards, and a map can have several. */
+class MapRebootTokenTests {
 
     private static final String START = "start.json";
     private static final String GAME = "game.json";
-    private static final String COURSE = "course.json";
+    private static final String MAP = "map.json";
 
     private static final BoardTemplate START_TEMPLATE =
             new BoardTemplate("start", "Start", BoardKind.START, 3, 10, List.of(Tile.createSpawnPoint(1, 1), Tile.createAntenna(0, 4)));
@@ -39,10 +39,10 @@ class CourseRebootTokenTests {
     private static final CheckpointPlacement CHECKPOINT = new CheckpointPlacement("g", 1, 1, 1);
 
     private static CatalogDefinitions catalog(BoardTemplate start, BoardTemplate game, List<RebootTokenPlacement> tokens) {
-        var course = new CourseDefinition("course", "Course", BOARDS, List.of(CHECKPOINT), tokens);
+        var map = new MapDefinition("map", "Map", BOARDS, List.of(CHECKPOINT), tokens);
         return new CatalogDefinitions("catalog.json",
-                new CatalogDefinition("course", List.of(START), List.of(GAME), List.of(COURSE)),
-                Map.of(START, start, GAME, game), Map.of(COURSE, course));
+                new CatalogDefinition("map", List.of(START), List.of(GAME), List.of(MAP)),
+                Map.of(START, start, GAME, game), Map.of(MAP, map));
     }
 
     private static CatalogDefinitions withTokens(RebootTokenPlacement... tokens) {
@@ -55,7 +55,7 @@ class CourseRebootTokenTests {
     }
 
     @Test
-    void aCourseCanHaveSeveralTokensOnStartAndGameBoards() {
+    void aMapCanHaveSeveralTokensOnStartAndGameBoards() {
         assertDoesNotThrow(() -> new MapDefinitionValidator().validate(withTokens(
                 new RebootTokenPlacement("s", 0, 0, Direction.EAST),
                 new RebootTokenPlacement("g", 2, 2, Direction.NORTH),
@@ -63,9 +63,9 @@ class CourseRebootTokenTests {
     }
 
     @Test
-    void aCourseWithoutTokensIsStillValid() {
+    void aMapWithoutTokensIsStillValid() {
         assertDoesNotThrow(() -> new MapDefinitionValidator().validate(withTokens()));
-        assertTrue(new CourseDefinition("c", "C", BOARDS, List.of(CHECKPOINT), null).rebootTokens().isEmpty());
+        assertTrue(new MapDefinition("m", "M", BOARDS, List.of(CHECKPOINT), null).rebootTokens().isEmpty());
     }
 
     @Test
@@ -82,7 +82,7 @@ class CourseRebootTokenTests {
     }
 
     @Test
-    void aCourseCanHaveOnlyOneTokenOnItsStartBoard() {
+    void aMapCanHaveOnlyOneTokenOnItsStartBoard() {
         assertInvalid(withTokens(new RebootTokenPlacement("s", 0, 0, Direction.EAST),
                 new RebootTokenPlacement("s", 2, 2, Direction.EAST)), "only one reboot token on its start board");
     }
@@ -92,17 +92,17 @@ class CourseRebootTokenTests {
         var gameWithToken = new BoardTemplate("game", "Game", BoardKind.GAME, 10, 10,
                 List.of(Tile.createRebootToken(2, 2, new RebootToken(Direction.EAST)), Tile.createBlank(1, 1)));
 
-        assertInvalid(catalog(START_TEMPLATE, gameWithToken, List.of()), "belong to courses");
+        assertInvalid(catalog(START_TEMPLATE, gameWithToken, List.of()), "belong to maps");
     }
 
     @Test
     void theAssemblerPutsTheTokenOnTheTileOfItsBoard() {
-        var course = new CourseDefinition("course", "Course", BOARDS, List.of(CHECKPOINT), List.of(
+        var map = new MapDefinition("map", "Map", BOARDS, List.of(CHECKPOINT), List.of(
                 new RebootTokenPlacement("s", 0, 0, Direction.SOUTH),
                 new RebootTokenPlacement("g", 2, 2, Direction.EAST),
                 new RebootTokenPlacement("g", 8, 8, Direction.NORTH)));
 
-        var layout = new MapLayoutAssembler().assemble(course, Map.of("start", START_TEMPLATE, "game", GAME_TEMPLATE));
+        var layout = new MapLayoutAssembler().assemble(map, Map.of("start", START_TEMPLATE, "game", GAME_TEMPLATE));
 
         var start = layout.boards().get(0);
         var game = layout.boards().get(1);

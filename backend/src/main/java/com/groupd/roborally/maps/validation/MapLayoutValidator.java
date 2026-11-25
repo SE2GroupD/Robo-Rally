@@ -32,7 +32,7 @@ public final class MapLayoutValidator {
         Set<String> ids = new HashSet<>();
 
         for (var board : boards) {
-            if (board.id() == null || board.id().isBlank() || !ids.add(board.id())) {
+            if (board.boardId() == null || board.boardId().isBlank() || !ids.add(board.boardId())) {
                 errors.add("Board IDs must be nonempty and unique.");
             }
             if (board.kind() == null) {
@@ -40,7 +40,7 @@ public final class MapLayoutValidator {
                 continue;
             }
             if (board.rotation() != 0 && board.rotation() != 90 && board.rotation() != 180 && board.rotation() != 270) {
-                errors.add("Board " + board.id() + " has an invalid rotation.");
+                errors.add("Board " + board.boardId() + " has an invalid rotation.");
             }
 
             Set<Position> positions = new HashSet<>();
@@ -48,7 +48,7 @@ public final class MapLayoutValidator {
             for (var tile : board.tiles()) {
                 if (tile.x() < 0 || tile.x() >= board.kind().getWidth() || tile.y() < 0 || tile.y() >= 10
                         || !positions.add(new Position(tile.x(), tile.y()))) {
-                    errors.add("Board " + board.id() + " has an invalid or duplicate tile position.");
+                    errors.add("Board " + board.boardId() + " has an invalid or duplicate tile position.");
                 }
             }
         }
@@ -76,7 +76,7 @@ public final class MapLayoutValidator {
 
                 if (hasOverlap(first.left(), first.right(), second.left(), second.right())
                         && hasOverlap(first.top(), first.bottom(), second.top(), second.bottom())) {
-                    errors.add("Boards " + a.id() + " and " + b.id() + " overlap.");
+                    errors.add("Boards " + a.boardId() + " and " + b.boardId() + " overlap.");
                 }
                 if (findContactSide(a, b) == null) {
                     continue;

@@ -11,10 +11,10 @@
     "boardtemplates/2a.json",
     "boardtemplates/3a.json"
   ],
-  "courses": [
-    "racingcourses/extra-crispy.json",
-    "racingcourses/risky-crossing.json",
-    "racingcourses/burnout.json",
-    "racingcourses/chop-shop-challenge.json"
+  "maps": [
+    "maps/extra-crispy.json",
+    "maps/risky-crossing.json",
+    "maps/burnout.json",
+    "maps/chop-shop-challenge.json"
   ]
 }
