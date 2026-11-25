@@ -86,6 +86,39 @@ describe('2D laser beams', () => {
     expect(double).toHaveStyle({ height: '7px' });
   });
 
+  it("draws a robot's beam in that robot's colour and a board laser's beam in red", () => {
+    render(
+      <LaserBeams
+        beams={[
+          { ...beam, shooterPlayerId: 'p1' },
+          { ...beam, y: 4, endY: 4, shooterPlayerId: null },
+        ]}
+        beamKey="r1"
+        origin={origin}
+        colors={{ p1: 'hsl(120, 95%, 58%)' }}
+      />,
+    );
+
+    const [robotBeam, boardBeam] = screen.getAllByTestId('laser-beam');
+    expect(robotBeam.firstElementChild).toHaveStyle({ backgroundColor: 'hsl(120, 95%, 58%)' });
+    expect(boardBeam.firstElementChild).toHaveStyle({ backgroundColor: '#ff5a4f' });
+  });
+
+  it('keeps a robot beam and a board beam that start on the same tile apart', () => {
+    render(
+      <LaserBeams
+        beams={[
+          { ...beam, shooterPlayerId: 'p1' },
+          { ...beam, shooterPlayerId: null },
+        ]}
+        beamKey="r1"
+        origin={origin}
+      />,
+    );
+
+    expect(screen.getAllByTestId('laser-beam')).toHaveLength(2);
+  });
+
   it('shows on the flat map only while lasers are firing', () => {
     const { rerender } = render(<MapLayout layout={defaultMapLayout} />);
     expect(screen.queryByTestId('laser-beam')).not.toBeInTheDocument();
