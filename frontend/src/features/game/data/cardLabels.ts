@@ -14,37 +14,38 @@ export const CARD_LABELS: Record<CardType, string> = {
   WEASEL_ROUTINE: 'Weasel Routine',
   SANDBOX_ROUTINE: 'Sandbox Routine',
   SPAM: 'SPAM',
+  WORM: 'Worm',
+  TROJAN_HORSE: 'Trojan Horse',
 };
 
-/** Damage cards come from taking damage, not from the starting deck. */
+/** Damage cards come from taking damage; a Worm or Trojan Horse can also be in a starting deck if the host chose so. */
 export function isDamageCard(type: CardType): boolean {
-  return type === 'SPAM';
+  return type === 'SPAM' || type === 'WORM' || type === 'TROJAN_HORSE';
 }
 
 interface RobotPlay {
   playedCard?: CardType;
-  /** The card played in place of a damage card. */
+  /** The card played in place of a damage card, or of an Again that followed a Trojan Horse. */
   replacementCard?: CardType | null;
   damageTaken?: number;
   rebooted?: boolean;
 }
 
 /**
- * What to say next to a robot during the replay: the card it played (and what replaced a SPAM), that it rebooted
- * and how much damage it took. `text` is drawn, `label` is read out. Null when there is nothing to say.
+ * What to say next to a robot during the replay: the card it played (and what replaced a damage card or an Again
+ * after a Trojan Horse), that it rebooted and how much damage it took. `text` is drawn, `label` is read out.
+ * Null when there is nothing to say.
  */
 export function describeRobotPlay({ playedCard, replacementCard, damageTaken = 0, rebooted = false }: RobotPlay) {
   const shown: string[] = [];
   const spoken: string[] = [];
   if (playedCard) {
-    const replaced = playedCard && isDamageCard(playedCard);
+    const name = CARD_LABELS[playedCard];
     const replacement = replacementCard ? CARD_LABELS[replacementCard] : null;
-    shown.push(replaced ? `${CARD_LABELS[playedCard]} → ${replacement ?? 'nothing'}` : CARD_LABELS[playedCard]);
-    spoken.push(
-      replaced
-        ? `Played ${CARD_LABELS[playedCard]}, replaced by ${replacement ?? 'no card'}`
-        : `Played ${CARD_LABELS[playedCard]}`,
-    );
+    // A Worm reboots instead of playing a card, so "nothing" would mislead: the reboot is shown after it.
+    const replaced = (isDamageCard(playedCard) && playedCard !== 'WORM') || Boolean(replacement);
+    shown.push(replaced ? `${name} → ${replacement ?? 'nothing'}` : name);
+    spoken.push(replaced ? `Played ${name}, replaced by ${replacement ?? 'no card'}` : `Played ${name}`);
   }
   if (rebooted) {
     shown.push('Rebooted');

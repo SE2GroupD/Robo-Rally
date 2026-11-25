@@ -173,7 +173,7 @@ it('shows everyone the player count against the limit', () => {
   expect(screen.queryByRole('heading', { name: 'Player limit' })).not.toBeInTheDocument();
 });
 
-it('orders the lobby: player limit, visibility with the code, robot, players, map, then tile', () => {
+it('orders the lobby: player limit, game settings, visibility with the code, robot, players, map, then tile', () => {
   render(<RoomSession initialRoom={{ ...room, maxPlayers: 4 }} onLeft={vi.fn()} />);
   const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
   expect(headings).toEqual([
@@ -184,6 +184,7 @@ it('orders the lobby: player limit, visibility with the code, robot, players, ma
     'Players',
     'Race map',
     'Choose your start tile',
+    'Game settings',
   ]);
   // Visibility sits in the same box as the room code.
   const codeBox = screen.getByRole('heading', { name: 'Room code' }).closest('section')!;

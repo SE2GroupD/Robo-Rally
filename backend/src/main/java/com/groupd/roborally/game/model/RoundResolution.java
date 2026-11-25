@@ -27,7 +27,10 @@ public class RoundResolution {
             Card.SANDBOX_ROUTINE, List.of(Card.MOVE_1, Card.MOVE_2, Card.MOVE_3, Card.BACK_UP,
                     Card.TURN_LEFT, Card.TURN_RIGHT, Card.U_TURN));
 
-    /** What happened to robots during one step; read once per step with {@link #drainStepEvents()}. */
+    /**
+     * What happened to robots during one step; read once per step with {@link #drainStepEvents()}. {@code rebooted}
+     * maps each robot that rebooted to the space it fell into, or to null if it rebooted without falling (a Worm).
+     */
     public record StepEvents(Map<Robot, Integer> damage, Map<Robot, Position> rebooted, List<LaserBeam> beams) {}
 
     private final Map<Robot, List<Card>> programmed;
@@ -35,10 +38,13 @@ public class RoundResolution {
     private final Map<Robot, Card> choices = new HashMap<>(); // for the upcoming register
     private final Map<Robot, Card> replacements = new HashMap<>(); // card played instead of a damage card, this register
     private final Set<Robot> damageCardsResolved = new HashSet<>(); // robots whose damage card this register has activated
+    private final Set<Robot> deckCardInstead = new HashSet<>(); // robots whose Again this register plays the top card of the deck
+    private final Set<Robot> trojanHorseThisRegister = new HashSet<>(); // robots whose Trojan Horse activated in this register
+    private final Set<Robot> trojanHorseLastRegister = new HashSet<>(); // robots whose Trojan Horse activated in the previous register
     private final Set<Robot> rebootedThisRound = new HashSet<>();
     private final Set<Robot> awaitingRebootDirection = new LinkedHashSet<>();
     private final Map<Robot, Integer> damageInStep = new LinkedHashMap<>();
-    private final Map<Robot, Position> rebootedInStep = new LinkedHashMap<>(); // robot -> the space it fell into
+    private final Map<Robot, Position> rebootedInStep = new LinkedHashMap<>(); // robot -> the space it fell into (null for a Worm)
     private final List<LaserBeam> beamsInStep = new ArrayList<>();
     private int nextRegister = 1;
     private int nextRobot; // index into programmed of whose card plays next in nextRegister
@@ -120,7 +126,7 @@ public class RoundResolution {
     /** The card that decides what {@code robot} does this register: its programmed card, or what replaced a damage card. */
     public Card getActiveCard(Robot robot) {
         Card card = getCardAt(robot, nextRegister);
-        return card != null && card.isDamage() ? replacements.get(robot) : card;
+        return card != null && isReplaced(robot, card) ? replacements.get(robot) : card;
     }
 
     /** A player left: their robot stops taking part (and stops being waited for). */
@@ -131,6 +137,9 @@ public class RoundResolution {
         choices.remove(robot);
         replacements.remove(robot);
         damageCardsResolved.remove(robot);
+        deckCardInstead.remove(robot);
+        trojanHorseThisRegister.remove(robot);
+        trojanHorseLastRegister.remove(robot);
         rebootedThisRound.remove(robot);
         awaitingRebootDirection.remove(robot);
         damageInStep.remove(robot);
@@ -179,9 +188,10 @@ public class RoundResolution {
 
     /** The card a robot actually performs; null means it does nothing this register. */
     public Card getEffectiveCard(Robot robot, Card card) {
-        Card source = card.isDamage() ? replacements.get(robot) : card;
+        Card source = isReplaced(robot, card) ? replacements.get(robot) : card;
         Card effective = switch (source) {
             case null -> null;
+            case Worm worm -> null; // a Worm reboots its robot instead of acting
             case Again again -> lastEffective.get(robot); // with nothing to repeat it does nothing
             case SpecialProgrammingCard special -> choices.get(robot);
             default -> source;
@@ -192,12 +202,35 @@ public class RoundResolution {
 
     // damage cards
 
+    /** A damage card, or an Again that plays the top card of the deck, is played as whatever replaced it. */
+    private boolean isReplaced(Robot robot, Card card) {
+        return card.isDamage() || deckCardInstead.contains(robot);
+    }
+
+    /** The robot's Trojan Horse activates in the register being played. */
+    public void markTrojanHorse(Robot robot) {
+        trojanHorseThisRegister.add(robot);
+    }
+
+    /**
+     * True if the card in the previous register of {@code robot} was a Trojan Horse. An Again then does not repeat
+     * anything: it plays the top card of the deck instead.
+     */
+    public boolean followsTrojanHorse(Robot robot) {
+        return trojanHorseLastRegister.contains(robot);
+    }
+
+    /** The robot's Again in the register being played plays the card that is set with {@link #setReplacement}. */
+    public void markDeckCardInstead(Robot robot) {
+        deckCardInstead.add(robot);
+    }
+
     /** True once the damage card in the current register has activated (and been replaced, if the deck had a card). */
     public boolean hasResolvedDamageCard(Robot robot) {
         return damageCardsResolved.contains(robot);
     }
 
-    /** Records the card played in place of a damage card; null if the player had no card left to play. */
+    /** Records the card played in place of a damage card (or of an Again after a Trojan Horse); null if the player had no card left to play. */
     public void setReplacement(Robot robot, Card replacement) {
         damageCardsResolved.add(robot);
         if (replacement == null) {
@@ -230,7 +263,7 @@ public class RoundResolution {
 
     /**
      * The robot reboots: it takes no more turns this round. Its player must choose its facing, unless the reboot
-     * token fixes it ({@code choosesFacing} false).
+     * token fixes it ({@code choosesFacing} false). {@code fellInto} is null if the robot did not fall.
      */
     public void markRebooted(Robot robot, Position fellInto, boolean choosesFacing) {
         rebootedThisRound.add(robot);
@@ -274,6 +307,10 @@ public class RoundResolution {
         choices.clear();
         replacements.clear();
         damageCardsResolved.clear();
+        deckCardInstead.clear();
+        trojanHorseLastRegister.clear();
+        trojanHorseLastRegister.addAll(trojanHorseThisRegister);
+        trojanHorseThisRegister.clear();
         nextRobot = 0;
         nextStep = ActivationStep.CARD;
         nextRegister++;

@@ -22,5 +22,7 @@ public enum CardType {
     SANDBOX_ROUTINE,
 
     // Damage cards
-    SPAM
+    SPAM,
+    WORM,
+    TROJAN_HORSE
 }

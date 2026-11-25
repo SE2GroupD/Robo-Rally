@@ -20,27 +20,15 @@
   "checkpoints": [
     {
       "boardId": "game-1",
-      "x": 7,
-      "y": 2,
+      "x": 0,
+      "y": 0,
       "number": 1
     },
     {
       "boardId": "game-1",
       "x": 2,
-      "y": 7,
+      "y": 0,
       "number": 2
-    },
-    {
-      "boardId": "game-1",
-      "x": 7,
-      "y": 7,
-      "number": 3
-    },
-    {
-      "boardId": "game-1",
-      "x": 2,
-      "y": 2,
-      "number": 4
     }
   ],
   "rebootTokens": [

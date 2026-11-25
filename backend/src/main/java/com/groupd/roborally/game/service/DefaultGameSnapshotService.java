@@ -56,6 +56,8 @@ public class DefaultGameSnapshotService implements GameSnapshotService {
             dto.hostPlayerId = room.hostPlayerId();
             dto.training = room.training();
             dto.maxPlayers = room.maxPlayers();
+            dto.wormInStartingDecks = room.wormInStartingDecks();
+            dto.trojanHorseInStartingDecks = room.trojanHorseInStartingDecks();
 
             Map<String, RoomPlayer> roomPlayersById = new HashMap<>();
             for (RoomPlayer rp : room.players()) {

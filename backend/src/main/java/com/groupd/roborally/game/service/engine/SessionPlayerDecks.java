@@ -21,6 +21,21 @@ final class SessionPlayerDecks implements PlayerDecks {
     }
 
     @Override
+    public PlayerMat.DamageReplacement activateTrojanHorse(Robot robot, int registerNumber) {
+        return session.getPlayerMat(robot.getPlayerId()).activateTrojanHorse(registerNumber);
+    }
+
+    @Override
+    public PlayerMat.DamageReplacement playTopCard(Robot robot) {
+        return session.getPlayerMat(robot.getPlayerId()).playTopCard();
+    }
+
+    @Override
+    public void activateWorm(Robot robot, int registerNumber) {
+        session.getPlayerMat(robot.getPlayerId()).activateWorm(registerNumber);
+    }
+
+    @Override
     public void takeDamage(Robot robot, int count) {
         session.getPlayerMat(robot.getPlayerId()).takeDamage(Card.SPAM, count);
     }

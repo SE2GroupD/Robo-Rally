@@ -15,6 +15,8 @@ public class GameSnapshotResponse {
     public String hostPlayerId;
     public boolean training;
     public int maxPlayers;
+    public boolean wormInStartingDecks; // absent in older snapshots, so false
+    public boolean trojanHorseInStartingDecks; // likewise
     public List<RobotDto> robots;
     public Map<String, Integer> checkpoints;
     public Map<String, PlayerMatDto> playerMats;

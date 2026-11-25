@@ -14,6 +14,8 @@ import sandboxRoutineImage from '../../../../assets/cards/sandboxRoutine.png';
 import spamImage from '../../../../assets/cards/spam.png';
 import uTurnImage from '../../../../assets/cards/uturn.png';
 import weaselRoutineImage from '../../../../assets/cards/weaselRoutine.png';
+import wormImage from '../../../../assets/cards/worm.png';
+import trojanHorseImage from '../../../../assets/cards/trojanHorse.png';
 
 interface ProgrammingCardProps {
   type: CardType;
@@ -39,6 +41,8 @@ export function ProgrammingCard({ type, onClick, disabled, variant = 'program', 
     WEASEL_ROUTINE: weaselRoutineImage,
     SANDBOX_ROUTINE: sandboxRoutineImage,
     SPAM: spamImage,
+    WORM: wormImage,
+    TROJAN_HORSE: trojanHorseImage,
   };
 
   const label = CARD_LABELS[type];

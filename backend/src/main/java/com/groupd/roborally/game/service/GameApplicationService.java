@@ -105,7 +105,8 @@ public class GameApplicationService implements GameService {
         for (int i = 0; i < room.players().size(); i++) {
             var player = room.players().get(i);
             Position spawn = player.startPosition() == null ? spawns.get(i) : player.startPosition();
-            session.addPlayer(player.playerId(), spawn, Direction.EAST);
+            session.addPlayer(player.playerId(), spawn, Direction.EAST,
+                    room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
         }
         if (snapshotService != null) {
             snapshotService.saveSnapshot(room, session);
