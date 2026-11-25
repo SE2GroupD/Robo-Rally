@@ -5,6 +5,7 @@ import { cn } from '../../../utils/cn';
 import { useRoomSession } from '../hooks/useRoomSession';
 import { useGameState } from '../hooks/useGameState';
 import { useGameReplay } from '../hooks/useGameReplay';
+import { RevealedRegisters } from '../components/gameplay/RevealedRegisters';
 import { useInGameSocket } from '../hooks/useInGameSocket';
 import { toTileData } from '../data/serverTiles';
 import { Map } from '../components/map/Map';
@@ -97,7 +98,16 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
       localStorage.removeItem('roborally.activeRoom');
     }
   }, [closed, unavailable, kicked, departedState]);
-  const { robots, robotFx, progressState, isReplaying, playback, programmingRound } = useGameReplay(state);
+  const {
+    robots,
+    robotFx,
+    progressState,
+    isReplaying,
+    playback,
+    programmingRound,
+    revealed: revealedRegisters,
+    replacements,
+  } = useGameReplay(state);
   const liveCelebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const matchReplay = useMatchReplay(state?.matchReplay ?? EMPTY_MATCH_REPLAY);
   const replayFrame = matchReplay.active ? matchReplay.frame : null;
@@ -148,7 +158,9 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   // Only once the replay has caught up, so the player sees the board as it is when deciding.
   // It replaces the (empty, locked) hand so the whole board stays in view.
   const myChoice =
-    replayOnlyState || isReplaying ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
+    replayOnlyState || isReplaying || state !== progressState
+      ? undefined
+      : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
   const mapRobots = displayRobots.map((robot) => {
     const index = Math.max(
@@ -334,6 +346,9 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                 showRegisterProgress={!raceOver && programmingRound !== null}
                 onKick={isHost && !raceOver ? setKickTargetId : undefined}
               />
+            )}
+            {!matchReplay.active && !state?.stopped && !!revealedRegisters?.length && (
+              <RevealedRegisters registers={revealedRegisters} replacements={replacements} players={room.players} />
             )}
           </aside>
           {state ? (

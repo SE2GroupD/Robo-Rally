@@ -57,6 +57,7 @@ export function useGameReplay(state: BoardStateDto | null) {
   const [isReplaying, setIsReplaying] = useState(false);
   const [playback, setPlayback] = useState<Playback | null>(null);
   const [robotFx, setRobotFx] = useState<Record<string, RobotFx>>({});
+  const [cursor, setCursor] = useState<{ replay: TurnResolutionDto; register: number; stepsPlayed: number } | null>(null);
   const animatedRound = useRef<number | null>(null);
   const animatedSteps = useRef(0);
   const replaying = useRef(false);
@@ -92,12 +93,13 @@ export function useGameReplay(state: BoardStateDto | null) {
       animatedSteps.current = resolution.steps.length;
       replaying.current = true;
       setIsReplaying(true);
-      void replay(resolution, fromStep).finally(() => {
+      void playUpdates(resolution, fromStep).finally(() => {
         replaying.current = false;
         if (!mounted.current) return;
         setRobots(latestState.current?.robots ?? []); // settle on the server's final state
         setProgressState(latestState.current);
         setPlayback(null);
+        setCursor(null);
         setRobotFx({});
         setIsReplaying(false);
       });
@@ -107,14 +109,36 @@ export function useGameReplay(state: BoardStateDto | null) {
     setRobots(state.robots);
     setProgressState(state);
 
+    // A choice can be answered on another client while this one is still animating.
+    async function playUpdates(played: TurnResolutionDto, fromStep: number) {
+      await replay(played, fromStep);
+      const next = latestState.current?.lastResolution;
+      if (!mounted.current || !next) return;
+      const sameRound = next.round === played.round;
+      if (next.round > played.round || (sameRound && next.steps.length > played.steps.length)) {
+        animatedRound.current = next.round;
+        animatedSteps.current = next.steps.length;
+        await playUpdates(next, sameRound ? played.steps.length : 0);
+      }
+    }
+
     async function replay(played: TurnResolutionDto, fromStep: number) {
       // Every register ends with all robots in it, so a resumed replay starts where the last one left them.
       const start = fromStep === 0 ? played.startingRobots : played.steps[fromStep - 1].phases.at(-1)!.robots;
       const current = new Map(start.map(({ playerId, x, y, direction }) => [playerId, { playerId, x, y, direction }]));
       setRobots([...current.values()].map((r) => ({ ...r })));
+      let register = played.steps[fromStep]?.registerNumber ?? played.revealedRegisters?.length ?? 0;
+      setCursor({ replay: played, register, stepsPlayed: fromStep });
       await sleep(STEP_DELAY_MS);
 
-      for (const step of played.steps.slice(fromStep)) {
+      for (let index = fromStep; index < played.steps.length; index++) {
+        if (!mounted.current) return;
+        const step = played.steps[index];
+        if (step.registerNumber !== register && played.revealedRegisters) {
+          register = step.registerNumber;
+          setCursor({ replay: played, register, stepsPlayed: index });
+          await sleep(STEP_DELAY_MS);
+        }
         for (const phase of step.phases) {
           const cards = Object.fromEntries(phase.robots.flatMap((s) => (s.card ? [[s.playerId, s.card]] : [])));
           const replacements = Object.fromEntries(
@@ -123,6 +147,8 @@ export function useGameReplay(state: BoardStateDto | null) {
           const damage = Object.fromEntries(phase.robots.flatMap((s) => (s.damageTaken ? [[s.playerId, s.damageTaken]] : [])));
           const rebooted = phase.robots.filter((s) => s.rebooted).map((s) => s.playerId);
           const beams = phase.beams ?? [];
+          if (!mounted.current) return;
+          if (phase.phase === 'CARD') setCursor({ replay: played, register, stepsPlayed: index + 1 });
           setPlayback({
             registerNumber: step.registerNumber,
             phase: phase.phase,
@@ -177,7 +203,31 @@ export function useGameReplay(state: BoardStateDto | null) {
     }
   }, [state]);
 
+  const paused = !isReplaying && progressState?.pendingChoices.length ? progressState : null;
+  const visibleReplay = cursor?.replay ?? paused?.lastResolution;
+  const revealed = visibleReplay?.revealedRegisters?.slice(0, cursor?.register);
+  const replacements: Record<string, CardType>[] = (revealed ?? []).map(() => ({}));
+  for (const step of visibleReplay?.steps.slice(0, cursor?.stepsPlayed) ?? []) {
+    const register = replacements[step.registerNumber - 1];
+    if (!register) continue;
+    for (const phase of step.phases) {
+      for (const robot of phase.robots) {
+        if (robot.replacement) register[robot.playerId] = robot.replacement;
+      }
+    }
+  }
+  // A routine drawn for damage is known before the robot finishes its CARD step.
+  const previousChoices = progressState?.round === visibleReplay?.round ? progressState?.pendingChoices : undefined;
+  for (const choice of previousChoices ?? []) {
+    const original = revealed?.[choice.registerNumber - 1]?.[choice.playerId];
+    if (original && choice.card && original !== choice.card) {
+      replacements[choice.registerNumber - 1][choice.playerId] = choice.card;
+    }
+  }
+
   return {
+    revealed,
+    replacements,
     robots,
     progressState,
     isReplaying,

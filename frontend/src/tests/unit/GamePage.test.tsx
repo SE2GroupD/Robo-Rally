@@ -128,15 +128,47 @@ describe('active game', () => {
     const room = { ...host, status: 'STARTED' as const, players: [...host.players, guest] };
     const weasel = { registerNumber: 2, card: 'WEASEL_ROUTINE' as const, options: ['TURN_LEFT' as const] };
     vi.mocked(fetchRoom).mockResolvedValue(room);
-    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'host-1', ...weasel }] });
+    const lastResolution: BoardStateDto['lastResolution'] = {
+      round: boardState.round,
+      startingRobots: [],
+      steps: [],
+      revealedRegisters: [
+        { 'host-1': 'MOVE_1', guest: 'MOVE_2' },
+        { 'host-1': 'SPAM', guest: 'MOVE_3' },
+      ],
+    };
+    vi.mocked(fetchBoardState).mockResolvedValue({
+      ...boardState,
+      lastResolution,
+      pendingChoices: [{ playerId: 'host-1', ...weasel }],
+    });
 
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
     expect(await screen.findByRole('dialog', { name: 'Choose your turn' })).toBeInTheDocument();
+    const panel = within(await screen.findByRole('region', { name: 'Revealed registers' }));
+    expect(panel.getByRole('button', { name: 'SPAM' })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Replaced by Weasel Routine' })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Move 3' })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Move 1' })).toBeVisible();
+    expect(panel.queryByText('R3')).toBeNull();
     cleanup();
 
-    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'guest', ...weasel }] });
+    vi.mocked(fetchBoardState).mockResolvedValue({
+      ...boardState,
+      lastResolution: {
+        ...lastResolution,
+        revealedRegisters: [
+          { 'host-1': 'MOVE_1', guest: 'MOVE_2' },
+          { 'host-1': 'MOVE_3', guest: 'WEASEL_ROUTINE' },
+        ],
+      },
+      pendingChoices: [{ playerId: 'guest', ...weasel }],
+    });
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
     expect(await screen.findByText('to pick a turn')).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole('region', { name: 'Revealed registers' })).getByRole('button', { name: 'Weasel Routine' }),
+    ).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
