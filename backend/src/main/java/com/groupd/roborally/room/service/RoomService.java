@@ -16,6 +16,8 @@ public interface RoomService {
 
     List<Tile> getStartTiles(GameRoom room);
 
+    int getRoomCapacity(GameRoom room);
+
     GameRoom createRoom(String playerName, String playerId);
 
     GameRoom createRoom(String playerName, String playerId, boolean training);

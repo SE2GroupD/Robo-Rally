@@ -6,6 +6,7 @@ import {
   joinPublicRoom,
   joinRoom,
   listPublicRooms,
+  rejoinPublicRoom,
   RoomFullError,
   type JoinedRoom,
   type PublicRoom,
@@ -18,6 +19,7 @@ vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   listPublicRooms: vi.fn(),
   joinPublicRoom: vi.fn(),
+  rejoinPublicRoom: vi.fn(),
   joinRoom: vi.fn(),
 }));
 
@@ -26,8 +28,22 @@ vi.mock('../../features/game/hooks/useGlobalSocket', () => ({ useGlobalSocket: (
 
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
 
-const friday: PublicRoom = { gameId: 'g1', roomName: 'Friday Race', hostPlayerName: 'Ada', playerCount: 2, maxPlayers: 6 };
-const monday: PublicRoom = { gameId: 'g2', roomName: 'Monday Mayhem', hostPlayerName: 'Bob', playerCount: 1, maxPlayers: 6 };
+const friday: PublicRoom = {
+  gameId: 'g1',
+  roomName: 'Friday Race',
+  hostPlayerName: 'Ada',
+  playerCount: 2,
+  maxPlayers: 6,
+  status: 'OPEN',
+  mine: false,
+};
+const monday: PublicRoom = {
+  ...friday,
+  gameId: 'g2',
+  roomName: 'Monday Mayhem',
+  hostPlayerName: 'Bob',
+  playerCount: 1,
+};
 const joined: JoinedRoom = {
   gameId: 'g1',
   roomCode: 'ABCDEF',
@@ -61,18 +77,41 @@ describe('StartPlatformPage', () => {
   });
 
   it('shows full rooms without a way to join them', async () => {
-    vi.mocked(listPublicRooms).mockResolvedValue([{ ...friday, playerCount: 4, maxPlayers: 4 }]);
+    vi.mocked(listPublicRooms).mockResolvedValue([{ ...friday, playerCount: 4, maxPlayers: 4, status: 'FULL' }]);
     renderPage();
 
     expect(await screen.findByText('Host: Ada · 4 / 4 pilots')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Full' })).toBeDisabled();
+    expect(screen.getByText('Full', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument();
+  });
+
+  it('filters ongoing and finished games and rejoins only as a member', async () => {
+    const started: JoinedRoom = { ...joined, status: 'STARTED' };
+    vi.mocked(listPublicRooms).mockResolvedValue([
+      { ...friday, status: 'STARTED', mine: true },
+      { ...monday, status: 'FINISHED' },
+    ]);
+    vi.mocked(rejoinPublicRoom).mockResolvedValue(started);
+    const { onJoined } = renderPage();
+
+    expect(await screen.findByText('Mine')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'FINISHED');
+    expect(screen.getByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /join/i })).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'STARTED');
+    expect(screen.queryByRole('heading', { name: 'Monday Mayhem' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Rejoin' }));
+    expect(rejoinPublicRoom).toHaveBeenCalledWith('g1');
+    expect(joinPublicRoom).not.toHaveBeenCalled();
+    expect(onJoined).toHaveBeenCalledWith(started);
   });
 
   it('says when there are no rooms, and refreshes on request', async () => {
     vi.mocked(listPublicRooms).mockResolvedValueOnce([]).mockResolvedValueOnce([friday]);
     renderPage();
 
-    expect(await screen.findByText('No public rooms are waiting for players.')).toBeInTheDocument();
+    expect(await screen.findByText('No public rooms.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByRole('heading', { name: 'Friday Race' })).toBeInTheDocument();
   });
@@ -83,7 +122,7 @@ describe('StartPlatformPage', () => {
     socket.current = client;
     vi.mocked(listPublicRooms).mockResolvedValueOnce([]).mockResolvedValue([monday]);
     renderPage();
-    expect(await screen.findByText('No public rooms are waiting for players.')).toBeInTheDocument();
+    expect(await screen.findByText('No public rooms.')).toBeInTheDocument();
 
     await act(() => vi.advanceTimersByTimeAsync(20000));
     expect(listPublicRooms).toHaveBeenCalledTimes(1);
@@ -98,7 +137,7 @@ describe('StartPlatformPage', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(listPublicRooms).mockResolvedValueOnce([]).mockResolvedValue([monday]);
     renderPage();
-    expect(await screen.findByText('No public rooms are waiting for players.')).toBeInTheDocument();
+    expect(await screen.findByText('No public rooms.')).toBeInTheDocument();
 
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(await screen.findByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
@@ -148,14 +187,36 @@ describe('StartPlatformPage', () => {
   });
 
   it('keeps the reason a join failed visible after the list reloads', async () => {
-    vi.mocked(listPublicRooms).mockResolvedValue([friday]);
-    vi.mocked(joinPublicRoom).mockRejectedValue(new Error('This room is full or has already started.'));
+    vi.mocked(listPublicRooms)
+      .mockResolvedValueOnce([friday])
+      .mockResolvedValue([{ ...friday, status: 'FINISHED' }]);
+    vi.mocked(joinPublicRoom).mockRejectedValue(new Error('This game has already finished.'));
     renderPage();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Join' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('This room is full or has already started.');
-    await waitFor(() => expect(listPublicRooms).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole('alert')).toHaveTextContent('This room is full or has already started.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('This game has already finished.');
+    expect(await screen.findByText('Finished', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the latest status when room refreshes finish out of order', async () => {
+    const { client, emitTo } = createTestSocket();
+    socket.current = client;
+    let completeOldRequest!: (value: PublicRoom[]) => void;
+    vi.mocked(listPublicRooms)
+      .mockResolvedValueOnce([friday])
+      .mockReturnValueOnce(new Promise((resolve) => (completeOldRequest = resolve)))
+      .mockResolvedValueOnce([{ ...friday, status: 'STARTED' }]);
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Join' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await act(async () => emitTo('/public-rooms', {}));
+    expect(screen.getByText('Started', { selector: 'span' })).toBeInTheDocument();
+
+    await act(async () => completeOldRequest([friday]));
+    expect(screen.getByText('Started', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument();
   });
 
   it('goes back to the menu', async () => {

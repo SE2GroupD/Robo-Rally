@@ -7,6 +7,7 @@ import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.room.service.RoomService;
 import com.groupd.roborally.room.service.RoomCoordinator;
+import com.groupd.roborally.room.service.PublicRoomService;
 
 import com.groupd.roborally.game.service.engine.GameEngine;
 import com.groupd.roborally.game.model.GameMap;
@@ -41,6 +42,7 @@ public class GameApplicationService implements GameService {
     private final MatchHistoryService matchHistoryService;
     private final GameSnapshotService snapshotService;
     private final PlayerPresenceService presenceService;
+    private final PublicRoomService publicRoomService;
 
     public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
             GameSessionRepository sessionRepository, GameEngine gameEngine, RoomCoordinator coordinator) {
@@ -55,12 +57,21 @@ public class GameApplicationService implements GameService {
                 matchHistoryService, snapshotService, null);
     }
 
-    @Autowired
     public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
             GameSessionRepository sessionRepository, GameEngine gameEngine,
             RoomCoordinator coordinator,
             MatchHistoryService matchHistoryService, GameSnapshotService snapshotService,
             PlayerPresenceService presenceService) {
+        this(roomService, eventPublisher, sessionRepository, gameEngine, coordinator,
+                matchHistoryService, snapshotService, presenceService, null);
+    }
+
+    @Autowired
+    public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
+            GameSessionRepository sessionRepository, GameEngine gameEngine,
+            RoomCoordinator coordinator,
+            MatchHistoryService matchHistoryService, GameSnapshotService snapshotService,
+            PlayerPresenceService presenceService, PublicRoomService publicRoomService) {
         this.roomService = roomService;
         this.eventPublisher = eventPublisher;
         this.sessionRepository = sessionRepository;
@@ -69,6 +80,7 @@ public class GameApplicationService implements GameService {
         this.matchHistoryService = matchHistoryService;
         this.snapshotService = snapshotService;
         this.presenceService = presenceService;
+        this.publicRoomService = publicRoomService;
     }
 
     private List<String> disconnectedPlayers(UUID gameId) {
@@ -305,6 +317,11 @@ public class GameApplicationService implements GameService {
 
     private void publishChangedState(UUID gameId, GameSession session) {
         session.advanceRevision();
+
+        if (session.isOver() && publicRoomService != null) {
+            GameRoom room = roomService.getRoomByGameId(gameId);
+            if (room != null) publicRoomService.finishRoom(room);
+        }
         if (session.isOver() && !session.isHistoryRecorded()) {
             LOGGER.info("Match ended: gameId={}, winnerPlayerId={}, stopped={}",
                     gameId, session.getWinnerPlayerId(), session.isStopped());

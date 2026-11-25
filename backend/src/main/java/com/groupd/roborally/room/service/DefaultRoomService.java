@@ -68,6 +68,11 @@ public class DefaultRoomService implements RoomService {
         return createGameMap(room).getSpawnPositions();
     }
 
+    @Override
+    public int getRoomCapacity(GameRoom room) {
+        return Math.min(room.maxPlayers(), getSpawnPositions(room).size());
+    }
+
     public List<Tile> getStartTiles(GameRoom room) {
         var board = createGameMap(room);
         var tiles = new HashMap<Position, Tile>();
@@ -155,7 +160,7 @@ public class DefaultRoomService implements RoomService {
             }
 
             // A map with fewer start tiles than the host's limit fills up early.
-            int capacity = Math.min(currentRoom.maxPlayers(), getSpawnPositions(currentRoom).size());
+            int capacity = getRoomCapacity(currentRoom);
             if (currentRoom.players().size() >= capacity) {
                 throw new RoomFullException(currentRoom.players().size(), capacity);
             }
@@ -212,7 +217,7 @@ public class DefaultRoomService implements RoomService {
                 if (room.players().size() < 2) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "At least 2 players are required to start the battle.");
                 }
-                int seats = Math.min(room.maxPlayers(), getSpawnPositions(room).size());
+                int seats = getRoomCapacity(room);
                 if (room.players().size() < seats) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
                             "The room is set for " + seats + " players, only " + room.players().size() + " have joined.");
@@ -446,7 +451,7 @@ public class DefaultRoomService implements RoomService {
     private void publishRoomUpdated(GameRoom room) {
         coordinator.publishAfterSuccess(() -> {
             roomEventPublisher.publishRoomUpdated(room.gameId());
-            // The public list shows player counts and which rooms are still waiting, so it may have changed too.
+            // The public list shows player counts and status, so it may have changed too.
             roomEventPublisher.publishPublicRoomsChanged();
         });
     }
