@@ -5,14 +5,24 @@ import { playerLabel } from '../../../data/playerLabel';
 import { cn } from '../../../../../utils/cn';
 import type { RaceStanding } from '../../../types/MatchResults';
 
+/** How far a player is with programming this round: filled registers out of 5, and whether they submitted. */
+export interface RegisterProgress {
+  filled: number;
+  submitted: boolean;
+}
+
+const REGISTER_COUNT = 5;
+
 interface RacePlayerWidgetProps {
   player: RaceStanding;
   totalCheckpoints: number;
   isCurrentPlayer: boolean;
   ready: boolean;
+  /** Given while the players are programming; only the number of filled registers, never which cards. */
+  registerProgress?: RegisterProgress;
 }
 
-export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, ready }: RacePlayerWidgetProps) {
+export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, ready, registerProgress }: RacePlayerWidgetProps) {
   const tooltipId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -20,7 +30,12 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
   const name = playerLabel(player);
   // Checkpoints count only in order, so the next one is always the one after those completed.
   const next = player.completedCheckpoints < totalCheckpoints ? player.completedCheckpoints + 1 : undefined;
-  const label = `${name}${isCurrentPlayer ? ' (You)' : ''}, place ${player.rank}, ${player.completedCheckpoints} of ${totalCheckpoints} checkpoints completed${next ? `, next checkpoint ${next}` : ''}, ${ready ? 'Ready' : 'Not ready'}`;
+  const progressLabel = registerProgress
+    ? `${registerProgress.filled} of ${REGISTER_COUNT} registers filled, ${registerProgress.submitted ? 'submitted' : 'not submitted'}`
+    : ready
+      ? 'Ready'
+      : 'Not ready';
+  const label = `${name}${isCurrentPlayer ? ' (You)' : ''}, place ${player.rank}, ${player.completedCheckpoints} of ${totalCheckpoints} checkpoints completed${next ? `, next checkpoint ${next}` : ''}, ${progressLabel}`;
   const image = player.avatarId === null ? undefined : AVATAR_MAP[player.avatarId];
 
   function show() {
@@ -138,14 +153,47 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
           <span className={player.robotName ? 'block truncate text-xs text-metal-light' : 'block truncate font-bold'}>
             {player.playerName}
           </span>
-          <span
-            className={cn(
-              'mt-0.5 block truncate text-[9px] font-bold uppercase tracking-wide',
-              ready ? 'text-emerald-300' : 'text-amber-200/80',
-            )}
-          >
-            {ready ? 'Ready' : 'Choosing cards'}
-          </span>
+          {registerProgress ? (
+            <>
+              <span className="mt-0.5 flex items-center gap-1.5">
+                <span data-testid="register-pips" className="flex gap-0.5">
+                  {Array.from({ length: REGISTER_COUNT }, (_, index) => (
+                    <span
+                      key={index}
+                      className={cn(
+                        'h-1.5 w-2 rounded-sm',
+                        index < registerProgress.filled
+                          ? registerProgress.submitted
+                            ? 'bg-emerald-400'
+                            : 'bg-hazard'
+                          : 'bg-white/15',
+                      )}
+                    />
+                  ))}
+                </span>
+                <span className="text-[11px] font-black tabular-nums text-white">
+                  {registerProgress.filled} / {REGISTER_COUNT}
+                </span>
+              </span>
+              <span
+                className={cn(
+                  'block truncate text-[9px] font-bold uppercase tracking-wide',
+                  registerProgress.submitted ? 'text-emerald-300' : 'text-amber-200/80',
+                )}
+              >
+                {registerProgress.submitted ? 'Submitted' : 'Programming'}
+              </span>
+            </>
+          ) : (
+            <span
+              className={cn(
+                'mt-0.5 block truncate text-[9px] font-bold uppercase tracking-wide',
+                ready ? 'text-emerald-300' : 'text-amber-200/80',
+              )}
+            >
+              {ready ? 'Ready' : 'Choosing cards'}
+            </span>
+          )}
         </span>
         <span
           aria-hidden="true"
@@ -195,7 +243,12 @@ export function RacePlayerWidget({ player, totalCheckpoints, isCurrentPlayer, re
               {isCurrentPlayer ? ' · You' : ''}
             </p>
             <p className="m-0 mt-1 text-xs text-text-muted">
-              Place {player.rank} · {player.completedCheckpoints}/{totalCheckpoints} checkpoints · {ready ? 'Ready' : 'Not ready'}
+              Place {player.rank} · {player.completedCheckpoints}/{totalCheckpoints} checkpoints ·{' '}
+              {registerProgress
+                ? `${registerProgress.filled}/${REGISTER_COUNT} registers · ${registerProgress.submitted ? 'Submitted' : 'Programming'}`
+                : ready
+                  ? 'Ready'
+                  : 'Not ready'}
             </p>
           </div>,
           document.body,

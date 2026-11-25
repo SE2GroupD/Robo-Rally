@@ -330,6 +330,8 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                 lockedInPlayerIds={state.lockedInPlayerIds}
                 disconnectedPlayerIds={state.disconnectedPlayerIds ?? []}
                 readinessState={readinessState}
+                registerCounts={state.registerCounts}
+                showRegisterProgress={!raceOver && programmingRound !== null}
                 onKick={isHost && !raceOver ? setKickTargetId : undefined}
               />
             )}

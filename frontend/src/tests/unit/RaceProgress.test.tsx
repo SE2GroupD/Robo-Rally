@@ -67,3 +67,22 @@ it('shows and clears the DISCONNECTED badge for disconnected players', () => {
   rerender(<RaceProgress {...props} disconnectedPlayerIds={[]} />);
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
+
+it("shows each player's filled registers while programming, and 5 / 5 for a submitted program", () => {
+  render(<RaceProgress {...props} showRegisterProgress registerCounts={{ a: 2, b: 4, c: 0 }} lockedInPlayerIds={['b']} />);
+
+  const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+  expect(names.find((name) => name?.startsWith('Leader'))).toContain('5 of 5 registers filled, submitted');
+  expect(names.find((name) => name?.startsWith('Tied leader'))).toContain('0 of 5 registers filled, not submitted');
+  expect(names.find((name) => name?.includes('(You)'))).toContain('2 of 5 registers filled, not submitted');
+});
+
+it('counts a missing player as 0 of 5 and hides the progress when nobody is programming', () => {
+  const { rerender } = render(<RaceProgress {...props} showRegisterProgress registerCounts={{}} />);
+  expect(screen.getAllByText('0 / 5')).toHaveLength(3);
+
+  rerender(<RaceProgress {...props} registerCounts={{ a: 3 }} />);
+
+  expect(screen.queryByText(/ \/ 5/)).not.toBeInTheDocument();
+  expect(screen.getAllByText('Choosing cards')).toHaveLength(3);
+});

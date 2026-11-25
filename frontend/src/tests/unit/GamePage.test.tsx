@@ -208,12 +208,41 @@ describe('active game', () => {
           .getAllByRole('button')
           .map((button) => button.getAttribute('aria-label')),
       ).toEqual([
-        'Host (You), place 1, 1 of 4 checkpoints completed, next checkpoint 2, Not ready',
-        'Friend, place 2, 0 of 4 checkpoints completed, next checkpoint 1, Not ready',
+        'Host (You), place 1, 1 of 4 checkpoints completed, next checkpoint 2, 0 of 5 registers filled, not submitted',
+        'Friend, place 2, 0 of 4 checkpoints completed, next checkpoint 1, 0 of 5 registers filled, not submitted',
         // The host can kick everyone else.
         'Kick Friend',
       ]),
     );
+  });
+
+  it('shows how many registers every player has filled and who has submitted', async () => {
+    const room = {
+      ...host,
+      status: 'STARTED' as const,
+      players: [...host.players, { playerId: 'guest-1', playerName: 'Friend', avatarId: null }],
+    };
+    vi.mocked(fetchRoom).mockResolvedValue(room);
+    vi.mocked(fetchBoardState).mockResolvedValue({
+      ...boardState,
+      lockedInPlayerIds: ['guest-1'],
+      registerCounts: { 'host-1': 3, 'guest-1': 5 },
+    });
+
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+
+    const positions = await screen.findByRole('region', { name: 'Race positions' });
+    await waitFor(() => {
+      const labels = within(positions)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'));
+      expect(labels[0]).toContain('3 of 5 registers filled, not submitted');
+      expect(labels[1]).toContain('5 of 5 registers filled, submitted');
+    });
+    expect(within(positions).getByText('3 / 5')).toBeInTheDocument();
+    expect(within(positions).getByText('5 / 5')).toBeInTheDocument();
+    expect(within(positions).getByText('Submitted')).toBeInTheDocument();
+    expect(within(positions).getByText('Programming')).toBeInTheDocument();
   });
 
   it('shows the result while keeping the board and final program visible', async () => {
