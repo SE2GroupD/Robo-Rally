@@ -16,6 +16,16 @@ GRANT USAGE, SELECT ON SEQUENCE public.match_players_id_seq TO game_runtime_role
 
 Verify with the runtime account that `SELECT COUNT(*) FROM public.matches` and `SELECT COUNT(*) FROM public.match_players` both succeed, then start the backend. A new match can be saved only after this one-time setup.
 
+## Custom map database setup
+
+Personal custom maps use the same game database and deliberately do not rely on Hibernate schema creation. Before deploying the custom-map feature, run `backend/src/main/resources/db/schema-custom-maps.sql` as the schema owner, then grant the runtime role access:
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.custom_maps TO game_runtime_role;
+```
+
+The table stores each validated layout under a server-generated ID and its authenticated owner. If this script has not been applied, the built-in catalog still loads, but personal map library requests cannot succeed.
+
 # Backend map layout preview
 
 `GET /api/maps/default` returns a static board layout compatible with the frontend's `MapLayoutData`. It requires the existing bearer-token authentication. It does not require a room, create a game session, or change any live game.

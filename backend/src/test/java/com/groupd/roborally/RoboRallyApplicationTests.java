@@ -42,7 +42,9 @@ class RoboRallyApplicationTests {
 
 	@BeforeEach
 	void provisionHistorySchemaForTest() {
-		new ResourceDatabasePopulator(new ClassPathResource("db/schema-history.sql")).execute(gameDataSource);
+		new ResourceDatabasePopulator(
+				new ClassPathResource("db/schema-history.sql"),
+				new ClassPathResource("db/schema-custom-maps.sql")).execute(gameDataSource);
 	}
 
 	@Test

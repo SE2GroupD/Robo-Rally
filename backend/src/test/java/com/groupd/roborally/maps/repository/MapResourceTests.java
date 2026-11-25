@@ -20,8 +20,12 @@ import com.groupd.roborally.maps.model.definition.CheckpointPlacement;
 import com.groupd.roborally.maps.model.definition.MapDefinition;
 import com.groupd.roborally.maps.model.definition.BoardPlacement;
 import com.groupd.roborally.maps.service.DefaultMapLayoutService;
+import com.groupd.roborally.maps.model.MapLayout;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
 
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -50,6 +54,32 @@ class MapResourceTests {
             assertEquals(layout, gameMap.getLayout());
             assertTrue(gameMap.getFinalCheckpointNumber() > 0, layout.mapId());
         }
+    }
+
+    @Test
+    void customMapTemplateIsAPlayableUploadWithEveryTileComponent() throws Exception {
+        var mapper = BoardJsonMapperConfigurer.configure(JsonMapper.builder(), true)
+                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build();
+        MapLayout template;
+        try (var input = new ClassPathResource("custom-map-template.json").getInputStream()) {
+            template = mapper.readValue(input, MapLayout.class);
+        }
+
+        var tiles = template.boards().stream().flatMap(board -> board.tiles().stream()).toList();
+        assertDoesNotThrow(() -> GameMap.createFromLayout(template));
+        assertTrue(tiles.stream().anyMatch(Tile::hasPit));
+        assertTrue(tiles.stream().anyMatch(Tile::hasAntenna));
+        assertTrue(tiles.stream().anyMatch(Tile::isSpawnPoint));
+        assertTrue(tiles.stream().anyMatch(tile -> tile.walls() != null));
+        assertTrue(tiles.stream().anyMatch(tile -> tile.checkpointNumber() != null));
+        assertTrue(tiles.stream().anyMatch(tile -> tile.gear() != null));
+        assertTrue(tiles.stream().anyMatch(tile -> tile.conveyor() != null));
+        assertTrue(tiles.stream().anyMatch(tile -> tile.pushPanel() != null));
+        assertTrue(tiles.stream().anyMatch(tile -> tile.laser() != null));
+        assertTrue(tiles.stream().anyMatch(tile -> tile.rebootToken() != null));
     }
 
     @Test
