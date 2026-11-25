@@ -53,7 +53,7 @@ The application uses a dual-database setup. Secrets are kept out of version cont
 # --- Auth Database (Neon) ---
 AUTH_DB_USER=neondb_owner
 AUTH_DB_PASSWORD=your_neon_password
-SPRING_DATASOURCE_AUTH_URL=jdbc:postgresql://your-neon-endpoint/neondb?sslmode=require&channel_binding=require
+SPRING_DATASOURCE_AUTH_URL="jdbc:postgresql://your-neon-endpoint/neondb?sslmode=require&channel_binding=require"
 
 # --- Game Database (Local Docker) ---
 GAME_DB_NAME=roborally_game
@@ -158,8 +158,15 @@ https://se2-d.compute.dtu.dk
 
 ## Running the `backend` through terminal with the .env file
 
-```
+```bash
 cd ./backend
-set -a; source ../.env; set +a 
-./mvnw spring-boot:run
+(
+  set -a &&
+  source ../.env &&
+  set +a &&
+  export SPRING_DATASOURCE_GAME_URL="${SPRING_DATASOURCE_GAME_URL_LOCAL:-$SPRING_DATASOURCE_GAME_URL}" &&
+  ./mvnw spring-boot:run
+)
 ```
+
+If Maven reports multiple main classes and one name ends in ` 2`, run `./mvnw clean` from `backend` to clear the generated files, then repeat the startup command.

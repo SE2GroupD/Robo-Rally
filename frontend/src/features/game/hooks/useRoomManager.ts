@@ -156,8 +156,11 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   }
 
   function joinPublicRoom(room: JoinedRoom) {
-    setJoinedRoom(room);
-    navigate('/join-battle');
+    const isHost = room.hostPlayerId === room.playerId;
+    setSoloRoom(null);
+    setHostRoom(isHost ? room : null);
+    setJoinedRoom(isHost ? null : room);
+    navigate(room.status === 'STARTED' ? '/game' : isHost ? '/host-battle' : '/join-battle');
   }
 
   return {

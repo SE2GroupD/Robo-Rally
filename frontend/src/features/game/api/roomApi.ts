@@ -92,15 +92,10 @@ export class RoomFullError extends Error {
 }
 
 /** The server marks a join rejected for a full room with error ROOM_FULL plus the player count and limit. */
-async function roomFullError(response: Response): Promise<RoomFullError | null> {
-  try {
-    const body = await response.json();
-    return body?.error === 'ROOM_FULL' && Number.isInteger(body.playerCount) && Number.isInteger(body.maxPlayers)
-      ? new RoomFullError(body.playerCount, body.maxPlayers)
-      : null;
-  } catch {
-    return null;
-  }
+function roomFullError(body: { error?: string; playerCount: number; maxPlayers: number } | null): RoomFullError | null {
+  return body?.error === 'ROOM_FULL' && Number.isInteger(body.playerCount) && Number.isInteger(body.maxPlayers)
+    ? new RoomFullError(body.playerCount, body.maxPlayers)
+    : null;
 }
 
 export interface JoinedRoom {
@@ -145,7 +140,9 @@ export async function joinRoom(roomCode: string, playerName: string): Promise<Jo
 
   if (response.status === 400) throw new Error('Check your room code and try again.');
   if (response.status === 404) throw new Error('Could not find that room. Check the code with your host.');
-  if (response.status === 409) throw (await roomFullError(response)) ?? new Error('This game has already started.');
+  if (response.status === 409) {
+    throw roomFullError(await response.json().catch(() => null)) ?? new Error('This game has already started.');
+  }
   if (!response.ok) throw new Error('Could not join the room. Please try again.');
 
   const room = await response.json();
@@ -176,15 +173,20 @@ export async function joinRoom(roomCode: string, playerName: string): Promise<Jo
   return room;
 }
 
+export const PUBLIC_ROOM_STATUSES = ['OPEN', 'FULL', 'STARTED', 'FINISHED'] as const;
+export type PublicRoomStatus = (typeof PUBLIC_ROOM_STATUSES)[number];
+
 export interface PublicRoom {
   gameId: string;
   roomName: string;
   hostPlayerName: string;
   playerCount: number;
   maxPlayers: number;
+  status: PublicRoomStatus;
+  mine: boolean;
 }
 
-function validateRoom(room: unknown): room is JoinedRoom {
+function validateRoom(room: unknown, allowStarted = false): room is JoinedRoom {
   return Boolean(
     room &&
     typeof room === 'object' &&
@@ -201,7 +203,7 @@ function validateRoom(room: unknown): room is JoinedRoom {
     typeof room.hostPlayerId === 'string' &&
     room.hostPlayerId &&
     'status' in room &&
-    room.status === 'WAITING' &&
+    (room.status === 'WAITING' || (allowStarted && room.status === 'STARTED')) &&
     'players' in room &&
     Array.isArray(room.players) &&
     room.players.every(
@@ -213,10 +215,15 @@ function validateRoom(room: unknown): room is JoinedRoom {
   );
 }
 
-function publicRoomError(status: number): Error {
-  if (status === 400) return new Error('Check the room details and try again.');
-  if (status === 404) return new Error('That public room is no longer available.');
-  if (status === 409) return new Error('This room has already started.');
+async function publicRoomError(response: Response): Promise<Error> {
+  if (response.status === 400) return new Error('Check the room details and try again.');
+  if (response.status === 403) return new Error('You are no longer in this room.');
+  if (response.status === 404) return new Error('That public room is no longer available.');
+  if (response.status === 409) {
+    const body = await response.json().catch(() => null);
+    if (body?.roomStatus === 'FINISHED') return new Error('This game has already finished.');
+    return roomFullError(body) ?? new Error('This room has already started.');
+  }
   return new Error('The public room request could not be completed. Please try again.');
 }
 
@@ -239,6 +246,8 @@ export async function listPublicRooms(signal?: AbortSignal): Promise<PublicRoom[
         typeof room.gameId === 'string' &&
         typeof room.roomName === 'string' &&
         typeof room.hostPlayerName === 'string' &&
+        PUBLIC_ROOM_STATUSES.includes(room.status) &&
+        typeof room.mine === 'boolean' &&
         Number.isInteger(room.playerCount) &&
         Number.isInteger(room.maxPlayers) &&
         room.playerCount >= 1 &&
@@ -288,14 +297,27 @@ export async function joinPublicRoom(gameId: string, playerName: string): Promis
     body: JSON.stringify({ playerName }),
     signal: AbortSignal.timeout(15000),
   });
-  if (response.status === 409) {
-    const fullError = await roomFullError(response);
-    if (fullError) throw fullError;
-  }
-  if (!response.ok) throw publicRoomError(response.status);
+  if (!response.ok) throw await publicRoomError(response);
 
   const room = await response.json();
   if (!validateRoom(room)) throw new Error('The room service returned an unexpected response.');
+  return room;
+}
+
+export async function rejoinPublicRoom(gameId: string): Promise<JoinedRoom> {
+  if (!API_BASE_URL) throw new Error('Room service is unavailable. Please try again later.');
+
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/games/public/${encodeURIComponent(gameId)}/rejoin`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw await publicRoomError(response);
+
+  const room = await response.json();
+  if (!validateRoom(room, true) || room.gameId !== gameId) {
+    throw new Error('The room service returned an unexpected response.');
+  }
   return room;
 }
 

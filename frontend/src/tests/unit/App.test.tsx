@@ -160,6 +160,8 @@ beforeEach(() => {
         hostPlayerName: 'Mia',
         playerCount: 2,
         maxPlayers: 6,
+        status: 'OPEN',
+        mine: false,
       },
     ];
 

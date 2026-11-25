@@ -67,6 +67,7 @@ describe('authentication', () => {
     'setRoomVisibility',
     'setMaxPlayers',
     'joinPublicRoom',
+    'rejoinPublicRoom',
     'selectRobot',
     'setRobotName',
     'suggestRobotName',
@@ -184,7 +185,15 @@ describe('joinRoom', () => {
 });
 
 describe('public rooms', () => {
-  const listed = { gameId: 'g1', roomName: 'Friday', hostPlayerName: 'Ada', playerCount: 1, maxPlayers: 6 };
+  const listed = {
+    gameId: 'g1',
+    roomName: 'Friday',
+    hostPlayerName: 'Ada',
+    playerCount: 1,
+    maxPlayers: 6,
+    status: 'OPEN',
+    mine: false,
+  };
 
   it('lists rooms and validates each entry', async () => {
     const api = await loadApi();
@@ -193,6 +202,8 @@ describe('public rooms', () => {
     expect(lastCall().url).toBe('https://api.test/api/games/public');
 
     reply(200, [{ ...listed, playerCount: 7 }]);
+    await expect(api.listPublicRooms()).rejects.toThrow('unexpected response');
+    reply(200, [{ ...listed, status: 'UNKNOWN' }]);
     await expect(api.listPublicRooms()).rejects.toThrow('unexpected response');
     reply(200, { rooms: [] });
     await expect(api.listPublicRooms()).rejects.toThrow('unexpected response');
@@ -227,6 +238,24 @@ describe('public rooms', () => {
     await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('Ask the host to make room');
     reply(409, { error: 'ROOM_FULL', playerCount: 6, maxPlayers: 6 });
     await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('All seats are taken. Find another battle.');
+  });
+
+  it('says when a public game finished before the join completed', async () => {
+    const api = await loadApi();
+    reply(409, { roomStatus: 'FINISHED' });
+    await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('already finished');
+  });
+
+  it('rejoins a started game by id with the current account', async () => {
+    const api = await loadApi();
+    const started = { ...joined, status: 'STARTED' };
+    reply(200, started);
+    await expect(api.rejoinPublicRoom('g1')).resolves.toEqual(started);
+    expect(lastCall().url).toBe('https://api.test/api/games/public/g1/rejoin');
+    expect(lastCall().init.headers.Authorization).toBe('Bearer jwt');
+
+    reply(403);
+    await expect(api.rejoinPublicRoom('g1')).rejects.toThrow('no longer in this room');
   });
 
   it('changes the player limit and validates the result', async () => {

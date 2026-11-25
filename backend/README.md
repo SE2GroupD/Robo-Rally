@@ -16,6 +16,10 @@ GRANT USAGE, SELECT ON SEQUENCE public.match_players_id_seq TO game_runtime_role
 
 Verify with the runtime account that `SELECT COUNT(*) FROM public.matches` and `SELECT COUNT(*) FROM public.match_players` both succeed, then start the backend. A new match can be saved only after this one-time setup.
 
+## US57 finished public rooms
+
+Apply `src/main/resources/db/schema-finished-public-rooms.sql` to the same game database before starting this version of the backend. If the runtime account differs from the schema owner, grant it `SELECT` and `INSERT` on `public.finished_public_rooms`. The public list shows the 15 most recent finishes from this table, including after the backend restarts.
+
 # Backend map layout preview
 
 `GET /api/maps/default` returns a static board layout compatible with the frontend's `MapLayoutData`. It requires the existing bearer-token authentication. It does not require a room, create a game session, or change any live game.
