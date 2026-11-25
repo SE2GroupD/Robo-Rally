@@ -21,7 +21,8 @@ import {
   RebootToken,
   LaserEmitter,
 } from './TileFeatures.tsx';
-import { LaserBeamFx } from './LaserBeamFx.tsx';
+import { LaserBeamFx, StaticLaserBeamFx } from './LaserBeamFx.tsx';
+import { staticLaserPaths } from '../../../data/laserPaths.ts';
 
 export interface SceneRobot {
   playerId: string;
@@ -91,6 +92,7 @@ export function BoardScene({
   settle,
 }: BoardSceneProps) {
   const settings = useMemo(() => ({ still, phase }), [still, phase]);
+  const staticBeams = useMemo(() => staticLaserPaths(board), [board]);
   const robotGroups = useRef(new Map<string, Group>());
 
   return (
@@ -98,6 +100,9 @@ export function BoardScene({
       <Lighting board={board} />
       <Plate board={board} />
       <Floors board={board} />
+      {staticBeams.map((beam) => (
+        <StaticLaserBeamFx key={`${beam.x},${beam.y}`} beam={beam} board={board} />
+      ))}
       {board.tiles.filter(hasFeatures).map((tile) => (
         <Tile3D
           key={`${tile.x},${tile.y}`}

@@ -5,11 +5,14 @@ import { mapBounds, TILE_GAP, TILE_PITCH, TILE_SIZE, validateMapLayout } from '.
 import { GameBoard } from './boards/GameBoard';
 import { StartBoard } from './boards/StartBoard';
 import steelTexture from '../../../../assets/steel.png';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { AvatarId, Direction } from '../../types/Board';
 import { describeRobotPlay } from '../../data/cardLabels.ts';
 import { LaserBeams } from './LaserBeams.tsx';
 import type { LaserBeamDto } from '../../types/GameStateDto';
+import { layoutBoard } from '../../data/board3d.ts';
+import { staticLaserPaths } from '../../data/laserPaths.ts';
+import { StaticLaserBeams } from './StaticLaserBeams.tsx';
 
 const BOARD_CORNERS = [
   '-left-9 -top-9 border-l-2 border-t-2',
@@ -31,7 +34,13 @@ interface MapLayoutProps {
 }
 
 export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayoutProps) {
-  if (validateMapLayout(layout).length) return <p role="alert">Map layout is invalid</p>;
+  const validationErrors = useMemo(() => validateMapLayout(layout), [layout]);
+  const staticBeams = useMemo(
+    () => (validationErrors.length ? [] : staticLaserPaths(layoutBoard(layout))),
+    [layout, validationErrors],
+  );
+
+  if (validationErrors.length) return <p role="alert">Map layout is invalid</p>;
 
   const bounds = mapBounds(layout.boards);
 
@@ -70,6 +79,7 @@ export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayou
           )}
         </section>
       ))}
+      <StaticLaserBeams beams={staticBeams} />
       {/* Overhead factory light falling on the board, brightest at the top. */}
       <div
         aria-hidden="true"

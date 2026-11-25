@@ -74,3 +74,23 @@ export function LaserBeamFx({ beam, board }: { beam: LaserBeamDto; board: Pick<B
     </group>
   );
 }
+
+/** The thin, unanimated laser guide painted permanently between an emitter and its stopping point. */
+export function StaticLaserBeamFx({ beam, board }: { beam: LaserBeamDto; board: Pick<Board3DData, 'width' | 'height'> }) {
+  const [x, z] = tileCenter(beam.x, beam.y, board);
+  const reach = beamReach(beam);
+  const length = MUZZLE_Z + reach;
+
+  return (
+    <group
+      name={`static laser beam ${beam.direction.toLowerCase()}`}
+      position={[x, BEAM_HEIGHT, z]}
+      rotation-y={directionYaw(beam.direction)}
+    >
+      <mesh rotation-x={Math.PI / 2} position-z={MUZZLE_Z - length / 2}>
+        <cylinderGeometry args={[0.012, 0.012, length, 8]} />
+        <meshStandardMaterial color={BEAM_RED} emissive={BEAM_RED} emissiveIntensity={0.8} transparent opacity={0.72} />
+      </mesh>
+    </group>
+  );
+}

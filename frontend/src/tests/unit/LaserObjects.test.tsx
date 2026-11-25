@@ -5,6 +5,7 @@ import { LaserBeams } from '../../features/game/components/map/LaserBeams';
 import { TILE_PITCH } from '../../features/game/data/boardGeometry';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 import type { LaserBeamDto } from '../../features/game/types/GameStateDto';
+import { StaticLaserBeams } from '../../features/game/components/map/StaticLaserBeams';
 
 const beam: LaserBeamDto = { x: 1, y: 2, direction: 'EAST', endX: 3, endY: 2, beams: 1, hitPlayerId: 'me' };
 
@@ -95,5 +96,15 @@ describe('2D laser beams', () => {
 
     rerender(<MapLayout layout={defaultMapLayout} laserBeams={[]} beamKey="r1" />);
     expect(screen.queryByTestId('laser-beam')).not.toBeInTheDocument();
+  });
+});
+
+describe('static 2D laser beams', () => {
+  it('draws a subdued wall-to-wall line without the firing animation', () => {
+    render(<StaticLaserBeams beams={[{ ...beam, endX: 3, hitPlayerId: null }]} />);
+
+    const line = screen.getByTestId('static-laser-beam');
+    expect(line).toHaveStyle({ width: `${2.5 * TILE_PITCH}px`, transform: 'rotate(0deg)' });
+    expect(line).not.toHaveClass('laser-beam');
   });
 });

@@ -8,6 +8,7 @@ import com.groupd.roborally.maps.validation.MapDefinitionValidator;
 import com.groupd.roborally.maps.mapper.MapLayoutAssembler;
 
 import com.groupd.roborally.game.model.Walls;
+import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GearRotation;
 import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.game.model.Conveyor;
@@ -41,6 +42,17 @@ class MapResourceTests {
     private final ClasspathMapCatalogRepository loader = new ClasspathMapCatalogRepository();
 
     @Test
+    void everyCatalogMapBuildsAPlayableGameMap() {
+        var service = new DefaultMapLayoutService();
+
+        for (var layout : service.getLayouts()) {
+            var gameMap = GameMap.createFromLayout(layout);
+            assertEquals(layout, gameMap.getLayout());
+            assertTrue(gameMap.getFinalCheckpointNumber() > 0, layout.mapId());
+        }
+    }
+
+    @Test
     void readsCatalogFromAJarWithoutFilesystemResources() throws Exception {
         var definitions = loader.load("map-catalog.json");
         var paths = new java.util.ArrayList<>(List.of("map-catalog.json"));
@@ -62,7 +74,17 @@ class MapResourceTests {
         try (var isolated = new URLClassLoader(new java.net.URL[]{jar.toUri().toURL()}, null)) {
             var service = new DefaultMapLayoutService(new ClasspathMapCatalogRepository(isolated).load("map-catalog.json"));
             assertEquals(new DefaultMapLayoutService().getLayouts(), service.getLayouts());
-            assertEquals(List.of("extra-crispy", "risky-crossing", "burnout", "chop-shop-challenge"), service.getLayouts().stream().map(layout -> layout.mapId()).toList());
+            assertEquals(List.of(
+                    "extra-crispy",
+                    "risky-crossing",
+                    "burnout",
+                    "chop-shop-challenge",
+                    "dizzy-highway",
+                    "high-octane",
+                    "fractionation",
+                    "lost-bearings",
+                    "gear-stripper"),
+                    service.getLayouts().stream().map(layout -> layout.mapId()).toList());
         }
     }
 
