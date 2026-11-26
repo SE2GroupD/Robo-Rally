@@ -1,4 +1,4 @@
-import type { LaserBeamDto } from '../../../../../../../../Downloads/frontend-reboot-changed-files/features/game/types/GameStateDto.ts';
+import type { LaserBeamDto } from '../types/GameStateDto.ts';
 
 /** The names of the robots that `shooterId`'s laser hit in the beams being replayed. */
 export function shotBy(beams: LaserBeamDto[] | undefined, shooterId: string, nameOf: (playerId: string) => string): string[] {
