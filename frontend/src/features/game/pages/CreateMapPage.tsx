@@ -70,7 +70,7 @@ export function CreateMapPage({ onBack }: { onBack: () => void }) {
             <li>Exactly one 3×10 start board.</li>
             <li>At least one 10×10 game board.</li>
             <li>Up to 10 connected boards, with no overlaps.</li>
-            <li>One priority antenna, at least one spawn point, and checkpoints numbered from 1.</li>
+            <li>One priority antenna, at least two starting spawn points on the start board, and checkpoints numbered from 1.</li>
           </ul>
           <Button
             size="small"

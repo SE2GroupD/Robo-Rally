@@ -3,9 +3,11 @@ package com.groupd.roborally.maps.service;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.maps.entity.CustomMapEntity;
+import com.groupd.roborally.maps.model.BoardKind;
 import com.groupd.roborally.maps.model.MapLayout;
 import com.groupd.roborally.maps.repository.CustomMapJpaRepository;
 import com.groupd.roborally.maps.validation.MapLayoutValidator;
+import com.groupd.roborally.room.model.GameRoom;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,6 +89,14 @@ public class CustomMapService {
 
     private void validate(MapLayout layout) {
         List<String> errors = new java.util.ArrayList<>(MapLayoutValidator.validate(layout));
+        long startingSpawns = layout.boards().stream()
+                .filter(board -> board.kind() == BoardKind.START)
+                .flatMap(board -> board.tiles().stream())
+                .filter(Tile::isSpawnPoint)
+                .count();
+        if (startingSpawns < GameRoom.MIN_PLAYERS) {
+            errors.add("The start board needs at least " + GameRoom.MIN_PLAYERS + " starting spawn points.");
+        }
         var checkpoints = new java.util.ArrayList<Integer>();
         for (var board : layout.boards()) {
             for (Tile tile : board.tiles()) {
