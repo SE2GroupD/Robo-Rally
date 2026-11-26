@@ -231,7 +231,7 @@ export function ProfileMenu({
                 </svg>
                 <span className="text-sm font-bold">Log Out</span>
               </button>
-                            <hr className="mx-2 my-0.5 h-px border-0 bg-white/10" />
+              <hr className="mx-2 my-0.5 h-px border-0 bg-white/10" />
               <button
                 ref={(element) => {
                   itemRefs.current[3] = element;

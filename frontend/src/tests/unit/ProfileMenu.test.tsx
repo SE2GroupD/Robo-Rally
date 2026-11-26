@@ -7,6 +7,7 @@ function renderMenu(props: { username?: string; pictureSrc?: string; isGuest?: b
   const onEditProfile = vi.fn();
   const onLogout = vi.fn();
   const onChangePassword = vi.fn();
+  const onDeleteAccount = vi.fn();
   render(
     <div>
       <button type="button">Elsewhere</button>
@@ -17,10 +18,17 @@ function renderMenu(props: { username?: string; pictureSrc?: string; isGuest?: b
         onEditProfile={onEditProfile}
         onChangePassword={onChangePassword}
         onLogout={onLogout}
+        onDeleteAccount={onDeleteAccount}
       />
     </div>,
   );
-  return { onEditProfile, onChangePassword, onLogout, trigger: screen.getByRole('button', { name: 'My Profile' }) };
+  return {
+    onEditProfile,
+    onChangePassword,
+    onLogout,
+    onDeleteAccount,
+    trigger: screen.getByRole('button', { name: 'My Profile' }),
+  };
 }
 
 describe('ProfileMenu picture', () => {
@@ -68,13 +76,18 @@ describe('ProfileMenu menu', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('offers Edit Profile, then Change Password, then Log Out', async () => {
+  it('offers Edit Profile, then Change Password, then Log Out then Delete Account', async () => {
     const { trigger } = renderMenu({ username: 'Ada' });
 
     await userEvent.click(trigger);
 
     const items = screen.getAllByRole('menuitem');
-    expect(items.map((item) => item.getAttribute('aria-label'))).toEqual(['Edit Profile', 'Change Password', 'Log Out']);
+    expect(items.map((item) => item.getAttribute('aria-label'))).toEqual([
+      'Edit Profile',
+      'Change Password',
+      'Log Out',
+      'Delete Account',
+    ]);
     expect(screen.getByText('Robot, avatar and bio')).toBeInTheDocument();
     expect(screen.getByText('Signed in as')).toHaveTextContent('Signed in as Ada');
   });
@@ -121,6 +134,17 @@ describe('ProfileMenu menu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  it('asks to delete my account and closes the menu when I choose Delete Account', async () => {
+    const { trigger, onDeleteAccount, onLogout } = renderMenu();
+    await userEvent.click(trigger);
+
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete Account' }));
+
+    expect(onDeleteAccount).toHaveBeenCalledTimes(1);
+    expect(onLogout).not.toHaveBeenCalled();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   it('closes when I click the profile again', async () => {
     const { trigger } = renderMenu();
     await userEvent.click(trigger);
@@ -164,19 +188,22 @@ describe('ProfileMenu menu', () => {
     const edit = screen.getByRole('menuitem', { name: 'Edit Profile' });
     const password = screen.getByRole('menuitem', { name: 'Change Password' });
     const logout = screen.getByRole('menuitem', { name: 'Log Out' });
+    const deleteAccount = screen.getByRole('menuitem', { name: 'Delete Account' });
 
     await userEvent.keyboard('{ArrowDown}');
     expect(password).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
     expect(logout).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
+    expect(deleteAccount).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
     expect(edit).toHaveFocus();
     await userEvent.keyboard('{ArrowUp}');
-    expect(logout).toHaveFocus();
+    expect(deleteAccount).toHaveFocus();
     await userEvent.keyboard('{Home}');
     expect(edit).toHaveFocus();
     await userEvent.keyboard('{End}');
-    expect(logout).toHaveFocus();
+    expect(deleteAccount).toHaveFocus();
   });
 
   it('does not open for a guest, and says they need to log in', async () => {

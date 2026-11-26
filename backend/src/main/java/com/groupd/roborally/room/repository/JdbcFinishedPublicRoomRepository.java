@@ -59,13 +59,13 @@ public class JdbcFinishedPublicRoomRepository implements FinishedPublicRoomRepos
         // Room names are "<host>'s battle room", so the name is replaced there too.
         return jdbc.update("""
                 UPDATE public.finished_public_rooms
-                SET room_name = REPLACE(room_name, host_player_name, ?),
+                SET room_name = REPLACE(CAST(room_name AS VARCHAR), CAST(host_player_name AS VARCHAR), ?),
                     host_player_name = ?
                 WHERE EXISTS (
                     SELECT 1 FROM public.match_players mp
                     WHERE mp.match_id = finished_public_rooms.game_id
                       AND mp.player_id = ?
-                      AND mp.player_name = finished_public_rooms.host_player_name)
+                      AND mp.player_name = CAST(finished_public_rooms.host_player_name AS VARCHAR))
                 """, replacementName, replacementName, playerId);
     }
 }

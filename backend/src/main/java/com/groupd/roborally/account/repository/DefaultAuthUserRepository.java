@@ -20,6 +20,6 @@ public class DefaultAuthUserRepository implements AuthUserRepository {
 
     @Override
     public int deleteUser(String userId) {
-        return jdbc.update("DELETE FROM neon_auth.\"user\" WHERE id::text = ?", userId);
+        return jdbc.update("DELETE FROM neon_auth.\"user\" WHERE CAST(id AS VARCHAR) = ?", userId);
     }
 }

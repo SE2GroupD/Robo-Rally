@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import App from '../../App';
 import { createTestSocket } from '../fixtures/gameStream';
 import type * as GlobalSocket from '../../features/game/hooks/useGlobalSocket';
+import { deleteAccount } from '../../features/auth/api/deleteAccount';
 
 let socket: ReturnType<typeof createTestSocket>;
 vi.mock('../../features/game/hooks/useGlobalSocket', async (importOriginal) => ({
@@ -32,6 +33,7 @@ vi.mock('@neondatabase/neon-js/auth', () => {
     }),
   };
 });
+vi.mock('../../features/auth/api/deleteAccount', () => ({ deleteAccount: vi.fn() }));
 
 function renderApp() {
   return render(
@@ -442,5 +444,48 @@ describe('change password navigation', () => {
     renderApp();
     expect(screen.getByText('Loading...')).toBeInTheDocument();
     expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument();
+  });
+});
+
+describe('account deletion', () => {
+  beforeEach(() => {
+    vi.mocked(deleteAccount).mockReset();
+    vi.mocked(neon.signOut).mockClear();
+  });
+
+  it('deletes my account from the profile menu and logs me out', async () => {
+    const user = userEvent.setup();
+    vi.mocked(deleteAccount).mockResolvedValue(null);
+    vi.mocked(neon.signOut).mockImplementationOnce(async () => {
+      vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: false, error: null } as any);
+      return undefined as never;
+    });
+    renderApp();
+    await expectPath('/main-menu');
+
+    await user.click(screen.getByRole('button', { name: 'My Profile' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete Account' }));
+    await screen.findByRole('dialog', { name: 'Delete your account?' });
+    await user.click(screen.getByRole('button', { name: 'Delete account' }));
+
+    await expectPath('/login');
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(neon.signOut).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps me signed in on the main menu when I cancel', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await expectPath('/main-menu');
+
+    await user.click(screen.getByRole('button', { name: 'My Profile' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete Account' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe('/main-menu');
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(neon.signOut).not.toHaveBeenCalled();
   });
 });
