@@ -381,7 +381,7 @@ class GameApplicationServiceTests {
         PlayerHandResultResponse next = games.getPlayerHand(gameId, "a");
         assertFalse(next.isLockedIn());
         assertEquals(9, next.cards().size());
-        assertEquals(9, next.discardPileCount());
+        assertEquals(11, next.discardPileCount());
         assertEquals(4, next.drawPileCount());
     }
 

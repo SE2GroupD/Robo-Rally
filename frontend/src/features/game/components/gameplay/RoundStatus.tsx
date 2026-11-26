@@ -11,6 +11,7 @@ const PHASE_LABELS: Record<ResolutionPhase, string> = {
   PUSH_PANEL: 'Push panels',
   GEAR: 'Gears & checkpoints',
   BOARD_LASER: 'Board lasers',
+  ROBOT_LASER: 'Robot lasers',
 };
 
 // What the round asks of a player holding each interactive card.

@@ -68,15 +68,23 @@ class GameServiceWinnerTest {
         assertEquals(List.of(1), state.checkpointProgress().getFirst().completedCheckpoints());
         assertEquals(Direction.SOUTH, state.robots().getFirst().direction());
         assertEquals(1, state.lastResolution().steps().size());
-        assertEquals(ActivationStep.GEAR, state.lastResolution().steps().getFirst().phases().getLast().phase());
+
+        var claim = state.lastResolution().steps().getFirst().phases().stream()
+                .filter(phase -> !phase.checkpointEvents().isEmpty())
+                .findFirst().orElseThrow();
+        assertEquals(ActivationStep.GEAR, claim.phase());
+        assertEquals(1, claim.checkpointEvents().getFirst().checkpointNumber());
+
         assertEquals(1, state.matchReplay().size());
-        assertEquals(1, state.matchReplay().getFirst().steps().getFirst().phases().getLast()
-                .checkpointEvents().getFirst().checkpointNumber());
+        var replayClaim = state.matchReplay().getFirst().steps().getFirst().phases().stream()
+                .filter(phase -> !phase.checkpointEvents().isEmpty())
+                .findFirst().orElseThrow();
+        assertEquals(1, replayClaim.checkpointEvents().getFirst().checkpointNumber());
+
         assertThrows(IllegalStateException.class, () -> games.getPlayerHand(gameId, playerId));
         assertThrows(IllegalStateException.class, () -> games.submitPlayerRegisters(gameId, playerId, program));
         assertEquals(state, games.getGameState(gameId, playerId));
     }
-
     @Test
     void verifyConveyorMovingRobotOffCheckpointPreventsPrematureWin() {
         Tile checkpoint = new Tile(0, 0, false, null, false, false,
@@ -105,8 +113,11 @@ class GameServiceWinnerTest {
         assertEquals(playerId, state.winner().playerId());
         assertEquals(1, state.robots().getFirst().x());
         assertEquals(1, state.lastResolution().steps().size());
-        assertEquals(ActivationStep.GEAR, state.lastResolution().steps().getFirst().phases().getLast().phase());
-        assertEquals(1, state.lastResolution().steps().getFirst().phases().getLast()
-                .checkpointEvents().getFirst().checkpointNumber());
+
+        var claim = state.lastResolution().steps().getFirst().phases().stream()
+                .filter(phase -> !phase.checkpointEvents().isEmpty())
+                .findFirst().orElseThrow();
+        assertEquals(ActivationStep.GEAR, claim.phase());
+        assertEquals(1, claim.checkpointEvents().getFirst().checkpointNumber());
     }
 }
