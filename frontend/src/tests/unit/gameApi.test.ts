@@ -129,4 +129,48 @@ describe('game requests', () => {
 
     await expect(api.reportRegisterProgress('g1', 2, 1)).rejects.toThrow('Failed to report register progress');
   });
+
+  it('sends pause request, vote, ready, prolong, and early resume calls and surfaces failures', async () => {
+    const api = await loadApi('https://api.test/api');
+
+    reply(204);
+    await api.requestGamePause('g1');
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/pause/request');
+    expect(lastCall().init).toMatchObject({ method: 'POST', body: JSON.stringify({}) });
+
+    reply(204);
+    await api.requestGamePause('g1', 2_000_000_000_000);
+    expect(lastCall().init).toMatchObject({ method: 'POST', body: JSON.stringify({ resumeAtEpochMs: 2_000_000_000_000 }) });
+
+    reply(204);
+    await api.submitPauseVote('g1', false);
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/pause/vote');
+    expect(lastCall().init).toMatchObject({ method: 'POST', body: JSON.stringify({ approve: false }) });
+
+    reply(204);
+    await api.submitPauseResumeReady('g1', true);
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/pause/ready');
+    expect(lastCall().init).toMatchObject({ method: 'POST', body: JSON.stringify({ ready: true }) });
+
+    reply(204);
+    await api.prolongGamePause('g1', 2_000_000_300_000);
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/pause/prolong');
+    expect(lastCall().init).toMatchObject({ method: 'POST', body: JSON.stringify({ resumeAtEpochMs: 2_000_000_300_000 }) });
+
+    reply(204);
+    await api.resumeGameEarly('g1');
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/pause/resume-early');
+    expect(lastCall().init.method).toBe('POST');
+
+    reply(409);
+    await expect(api.requestGamePause('g1')).rejects.toThrow('Failed to request pause');
+    reply(409);
+    await expect(api.submitPauseVote('g1', true)).rejects.toThrow('Failed to submit pause vote');
+    reply(409);
+    await expect(api.submitPauseResumeReady('g1', true)).rejects.toThrow('Failed to submit resume readiness');
+    reply(400);
+    await expect(api.prolongGamePause('g1', 123)).rejects.toThrow('Failed to prolong pause');
+    reply(409);
+    await expect(api.resumeGameEarly('g1')).rejects.toThrow('Failed to resume game early');
+  });
 });

@@ -1,0 +1,120 @@
+sequenceDiagram
+    autonumber
+
+    participant Req as Requester (GamePausePanel)
+    participant Peers as Other Players (GamePage)
+    participant Host as Host (GamePausePanel)
+    participant Ctrl as GameController and RoomController
+    participant App as GameApplicationService
+    participant Sess as GameSession and PauseState
+    participant Pres as DefaultPlayerPresenceService
+    participant Room as DefaultRoomService and GameEngine
+    participant Stomp as StompGameEventPublisher
+
+    Note over Req,Stomp: 1. Request Scheduled Pause with Date and Time (US76)
+    Req->>Ctrl: POST /api/game/:roomId/pause/request (resumeAtEpochMs from date-time picker or preset)
+    Ctrl->>App: requestPause(gameId, playerId, resumeAt)
+    App->>Sess: requestPause(playerId, disconnected, now, resumeAt)
+    Note right of Sess: Validates 1 pause per round, no open vote, future resumeAt
+    Note right of Sess: Opens 15s vote with requester counted as YES
+    App->>Stomp: publishGameState(snapshot OPEN, requestedResumeAt)
+    Stomp-->>Req: /topic/game/:id/state-update (OPEN)
+    Stomp-->>Peers: /topic/game/:id/state-update (OPEN)
+    Stomp-->>Host: /topic/game/:id/state-update (OPEN)
+
+    Note over Req,Stomp: 2. Pause Vote (15-Second Window)
+    Peers->>Ctrl: POST /api/game/:roomId/pause/vote (approve)
+    Ctrl->>App: castPauseVote(gameId, playerId, approve)
+    App->>Sess: castPauseVote(playerId, approve, disconnected, now)
+
+    alt Majority (over 50% of connected players) votes YES
+        Note right of Sess: Status PASSED, pauseEndsAt = requestedResumeAt
+        Note right of Sess: Freezes US67 and US70 timers keeping remaining time
+        App->>Stomp: publishGameState(snapshot PAUSED)
+        Stomp-->>Req: /topic/game/:id/state-update (PAUSED)
+        Stomp-->>Peers: /topic/game/:id/state-update (PAUSED)
+        Stomp-->>Host: /topic/game/:id/state-update (PAUSED)
+        Note over Req,Host: useGameReplay finishes active robot action before pausing
+    else Majority votes NO or 15s vote timer expires
+        opt 15s timer expires before all votes arrive
+            Pres->>App: tickPauseTimers(gameId) every 2s
+            App->>Sess: tickPauseTimers(disconnected, now)
+        end
+        Note right of Sess: Status FAILED, game continues
+        App->>Stomp: publishGameState(snapshot FAILED)
+        Stomp-->>Req: /topic/game/:id/state-update (FAILED)
+        Stomp-->>Peers: /topic/game/:id/state-update (FAILED)
+        Stomp-->>Host: /topic/game/:id/state-update (FAILED)
+    end
+
+    Note over Req,Stomp: 3. While Paused - Leave Without Stopping, Rejoin Later, and Host Prolong
+    opt Player steps away to Main Menu without stopping the match
+        Note over Peers: Clicks Leave Room or Back to Menu (Rejoin Later)
+        Note over Peers: useRoomManager keeps activeRoom in localStorage and skips /leave
+        Pres->>Pres: Marks player disconnected after 20s without heartbeat
+        Note over Peers: Later clicks Rejoin Ongoing Game, Public Rooms Rejoin, or enters room code
+        Peers->>Ctrl: POST /api/games/join (roomCode) or GET /api/game/:roomId/snapshot
+        Ctrl->>Room: joinRoom returns existing STARTED room for member
+        App->>Pres: recordActivity(gameId, playerId) clears disconnected status
+        App-->>Peers: Returns live GameState snapshot (PAUSED)
+    end
+
+    opt Host prolongs the pause with new date and time
+        Host->>Ctrl: POST /api/game/:roomId/pause/prolong (newResumeAtEpochMs)
+        Ctrl->>App: prolongPause(gameId, hostPlayerId, newResumeAt)
+        App->>Room: getRoom(gameId, hostPlayerId) to verify host
+        App->>Sess: prolongPause(newResumeAt, now)
+        Note right of Sess: Validates newResumeAt is later than current pauseEndsAt
+        App->>Stomp: publishGameState(snapshot updated pauseEndsAt)
+        Stomp-->>Req: /topic/game/:id/state-update (updated date and time)
+        Stomp-->>Peers: /topic/game/:id/state-update (updated date and time)
+        Stomp-->>Host: /topic/game/:id/state-update (updated date and time)
+    end
+
+    Note over Req,Stomp: 4. Resuming or Auto-Deleting the Game
+    alt Path A - All players rejoin early and mark Ready
+        Req->>Ctrl: POST /api/game/:roomId/pause/ready (ready true)
+        Peers->>Ctrl: POST /api/game/:roomId/pause/ready (ready true)
+        Host->>Ctrl: POST /api/game/:roomId/pause/ready (ready true)
+        Ctrl->>App: setResumeReady(gameId, playerId, true)
+        App->>Sess: setResumeReady(playerId, true, disconnected, now)
+        Note right of Sess: All players connected and ready triggers resumeFromPause
+        Note right of Sess: Restores frozen US67 and US70 timers from remaining time
+        App->>Stomp: publishGameState(snapshot RESUMED)
+        Stomp-->>Req: /topic/game/:id/state-update (RESUMED)
+        Stomp-->>Peers: /topic/game/:id/state-update (RESUMED)
+        Stomp-->>Host: /topic/game/:id/state-update (RESUMED)
+    else Path B - Host resumes early (at least 2 players rejoined)
+        Host->>Ctrl: POST /api/game/:roomId/pause/resume-early
+        Ctrl->>App: resumePauseEarly(gameId, hostPlayerId)
+        App->>Room: getRoom(gameId, hostPlayerId) to verify host and min players
+        loop For each absent player
+            App->>Room: kickAbsentPlayer(gameId, absentId, INACTIVE)
+            App->>Room: gameEngine.removePlayer(session, absentId)
+        end
+        App->>Sess: resumeFromPause(now)
+        Note right of Sess: Restores frozen US67 and US70 timers from remaining time
+        App->>Stomp: publishGameState(snapshot RESUMED)
+        Stomp-->>Req: /topic/game/:id/state-update (RESUMED)
+        Stomp-->>Peers: /topic/game/:id/state-update (RESUMED)
+        Stomp-->>Host: /topic/game/:id/state-update (RESUMED)
+    else Path C - Scheduled resume time arrives (2s Presence Sweep)
+        Pres->>App: tickPauseTimers(gameId)
+        App->>Sess: isPauseScheduleExpired(now) returns true
+        alt At least 2 players rejoined on time (or 1 in training)
+            loop For each absent player
+                App->>Room: kickAbsentPlayer(gameId, absentId, INACTIVE)
+                App->>Room: gameEngine.removePlayer(session, absentId)
+            end
+            Note right of Room: Transfers host automatically if absent host was kicked
+            App->>Sess: resumeFromPause(now)
+            Note right of Sess: Restores frozen US67 and US70 timers from remaining time
+            App->>Stomp: publishGameState(snapshot RESUMED)
+            Stomp-->>Req: /topic/game/:id/state-update (RESUMED)
+            Stomp-->>Peers: /topic/game/:id/state-update (RESUMED)
+            Stomp-->>Host: /topic/game/:id/state-update (RESUMED)
+        else Fewer than 2 players rejoined on time (0 or 1 player)
+            App->>Room: deleteRoom(gameId)
+            App->>App: endGame(gameId) clearing session, presence, snapshot
+        end
+    end

@@ -146,6 +146,8 @@ function App() {
               onJoinBattle={() => navigate('/join-battle')}
               onMatchHistory={() => navigate('/history')}
               onProfile={() => navigate('/profile')}
+              rejoinRoomCode={roomManager.rejoinRoom?.roomCode}
+              onRejoinGame={roomManager.rejoinRoom ? roomManager.rejoinActiveGame : undefined}
               pictureSrc={profilePictureSrc}
               onChangePassword={() => navigate('/change-password')}
               onLogout={handleLogout}
@@ -163,7 +165,7 @@ function App() {
           playerInfo ? (
             <StartPlatformPage
               username={playerInfo.username}
-              onBack={roomManager.returnToMenu}
+              onBack={() => navigate('/main-menu')}
               onJoined={roomManager.joinPublicRoom}
             />
           ) : (
@@ -175,13 +177,15 @@ function App() {
       <Route
         path="/history"
         element={
-          playerInfo ? <MatchHistoryPage username={playerInfo.username} onBack={roomManager.returnToMenu} /> : loginRedirect
+          playerInfo ? <MatchHistoryPage username={playerInfo.username} onBack={() => navigate('/main-menu')} /> : loginRedirect
         }
       />
 
       <Route
         path="/profile"
-        element={playerInfo ? <ProfilePage username={playerInfo.username} onBack={roomManager.returnToMenu} /> : loginRedirect}
+        element={
+          playerInfo ? <ProfilePage username={playerInfo.username} onBack={() => navigate('/main-menu')} /> : loginRedirect
+        }
       />
 
       <Route
@@ -194,6 +198,7 @@ function App() {
               error={roomManager.soloError}
               onRetry={roomManager.startSoloGame}
               onBack={roomManager.returnToMenu}
+              onStepAway={roomManager.stepAwayToMenu}
             />
           ) : (
             loginRedirect
@@ -226,7 +231,7 @@ function App() {
             <JoinBattlePage
               username={playerInfo.username}
               room={roomManager.joinedRoom}
-              onJoined={roomManager.setJoinedRoom}
+              onJoined={roomManager.joinPublicRoom}
               onBack={roomManager.returnToMenu}
               onRoomChange={roomManager.setJoinedRoom}
             />

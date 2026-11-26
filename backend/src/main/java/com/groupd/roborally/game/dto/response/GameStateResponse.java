@@ -41,5 +41,58 @@ public record GameStateResponse(
         AntennaResponse antenna,
         long revision,
         Map<String, Boolean> readyPlayers,
-        Map<String, Integer> registerCounts) {
+        Map<String, Integer> registerCounts,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        PauseStateResponse pauseState) {
+
+    public GameStateResponse(
+            UUID gameId,
+            int width,
+            int height,
+            List<RobotStateResponse> robots,
+            List<Tile> tiles,
+            int round,
+            List<String> lockedInPlayerIds,
+            List<String> disconnectedPlayerIds,
+            List<CheckpointProgressResponse> checkpointProgress,
+            int totalCheckpoints,
+            WinnerResponse winner,
+            boolean stopped,
+            RoundReplayResponse lastResolution,
+            List<RoundReplayResponse> matchReplay,
+            List<PendingChoiceResponse> pendingChoices,
+            MapLayout layout,
+            AntennaResponse antenna,
+            long revision,
+            Map<String, Boolean> readyPlayers,
+            Map<String, Integer> registerCounts) {
+        this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
+                checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
+                pendingChoices, layout, antenna, revision, readyPlayers, registerCounts, null);
+    }
+
+    public GameStateResponse(
+            UUID gameId,
+            int width,
+            int height,
+            List<RobotStateResponse> robots,
+            List<Tile> tiles,
+            int round,
+            List<String> lockedInPlayerIds,
+            List<String> disconnectedPlayerIds,
+            List<CheckpointProgressResponse> checkpointProgress,
+            int totalCheckpoints,
+            WinnerResponse winner,
+            boolean stopped,
+            RoundReplayResponse lastResolution,
+            List<RoundReplayResponse> matchReplay,
+            List<PendingChoiceResponse> pendingChoices,
+            MapLayout layout,
+            AntennaResponse antenna,
+            long revision,
+            Map<String, Boolean> readyPlayers) {
+        this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
+                checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
+                pendingChoices, layout, antenna, revision, readyPlayers, Map.of(), null);
+    }
 }

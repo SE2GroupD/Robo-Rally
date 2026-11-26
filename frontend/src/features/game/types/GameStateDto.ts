@@ -101,6 +101,20 @@ export interface TileDto {
 /** What a stopped round waits for: an interactive card's action, or the facing of a rebooted robot. */
 export type ChoiceKind = 'CARD' | 'REBOOT_DIRECTION';
 
+export type PauseVoteStatus = 'OPEN' | 'PASSED' | 'FAILED' | 'RESUMED';
+
+export interface PauseStateDto {
+  round: number;
+  requestedByPlayerId: string;
+  status: PauseVoteStatus;
+  votes: Record<string, boolean>;
+  voteEndsAtEpochMs?: number | null;
+  requestedResumeAtEpochMs?: number | null;
+  pauseEndsAtEpochMs?: number | null;
+  resumeReadyPlayerIds: string[];
+  pausedInCurrentRound: boolean;
+}
+
 // A player the round is stopped for. For a CARD choice (the default): the card that needs a choice and what they
 // can pick. For REBOOT_DIRECTION: their robot rebooted, `card` is null and `directions` are the facings to pick from.
 export interface PendingChoiceDto {
@@ -134,6 +148,7 @@ export interface BoardStateDto {
   /** Immutable completed rounds, in the order they occurred. */
   matchReplay?: TurnResolutionDto[];
   pendingChoices: PendingChoiceDto[];
+  pauseState?: PauseStateDto | null;
 }
 
 export interface WinnerDto {

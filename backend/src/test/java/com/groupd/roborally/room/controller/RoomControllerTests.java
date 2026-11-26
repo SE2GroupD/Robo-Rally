@@ -153,6 +153,12 @@ class RoomControllerTests {
                 currentMockSubject = guestId;
                 mvc.perform(post("/api/games/join").contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Guest\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.status").value("STARTED"));
+
+                currentMockSubject = "outsider-id";
+                mvc.perform(post("/api/games/join").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Outsider\"}"))
                         .andExpect(status().isConflict());
 
                 currentMockSubject = hostId;

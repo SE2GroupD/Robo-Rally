@@ -7,6 +7,7 @@ import { useGameState } from '../hooks/useGameState';
 import { useGameReplay } from '../hooks/useGameReplay';
 import { RevealedRegisters } from '../components/gameplay/RevealedRegisters';
 import { useInGameSocket } from '../hooks/useInGameSocket';
+import { prolongGamePause, requestGamePause, resumeGameEarly, submitPauseResumeReady, submitPauseVote } from '../api/gameApi';
 import { toTileData } from '../data/serverTiles';
 import { Map } from '../components/map/Map';
 import { ProgrammingPhase } from '../components/programming/ProgrammingPhase';
@@ -15,6 +16,7 @@ import { RoundStatus } from '../components/gameplay/RoundStatus';
 import { RoutineChoice } from '../components/gameplay/RoutineChoice';
 import { RebootChoice } from '../components/gameplay/RebootChoice';
 import { GameHeading } from '../components/gameplay/GameHeading';
+import { GamePausePanel } from '../components/gameplay/GamePausePanel';
 import { PhaseTrack } from '../components/gameplay/PhaseTrack';
 import { SoundToggle } from '../components/gameplay/SoundToggle';
 import { useCheckpointBursts } from '../hooks/useCheckpointBursts';
@@ -40,6 +42,8 @@ interface GamePageProps {
   error: string;
   onRetry: () => void;
   onBack: () => void;
+  /** Steps back to the menu without stopping the ongoing match so the player can rejoin later. */
+  onStepAway?: () => void;
 }
 
 /** How long the screen waits in the dark for the board before showing the game regardless. */
@@ -49,7 +53,7 @@ const INTRO_RELEASE_MS = 1000;
 const EMPTY_MATCH_REPLAY = [] as const;
 
 // Solo and multiplayer games share the same active-game view.
-export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageProps) {
+export function GamePage({ room, isStarting, error, onRetry, onBack, onStepAway }: GamePageProps) {
   // A refresh loses the in-memory room, so there is nothing to show.
   if (!room && !isStarting && !error) return <Navigate to="/main-menu" replace />;
 
@@ -69,12 +73,20 @@ export function GamePage({ room, isStarting, error, onRetry, onBack }: GamePageP
           </Button>
         </>
       )}
-      {room && <ActiveGame key={room.gameId} initialRoom={room} onLeft={onBack} />}
+      {room && <ActiveGame key={room.gameId} initialRoom={room} onLeft={onBack} onStepAway={onStepAway} />}
     </div>
   );
 }
 
-function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: () => void }) {
+function ActiveGame({
+  initialRoom,
+  onLeft,
+  onStepAway,
+}: {
+  initialRoom: JoinedRoom;
+  onLeft: () => void;
+  onStepAway?: () => void;
+}) {
   const session = useRoomSession({ initialRoom, onLeft });
   const { room, busy, error, closed, kicked, leave, leaveWithoutRedirect } = session;
   const [departedState, setDepartedState] = useState<LiveGameState | null>(null);
@@ -103,11 +115,24 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
     robotFx,
     progressState,
     isReplaying,
+    isReplayPaused,
     playback,
     programmingRound,
     revealed: revealedRegisters,
     replacements,
   } = useGameReplay(state);
+  const [requestingPause, setRequestingPause] = useState(false);
+  const pauseState = state?.pauseState ?? null;
+  const isGamePaused = Boolean(pauseState?.status === 'PASSED' && (!isReplaying || isReplayPaused));
+  const canRequestPause = Boolean(
+    state &&
+    !replayOnlyState &&
+    !state.winner &&
+    !state.stopped &&
+    pauseState?.status !== 'OPEN' &&
+    pauseState?.status !== 'PASSED' &&
+    !(pauseState?.pausedInCurrentRound && pauseState.round === state.round),
+  );
   const liveCelebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const matchReplay = useMatchReplay(state?.matchReplay ?? EMPTY_MATCH_REPLAY);
   const replayFrame = matchReplay.active ? matchReplay.frame : null;
@@ -158,7 +183,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
   // Only once the replay has caught up, so the player sees the board as it is when deciding.
   // It replaces the (empty, locked) hand so the whole board stays in view.
   const myChoice =
-    replayOnlyState || isReplaying || state !== progressState
+    replayOnlyState || isReplaying || state !== progressState || isGamePaused
       ? undefined
       : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
@@ -309,22 +334,92 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             </div>
           )}
           {!replayOnlyState && results.available && !matchReplay.active && (
-            <Button ref={showResultsRef} size="small" className="shrink-0" disabled={busy} onClick={results.show}>
+            <Button ref={showResultsRef} size="small" className="shrink-0" disabled={busy || isGamePaused} onClick={results.show}>
               Show results
+            </Button>
+          )}
+          {state && !raceOver && !replayOnlyState && (
+            <Button
+              size="small"
+              className="shrink-0"
+              variant="secondary"
+              disabled={busy || !canRequestPause}
+              onClick={() => setRequestingPause(true)}
+            >
+              Pause Game
             </Button>
           )}
           <SoundToggle />
           <Button
             size="small"
             className="shrink-0"
-            disabled={busy}
-            onClick={replayOnlyState ? onLeft : leaveWithReplay}
+            disabled={busy || (!onStepAway && isGamePaused)}
+            onClick={replayOnlyState ? onLeft : !raceOver && onStepAway ? onStepAway : leaveWithReplay}
             variant="secondary"
           >
             {replayOnlyState ? 'Back to Menu' : 'Leave Room'}
           </Button>
         </header>
-        <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
+        {!replayOnlyState && !raceOver && (
+          <GamePausePanel
+            pauseState={pauseState}
+            players={room.players}
+            disconnectedPlayerIds={state?.disconnectedPlayerIds ?? []}
+            currentPlayerId={room.playerId}
+            isHost={isHost}
+            requestingPause={requestingPause}
+            isGamePaused={isGamePaused}
+            onLeaveToMenu={onStepAway}
+            onCancelRequest={() => setRequestingPause(false)}
+            onRequestPause={async (resumeAtEpochMs) => {
+              setRequestingPause(false);
+              try {
+                await requestGamePause(room.gameId, resumeAtEpochMs);
+                refresh();
+              } catch {
+                // Server state refreshes over WebSocket.
+              }
+            }}
+            onVote={async (approve) => {
+              try {
+                await submitPauseVote(room.gameId, approve);
+                refresh();
+              } catch {
+                // Server state refreshes over WebSocket.
+              }
+            }}
+            onResumeReady={async () => {
+              try {
+                await submitPauseResumeReady(room.gameId, true);
+                refresh();
+              } catch {
+                // Server state refreshes over WebSocket.
+              }
+            }}
+            onProlong={async (newResumeAtEpochMs) => {
+              try {
+                await prolongGamePause(room.gameId, newResumeAtEpochMs);
+                refresh();
+              } catch {
+                // Server state refreshes over WebSocket.
+              }
+            }}
+            onResumeEarly={async () => {
+              try {
+                await resumeGameEarly(room.gameId);
+                refresh();
+              } catch {
+                // Server state refreshes over WebSocket.
+              }
+            }}
+          />
+        )}
+        <div
+          className={cn(
+            'grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]',
+            isGamePaused && 'pointer-events-none select-none',
+          )}
+        >
           <aside
             aria-label="Race standings"
             className="flex min-h-0 flex-col overflow-clip border-r border-white/5 bg-linear-to-b from-slate-900/70 to-slate-950/80 p-4 shadow-[inset_-12px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md"
@@ -344,7 +439,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
                 readinessState={readinessState}
                 registerCounts={state.registerCounts}
                 showRegisterProgress={!raceOver && programmingRound !== null}
-                onKick={isHost && !raceOver ? setKickTargetId : undefined}
+                onKick={isHost && !raceOver && !isGamePaused ? setKickTargetId : undefined}
               />
             )}
             {!matchReplay.active && !state?.stopped && !!revealedRegisters?.length && (
@@ -355,9 +450,9 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             <ProgrammingPhase
               roomId={room.gameId}
               round={raceOver ? null : programmingRound}
-              completed={raceOver && !isReplaying}
+              completed={(raceOver && !isReplaying) || isGamePaused}
               recoveredHand={hand ?? null}
-              synchronized={synchronized}
+              synchronized={synchronized && !isGamePaused}
               onSettled={refresh}
               onCardsLocked={() => sendReadyStatus(true)}
               activeRegister={displayPlayback?.registerNumber}

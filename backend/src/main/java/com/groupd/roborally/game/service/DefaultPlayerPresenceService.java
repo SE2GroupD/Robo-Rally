@@ -90,8 +90,12 @@ public class DefaultPlayerPresenceService implements PlayerPresenceService {
             }
             GameService gameService = gameServiceProvider.getIfAvailable();
             if (gameService != null) {
-                for (String disconnectedId : currentlyDisconnected) {
-                    gameService.handleDisconnectedPlayerTimeout(gameId, disconnectedId);
+                gameService.tickPauseTimers(gameId);
+                boolean hasConnectedPlayer = currentlyDisconnected.size() < session.getRobots().size();
+                if (hasConnectedPlayer) {
+                    for (String disconnectedId : currentlyDisconnected) {
+                        gameService.handleDisconnectedPlayerTimeout(gameId, disconnectedId);
+                    }
                 }
             }
         }

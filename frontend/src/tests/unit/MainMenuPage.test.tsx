@@ -90,4 +90,26 @@ describe('MainMenuPage profile menu', () => {
 
     expect(onChangePassword).toHaveBeenCalledTimes(1);
   });
+
+  it('shows a Rejoin Ongoing Game button when the player stepped away from an active match', async () => {
+    const onRejoinGame = vi.fn();
+    render(
+      <MainMenuPage
+        username="Ada"
+        onLogout={vi.fn()}
+        onChangePassword={vi.fn()}
+        onStartGame={vi.fn()}
+        onStartPlatform={vi.fn()}
+        onHostBattle={vi.fn()}
+        onJoinBattle={vi.fn()}
+        onMatchHistory={vi.fn()}
+        onProfile={vi.fn()}
+        rejoinRoomCode="ABC234"
+        onRejoinGame={onRejoinGame}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Rejoin Ongoing Game (ABC234)' }));
+    expect(onRejoinGame).toHaveBeenCalledTimes(1);
+  });
 });

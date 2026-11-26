@@ -165,7 +165,7 @@ export async function joinRoom(roomCode: string, playerName: string): Promise<Jo
     !room.playerId ||
     typeof room.hostPlayerId !== 'string' ||
     !room.hostPlayerId ||
-    room.status !== 'WAITING' ||
+    !['WAITING', 'STARTED'].includes(room.status) ||
     !Array.isArray(room.players) ||
     !room.players.every(
       (player: JoinedRoom['players'][number]) =>
@@ -434,7 +434,8 @@ async function readRoom(response: Response, expected: JoinedRoom): Promise<Joine
     !room ||
     room.gameId !== expected.gameId ||
     room.playerId !== expected.playerId ||
-    room.hostPlayerId !== expected.hostPlayerId ||
+    typeof room.hostPlayerId !== 'string' ||
+    !room.hostPlayerId ||
     room.roomCode !== expected.roomCode ||
     !['WAITING', 'STARTED'].includes(room.status) ||
     !Array.isArray(room.players) ||

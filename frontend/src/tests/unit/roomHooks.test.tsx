@@ -328,4 +328,24 @@ describe('useRoomManager', () => {
     expect(result.current.activeRoom).toEqual(created);
     expect(navigate).toHaveBeenLastCalledWith('/host-battle');
   });
+
+  it('keeps an ongoing started game alive when stepping away to menu or navigating back, and allows rejoining', () => {
+    const startedHost: JoinedRoom = { ...room, status: 'STARTED' };
+    const { result, navigate, rerender } = manager('Ada', '/game');
+
+    act(() => result.current.joinPublicRoom(startedHost));
+    expect(result.current.rejoinRoom).toEqual(startedHost);
+
+    // Stepping away to menu does NOT call leaveRoom and keeps rejoinRoom intact.
+    act(() => result.current.stepAwayToMenu());
+    rerender({ pathname: '/main-menu' });
+    expect(leaveRoom).not.toHaveBeenCalled();
+    expect(result.current.activeRoom).toEqual(startedHost);
+    expect(result.current.rejoinRoom).toEqual(startedHost);
+    expect(navigate).toHaveBeenLastCalledWith('/main-menu');
+
+    // Rejoining returns to /game.
+    act(() => result.current.rejoinActiveGame());
+    expect(navigate).toHaveBeenLastCalledWith('/game');
+  });
 });

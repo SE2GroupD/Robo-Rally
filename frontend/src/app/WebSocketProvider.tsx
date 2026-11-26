@@ -28,6 +28,18 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
       connectHeaders: {
         Authorization: `Bearer ${token}`,
       },
+      beforeConnect: async () => {
+        if (typeof neon.getSession !== 'function') return;
+        try {
+          const fresh = await neon.getSession();
+          const freshToken = fresh.data?.session?.token;
+          if (freshToken) {
+            client.connectHeaders = { Authorization: `Bearer ${freshToken}` };
+          }
+        } catch {
+          // Keep the last known token if session lookup fails transiently.
+        }
+      },
 
       onConnect: () => {
         if (active) setConnection({ client, token });

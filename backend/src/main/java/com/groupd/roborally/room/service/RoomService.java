@@ -62,4 +62,10 @@ public interface RoomService {
     GameRoom setDeckOptions(UUID gameId, String playerId, Boolean wormInStartingDecks, Boolean trojanHorseInStartingDecks);
 
     GameRoom getRoomByGameId(UUID gameId);
+
+    /** Deletes a room directly (e.g., when too few players rejoin a scheduled pause on time). */
+    default void deleteRoom(UUID gameId) {}
+
+    /** Removes an absent player from a paused game when the game resumes without them. */
+    default void kickAbsentPlayer(UUID gameId, String playerId, KickReason reason) {}
 }
