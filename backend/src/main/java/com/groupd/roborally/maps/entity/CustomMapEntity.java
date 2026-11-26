@@ -1,4 +1,4 @@
-package com.groupd.roborally.game.entity;
+package com.groupd.roborally.maps.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

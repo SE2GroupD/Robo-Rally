@@ -1,6 +1,6 @@
-package com.groupd.roborally.game.repository;
+package com.groupd.roborally.maps.repository;
 
-import com.groupd.roborally.game.entity.CustomMapEntity;
+import com.groupd.roborally.maps.entity.CustomMapEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

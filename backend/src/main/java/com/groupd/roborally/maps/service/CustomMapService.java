@@ -1,10 +1,10 @@
 package com.groupd.roborally.maps.service;
 
-import com.groupd.roborally.game.entity.CustomMapEntity;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.Tile;
-import com.groupd.roborally.game.repository.CustomMapJpaRepository;
+import com.groupd.roborally.maps.entity.CustomMapEntity;
 import com.groupd.roborally.maps.model.MapLayout;
+import com.groupd.roborally.maps.repository.CustomMapJpaRepository;
 import com.groupd.roborally.maps.validation.MapLayoutValidator;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
