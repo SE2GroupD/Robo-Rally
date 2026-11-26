@@ -13,10 +13,6 @@ import java.util.UUID;
 
 public interface MatchRecordRepository extends JpaRepository<MatchRecordEntity, UUID> {
 
-    @EntityGraph(attributePaths = {"players"})
-    @Query("SELECT DISTINCT m FROM MatchRecordEntity m JOIN m.players p WHERE p.playerId = :playerId ORDER BY m.playedAt DESC")
-    List<MatchRecordEntity> findMatchesByPlayerIdWithPlayers(@Param("playerId") String playerId);
-
     // US48: the deleted player's rows in match history become an anonymous "Deleted user"
     @Modifying
     @Query("""
@@ -38,4 +34,17 @@ public interface MatchRecordRepository extends JpaRepository<MatchRecordEntity, 
     int anonymiseWinner(@Param("playerId") String playerId,
                         @Param("deletedId") String deletedId,
                         @Param("deletedName") String deletedName);
+    @Query("""
+        SELECT DISTINCT m
+        FROM MatchRecordEntity m
+        WHERE EXISTS (
+            SELECT p.id
+            FROM MatchPlayerEntity p
+            WHERE p.match = m
+            AND p.playerId = :playerId
+        )
+        ORDER BY m.playedAt DESC
+        """)
+    List<MatchRecordEntity> findMatchesByPlayerIdWithPlayers(
+            @Param("playerId") String playerId);
 }

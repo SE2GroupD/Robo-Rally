@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAppNavigation } from './app/useAppNavigation';
 import { ChangePasswordPage } from './features/auth/pages/ChangePasswordPage';
 import { DeleteAccountDialog } from './features/auth/components/DeleteAccountDialog';
@@ -7,8 +7,8 @@ import { MainMenuPage } from './features/menu/pages/MainMenuPage';
 import { GamePage } from './features/game/pages/GamePage';
 import { HostBattlePage } from './features/game/pages/HostBattlePage';
 import { JoinBattlePage } from './features/game/pages/JoinBattlePage';
-import { StartPlatformPage } from './features/game/pages/StartPlatformPage';
 import { MatchHistoryPage } from './features/game/pages/MatchHistoryPage';
+import { SavedMatchReplayPage } from './features/game/pages/SavedMatchReplayPage';
 import { ProfilePage } from './features/game/pages/ProfilePage';
 import { MenuScreen } from './shared/components/menu-screen/MenuScreen';
 import { VerifyEmailForm } from './features/auth/pages/VerifyEmailForm';
@@ -144,7 +144,6 @@ function App() {
             <>
               <MainMenuPage
                 onStartGame={roomManager.startSoloGame}
-                onStartPlatform={() => navigate('/start-platform')}
                 onHostBattle={roomManager.hostBattle}
                 onJoinBattle={() => navigate('/join-battle')}
                 onMatchHistory={() => navigate('/history')}
@@ -171,14 +170,16 @@ function App() {
         }
       />
 
+      <Route path="/start-platform" element={playerInfo ? <Navigate to="/join-battle" replace /> : loginRedirect} />
+
       <Route
-        path="/start-platform"
+        path="/history"
         element={
           playerInfo ? (
-            <StartPlatformPage
+            <MatchHistoryPage
               username={playerInfo.username}
               onBack={roomManager.returnToMenu}
-              onJoined={roomManager.joinPublicRoom}
+              onWatchReplay={(matchId) => navigate(`/history/${matchId}/replay`)}
             />
           ) : (
             loginRedirect
@@ -187,10 +188,8 @@ function App() {
       />
 
       <Route
-        path="/history"
-        element={
-          playerInfo ? <MatchHistoryPage username={playerInfo.username} onBack={roomManager.returnToMenu} /> : loginRedirect
-        }
+        path="/history/:matchId/replay"
+        element={playerInfo ? <SavedReplayRoute onBack={() => navigate('/history')} /> : loginRedirect}
       />
 
       <Route
@@ -253,6 +252,11 @@ function App() {
       <Route path="*" element={<Navigate to={playerInfo ? '/main-menu' : '/'} replace />} />
     </Routes>
   );
+}
+
+function SavedReplayRoute({ onBack }: { onBack: () => void }) {
+  const { matchId } = useParams();
+  return matchId ? <SavedMatchReplayPage matchId={matchId} onBack={onBack} /> : <Navigate to="/history" replace />;
 }
 
 export default App;

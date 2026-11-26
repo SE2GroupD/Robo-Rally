@@ -7,9 +7,10 @@ import { useMatchHistory } from '../hooks/useMatchHistory';
 interface MatchHistoryPageProps {
   username: string;
   onBack: () => void;
+  onWatchReplay: (matchId: string) => void;
 }
 
-export function MatchHistoryPage({ username, onBack }: MatchHistoryPageProps) {
+export function MatchHistoryPage({ username, onBack, onWatchReplay }: MatchHistoryPageProps) {
   const { history, isLoading, error, refresh } = useMatchHistory();
 
   return (
@@ -43,7 +44,7 @@ export function MatchHistoryPage({ username, onBack }: MatchHistoryPageProps) {
             <span>Loading pilot match logs…</span>
           </div>
         ) : (
-          <MatchHistoryList history={history} />
+          <MatchHistoryList history={history} onWatchReplay={onWatchReplay} />
         )}
       </div>
     </MenuScreen>
