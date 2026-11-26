@@ -121,10 +121,10 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
   return frames;
 }
 
-export function useMatchReplay(rounds: readonly TurnResolutionDto[]) {
+export function useMatchReplay(rounds: readonly TurnResolutionDto[], autoStart = false) {
   const frames = useMemo(() => buildMatchReplayFrames(rounds), [rounds]);
-  const [active, setActive] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  const [active, setActive] = useState(autoStart);
+  const [playing, setPlaying] = useState(autoStart && frames.length > 1);
   const [frameIndex, setFrameIndex] = useState(0);
   const [speed, setSpeed] = useState(1);
   const frame = frames[frameIndex] ?? null;

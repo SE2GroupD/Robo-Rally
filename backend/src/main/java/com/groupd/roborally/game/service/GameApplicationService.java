@@ -115,7 +115,13 @@ public class GameApplicationService implements GameService {
                 var snapshotOpt = snapshotService.loadSnapshot(gameId);
                 if (snapshotOpt.isPresent()) {
                     GameMap board = roomService.createGameMap(room);
-                    return snapshotService.restoreSession(snapshotOpt.get(), board);
+
+                    GameSession restoredSession =
+                            snapshotService.restoreSession(snapshotOpt.get(), board);
+
+                    restoredSession.initializeParticipants(room.players());
+
+                    return restoredSession;
                 }
             }
             return createSession(room);
@@ -129,6 +135,8 @@ public class GameApplicationService implements GameService {
             throw new IllegalStateException("Too many players for this board (max " + spawns.size() + ").");
         }
         GameSession session = new GameSession(board);
+        session.initializeParticipants(room.players());
+
         for (int i = 0; i < room.players().size(); i++) {
             var player = room.players().get(i);
             Position spawn = player.startPosition() == null ? spawns.get(i) : player.startPosition();
@@ -146,7 +154,6 @@ public class GameApplicationService implements GameService {
             return;
         }
         if (session.isOver()) {
-            snapshotService.deleteSnapshot(gameId);
             return;
         }
         if (session.getRound() > roundBefore && session.getActiveRound() == null) {
@@ -242,6 +249,17 @@ public class GameApplicationService implements GameService {
     }
 
     @Override
+    public void ensureSessionStarted(UUID gameId, String playerId) {
+        coordinator.execute(gameId, () -> {
+            GameRoom room = roomService.getRoom(gameId, playerId);
+
+            if (room.status() == RoomStatus.STARTED) {
+                getOrCreateSession(gameId, playerId);
+            }
+        });
+    }
+
+    @Override
     public void removePlayer(UUID gameId, String playerId) {
         coordinator.execute(gameId, () -> {
             GameSession session = sessionRepository.find(gameId);
@@ -261,10 +279,36 @@ public class GameApplicationService implements GameService {
     @Override
     public void endGame(UUID gameId) {
         coordinator.execute(gameId, () -> {
+            GameRoom room = roomService.getRoomByGameId(gameId);
+            GameSession session = sessionRepository.find(gameId);
+
+            if (room != null && room.status() == RoomStatus.STARTED) {
+
+                if (session == null) {
+                    session = getOrCreateSession(
+                        gameId,
+                        room.hostPlayerId()
+                    );
+                }
+
+                if (!session.isOver()) {
+                    session.stop();
+                }
+
+                if (!session.isHistoryRecorded()
+                        && matchHistoryService != null) {
+
+                    matchHistoryService.recordMatch(room, session);
+                    session.markHistoryRecorded();
+                }
+            }
+
             sessionRepository.remove(gameId);
+
             if (snapshotService != null) {
                 snapshotService.deleteSnapshot(gameId);
             }
+
             if (presenceService != null) {
                 presenceService.clearGame(gameId);
             }
@@ -368,6 +412,10 @@ public class GameApplicationService implements GameService {
                         LOGGER.info("Calling recordMatch: gameId={}", gameId);
                         matchHistoryService.recordMatch(room, session);
                         session.markHistoryRecorded();
+
+                        if (snapshotService != null) {
+                            snapshotService.deleteSnapshot(gameId);
+                        }
                         LOGGER.info(
                                 "recordMatch completed successfully; history recorded or already present: gameId={}",
                                 gameId);

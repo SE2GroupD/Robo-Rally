@@ -1,9 +1,13 @@
 package com.groupd.roborally.game.service;
 
+import tools.jackson.databind.ObjectMapper;
+import com.groupd.roborally.game.dto.persistence.MatchReplayArchive;
 import com.groupd.roborally.game.dto.response.MatchHistoryResponse;
 import com.groupd.roborally.game.dto.response.MatchPlayerResponse;
+import com.groupd.roborally.game.dto.response.MatchReplayResponse;
 import com.groupd.roborally.game.entity.MatchPlayerEntity;
 import com.groupd.roborally.game.entity.MatchRecordEntity;
+import com.groupd.roborally.game.mapper.RoundReplayMapper;
 import com.groupd.roborally.game.model.GameSession;
 import com.groupd.roborally.game.repository.MatchRecordRepository;
 import com.groupd.roborally.room.model.GameRoom;
@@ -16,17 +20,21 @@ import org.slf4j.LoggerFactory;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class DefaultMatchHistoryService implements MatchHistoryService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DefaultMatchHistoryService.class);
+    private static final int REPLAY_FORMAT_VERSION = 1;
 
     private final MatchRecordRepository matchRecordRepository;
+    private final ObjectMapper objectMapper;
 
-    public DefaultMatchHistoryService(MatchRecordRepository matchRecordRepository) {
+    public DefaultMatchHistoryService(MatchRecordRepository matchRecordRepository, ObjectMapper objectMapper) {
         this.matchRecordRepository = matchRecordRepository;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -37,6 +45,10 @@ public class DefaultMatchHistoryService implements MatchHistoryService {
         }
 
         UUID matchId = room.gameId();
+        List<RoomPlayer> participants =
+            session.getOriginalParticipants().isEmpty()
+                    ? room.players()
+                    : session.getOriginalParticipants();
         LOGGER.info("Preparing match history: gameId={}, players={}, winnerPlayerId={}",
                 matchId, room.players().size(), session.getWinnerPlayerId());
         if (matchRecordRepository.existsById(matchId)) {
@@ -65,7 +77,7 @@ public class DefaultMatchHistoryService implements MatchHistoryService {
 
         String winnerName = null;
         if (winnerId != null) {
-            winnerName = room.players().stream()
+            winnerName = participants.stream()
                     .filter(p -> p.playerId().equals(winnerId))
                     .map(RoomPlayer::playerName)
                     .findFirst()
@@ -75,16 +87,31 @@ public class DefaultMatchHistoryService implements MatchHistoryService {
 
         // Build player progress and calculate ranks
         List<PlayerRankEntry> rankedPlayers = new ArrayList<>();
-        for (RoomPlayer player : room.players()) {
+
+        for (RoomPlayer player : participants) {
             int completedCheckpoints = 0;
+
             try {
-                completedCheckpoints = session.getCompletedCheckpointsFor(player.playerId()).size();
+                completedCheckpoints =
+                    session.getHistoricalCompletedCheckpoints(
+                        player.playerId()
+                    );
             } catch (IllegalStateException exception) {
-                LOGGER.warn("Checkpoint progress unavailable for removed player: gameId={}, playerId={}; recording zero checkpoints",
-                        matchId, player.playerId(), exception);
+                LOGGER.warn(
+                    "Checkpoint progress unavailable: gameId={}, playerId={}",
+                    matchId, player.playerId(), exception
+                );
             }
+
             boolean isWinner = player.playerId().equals(winnerId);
-            rankedPlayers.add(new PlayerRankEntry(player, completedCheckpoints, isWinner));
+
+            rankedPlayers.add(
+                new PlayerRankEntry(
+                    player,
+                    completedCheckpoints,
+                    isWinner
+                )
+            );
         }
 
         // Sort: Winner first, then by completedCheckpoints DESC
@@ -114,6 +141,8 @@ public class DefaultMatchHistoryService implements MatchHistoryService {
             playerEntity.setWinner(entry.isWinner);
             match.addPlayer(playerEntity);
         }
+
+        saveReplayArchive(match, session);
 
         LOGGER.info("Saving match history: gameId={}, players={}, winnerPlayerId={}",
                 matchId, match.getPlayers().size(), winnerId);
@@ -164,11 +193,84 @@ public class DefaultMatchHistoryService implements MatchHistoryService {
                     match.getWinnerPlayerId(),
                     match.getWinnerPlayerName(),
                     myResult,
-                    standings
+                    standings,
+                    match.getReplayJson() != null && !match.getReplayJson().isBlank()
             ));
         }
 
         return responses;
+    }
+
+    @Override
+    @Transactional(value = "gameTransactionManager", readOnly = true)
+    public Optional<MatchReplayResponse> getMatchReplay(UUID matchId, String playerId) {
+        return matchRecordRepository.findById(matchId)
+                .filter(match -> match.getPlayers().stream().anyMatch(player -> player.getPlayerId().equals(playerId)))
+                .filter(match -> match.getReplayJson() != null && !match.getReplayJson().isBlank())
+                .flatMap(match -> deserializeReplay(match, playerId));
+    }
+
+    private void saveReplayArchive(MatchRecordEntity match, GameSession session) {
+        var gameMap = session.getGameMap();
+        var replayHistory =
+            new ArrayList<>(session.getReplayHistory());
+
+        var lastResolution = session.getLastResolution();
+
+        if (lastResolution != null
+                && replayHistory.stream().noneMatch(
+                    replay -> replay.round() == lastResolution.round()
+                )) {
+
+            replayHistory.add(lastResolution);
+        }
+        if (gameMap == null || gameMap.getLayout() == null || replayHistory == null || replayHistory.isEmpty()) {
+            return;
+        }
+
+        MatchReplayArchive archive = new MatchReplayArchive(
+                REPLAY_FORMAT_VERSION,
+                match.getMapId(),
+                match.getMapName(),
+                gameMap.getLayout(),
+                gameMap.getWidth(),
+                gameMap.getHeight(),
+                match.getTotalCheckpoints(),
+                match.getPlayers().stream().map(this::toPlayerResponse).toList(),
+                replayHistory.stream().map(RoundReplayMapper::mapToRoundReplayResponse).toList()
+        );
+
+        try {
+            match.setReplayJson(objectMapper.writeValueAsString(archive));
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                "Could not serialize match replay: gameId="
+                    + match.getId(),
+                exception
+            );
+        }
+    }
+
+    private Optional<MatchReplayResponse> deserializeReplay(MatchRecordEntity match, String playerId) {
+        try {
+            MatchReplayArchive archive = objectMapper.readValue(match.getReplayJson(), MatchReplayArchive.class);
+            if (archive.version() != REPLAY_FORMAT_VERSION) {
+                LOGGER.warn("Unsupported match replay version: gameId={}, version={}", match.getId(), archive.version());
+                return Optional.empty();
+            }
+            return Optional.of(new MatchReplayResponse(
+                    match.getId(), archive.mapId(), archive.mapName(), archive.layout(), archive.width(), archive.height(),
+                    archive.totalCheckpoints(), playerId, archive.players(), archive.rounds()));
+        } catch (Exception exception) {
+            LOGGER.error("Could not deserialize match replay: gameId={}", match.getId(), exception);
+            return Optional.empty();
+        }
+    }
+
+    private MatchPlayerResponse toPlayerResponse(MatchPlayerEntity player) {
+        return new MatchPlayerResponse(
+                player.getPlayerId(), player.getPlayerName(), player.getAvatarId(), player.getRobotName(),
+                player.getFinalRank(), player.getCompletedCheckpoints(), player.isWinner());
     }
 
     private record PlayerRankEntry(RoomPlayer player, int completedCheckpoints, boolean isWinner) {}
