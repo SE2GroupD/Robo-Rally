@@ -128,15 +128,47 @@ describe('active game', () => {
     const room = { ...host, status: 'STARTED' as const, players: [...host.players, guest] };
     const weasel = { registerNumber: 2, card: 'WEASEL_ROUTINE' as const, options: ['TURN_LEFT' as const] };
     vi.mocked(fetchRoom).mockResolvedValue(room);
-    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'host-1', ...weasel }] });
+    const lastResolution: BoardStateDto['lastResolution'] = {
+      round: boardState.round,
+      startingRobots: [],
+      steps: [],
+      revealedRegisters: [
+        { 'host-1': 'MOVE_1', guest: 'MOVE_2' },
+        { 'host-1': 'SPAM', guest: 'MOVE_3' },
+      ],
+    };
+    vi.mocked(fetchBoardState).mockResolvedValue({
+      ...boardState,
+      lastResolution,
+      pendingChoices: [{ playerId: 'host-1', ...weasel }],
+    });
 
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
     expect(await screen.findByRole('dialog', { name: 'Choose your turn' })).toBeInTheDocument();
+    const panel = within(await screen.findByRole('region', { name: 'Revealed registers' }));
+    expect(panel.getByRole('button', { name: 'SPAM' })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Replaced by Weasel Routine' })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Move 3' })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Move 1' })).toBeVisible();
+    expect(panel.queryByText('R3')).toBeNull();
     cleanup();
 
-    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'guest', ...weasel }] });
+    vi.mocked(fetchBoardState).mockResolvedValue({
+      ...boardState,
+      lastResolution: {
+        ...lastResolution,
+        revealedRegisters: [
+          { 'host-1': 'MOVE_1', guest: 'MOVE_2' },
+          { 'host-1': 'MOVE_3', guest: 'WEASEL_ROUTINE' },
+        ],
+      },
+      pendingChoices: [{ playerId: 'guest', ...weasel }],
+    });
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
     expect(await screen.findByText('to pick a turn')).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole('region', { name: 'Revealed registers' })).getByRole('button', { name: 'Weasel Routine' }),
+    ).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -208,12 +240,41 @@ describe('active game', () => {
           .getAllByRole('button')
           .map((button) => button.getAttribute('aria-label')),
       ).toEqual([
-        'Host (You), place 1, 1 of 4 checkpoints completed, next checkpoint 2, Not ready',
-        'Friend, place 2, 0 of 4 checkpoints completed, next checkpoint 1, Not ready',
+        'Host (You), place 1, 1 of 4 checkpoints completed, next checkpoint 2, 0 of 5 registers filled, not submitted',
+        'Friend, place 2, 0 of 4 checkpoints completed, next checkpoint 1, 0 of 5 registers filled, not submitted',
         // The host can kick everyone else.
         'Kick Friend',
       ]),
     );
+  });
+
+  it('shows how many registers every player has filled and who has submitted', async () => {
+    const room = {
+      ...host,
+      status: 'STARTED' as const,
+      players: [...host.players, { playerId: 'guest-1', playerName: 'Friend', avatarId: null }],
+    };
+    vi.mocked(fetchRoom).mockResolvedValue(room);
+    vi.mocked(fetchBoardState).mockResolvedValue({
+      ...boardState,
+      lockedInPlayerIds: ['guest-1'],
+      registerCounts: { 'host-1': 3, 'guest-1': 5 },
+    });
+
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+
+    const positions = await screen.findByRole('region', { name: 'Race positions' });
+    await waitFor(() => {
+      const labels = within(positions)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'));
+      expect(labels[0]).toContain('3 of 5 registers filled, not submitted');
+      expect(labels[1]).toContain('5 of 5 registers filled, submitted');
+    });
+    expect(within(positions).getByText('3 / 5')).toBeInTheDocument();
+    expect(within(positions).getByText('5 / 5')).toBeInTheDocument();
+    expect(within(positions).getByText('Submitted')).toBeInTheDocument();
+    expect(within(positions).getByText('Programming')).toBeInTheDocument();
   });
 
   it('shows the result while keeping the board and final program visible', async () => {

@@ -56,8 +56,7 @@ class MatchHistoryServiceTests {
         when(session.getOriginalParticipants()).thenReturn(List.of(p1, p2));
         when(session.getHistoricalCompletedCheckpoints("pilot-1")).thenReturn(3);
         when(session.getHistoricalCompletedCheckpoints("pilot-2")).thenReturn(1);
-        when(session.getReplayHistory()).thenReturn(List.of(new RoundReplay(1, List.of(new RobotSnapshot("pilot-1", 0, 0, Direction.EAST)), List.of())));
-        when(repository.existsById(gameId)).thenReturn(false);
+when(session.getReplayHistory()).thenReturn(List.of(new RoundReplay(1, List.of(new RobotSnapshot("pilot-1", 0, 0, Direction.EAST)), List.of(), List.of())));        when(repository.existsById(gameId)).thenReturn(false);
 
         service.recordMatch(room, session);
 

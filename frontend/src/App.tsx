@@ -9,6 +9,7 @@ import { JoinBattlePage } from './features/game/pages/JoinBattlePage';
 import { StartPlatformPage } from './features/game/pages/StartPlatformPage';
 import { MatchHistoryPage } from './features/game/pages/MatchHistoryPage';
 import { SavedMatchReplayPage } from './features/game/pages/SavedMatchReplayPage';
+import { ProfilePage } from './features/game/pages/ProfilePage';
 import { MenuScreen } from './shared/components/menu-screen/MenuScreen';
 import { VerifyEmailForm } from './features/auth/pages/VerifyEmailForm';
 import { ResetPasswordForm } from './features/auth/pages/ResetPasswordForm';
@@ -16,6 +17,7 @@ import { ForgotPasswordForm } from './features/auth/pages/ForgotPasswordForm';
 import { RegisterForm } from './features/auth/components/RegisterForm';
 import roboRallyImage from './assets/hero.png';
 import { neon } from './features/auth/lib/neon';
+import { useProfilePicture } from './features/game/hooks/useProfilePicture';
 import { useRoomManager } from './features/game/hooks/useRoomManager';
 import { preloadBoard3D } from './features/game/components/map/board-3d/preload';
 import { useEffect } from 'react';
@@ -36,6 +38,8 @@ function App() {
 
   // A signed-in pilot is a game away, so the 3D board gets ready in the background.
   const signedIn = Boolean(user);
+  // The profile circle on the main menu shows the picture the pilot chose, loaded each time they arrive there.
+  const profilePictureSrc = useProfilePicture(signedIn && location.pathname === '/main-menu');
   useEffect(() => {
     if (signedIn) preloadBoard3D();
   }, [signedIn]);
@@ -142,6 +146,8 @@ function App() {
               onHostBattle={roomManager.hostBattle}
               onJoinBattle={() => navigate('/join-battle')}
               onMatchHistory={() => navigate('/history')}
+              onProfile={() => navigate('/profile')}
+              pictureSrc={profilePictureSrc}
               onChangePassword={() => navigate('/change-password')}
               onLogout={handleLogout}
               username={playerInfo.username}
@@ -185,6 +191,11 @@ function App() {
       <Route
         path="/history/:matchId/replay"
         element={playerInfo ? <SavedReplayRoute onBack={() => navigate('/history')} /> : loginRedirect}
+      />
+
+      <Route
+        path="/profile"
+        element={playerInfo ? <ProfilePage username={playerInfo.username} onBack={roomManager.returnToMenu} /> : loginRedirect}
       />
 
       <Route

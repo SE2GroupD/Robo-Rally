@@ -22,6 +22,8 @@ public class GameSession {
     private final Map<String, List<Card>> submittedRegisters = new HashMap<>();
     private final Map<String, Integer> nextCheckpointByPlayer = new HashMap<>();
     private final Map<String, Boolean> readyPlayers = new HashMap<>();
+    /** How many registers each player has filled while programming. Only the number is kept, never the cards. */
+    private final Map<String, Integer> registerProgress = new HashMap<>();
     private int round = 1;
     private long revision = 1;
     private RoundReplay lastResolution;
@@ -93,8 +95,18 @@ public class GameSession {
     }
 
     public void addPlayer(String playerId, Position start, Direction facing) {
+        addPlayer(playerId, start, facing, false);
+    }
+
+    /** Adds a player whose starting deck holds a Worm card if {@code wormInDeck}. */
+    public void addPlayer(String playerId, Position start, Direction facing, boolean wormInDeck) {
+        addPlayer(playerId, start, facing, wormInDeck, false);
+    }
+
+    /** Adds a player whose starting deck holds a Worm and/or a Trojan Horse if the room's options are on. */
+    public void addPlayer(String playerId, Position start, Direction facing, boolean wormInDeck, boolean trojanHorseInDeck) {
         robots.put(playerId, new Robot(playerId, start, facing));
-        playerMats.put(playerId, new PlayerMat());
+        playerMats.put(playerId, new PlayerMat(wormInDeck, trojanHorseInDeck));
         nextCheckpointByPlayer.put(playerId, 1);
     }
 
@@ -122,6 +134,7 @@ public class GameSession {
 
     playerMats.remove(playerId);
     readyPlayers.remove(playerId);
+    registerProgress.remove(playerId);
     submittedRegisters.remove(playerId);
     nextCheckpointByPlayer.remove(playerId);
 }
@@ -143,6 +156,45 @@ public class GameSession {
             throw new IllegalStateException("Player " + playerId + " has no robot in this session.");
         }
         submittedRegisters.put(playerId, List.copyOf(registers));
+        registerProgress.remove(playerId);
+    }
+
+    /**
+     * Remembers how many of the player's registers are filled while they are still programming. Only the number is
+     * stored: which cards sit in which registers stays hidden until activation.
+     */
+    public void setRegisterProgress(String playerId, int filledRegisters) {
+        if (!robots.containsKey(playerId)) {
+            throw new IllegalStateException("Player " + playerId + " has no robot in this session.");
+        }
+        if (filledRegisters < 0 || filledRegisters > PlayerMat.REGISTER_COUNT) {
+            throw new IllegalArgumentException(
+                    "Filled registers must be between 0 and " + PlayerMat.REGISTER_COUNT + ".");
+        }
+        if (filledRegisters == 0) {
+            registerProgress.remove(playerId);
+        } else {
+            registerProgress.put(playerId, filledRegisters);
+        }
+    }
+
+    /** The number of filled registers the player last reported, 0 if none. Does not count a submitted program. */
+    public int getRegisterProgress(String playerId) {
+        return registerProgress.getOrDefault(playerId, 0);
+    }
+
+    /**
+     * How many registers each player has filled, in join order: all {@value PlayerMat#REGISTER_COUNT} once the
+     * program is submitted (by the player, or filled in for them), the reported number before that.
+     */
+    public Map<String, Integer> getRegisterCounts() {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String playerId : robots.keySet()) {
+            PlayerMat playerMat = playerMats.get(playerId);
+            boolean submitted = playerMat != null && playerMat.isLockedIn();
+            counts.put(playerId, submitted ? PlayerMat.REGISTER_COUNT : getRegisterProgress(playerId));
+        }
+        return Collections.unmodifiableMap(counts);
     }
 
     public boolean haveAllPlayersSubmitted() {
@@ -222,6 +274,7 @@ public class GameSession {
         lastResolution = resolution;
         replayHistory.add(resolution);
         submittedRegisters.clear();
+        registerProgress.clear();
         round++;
     }
 

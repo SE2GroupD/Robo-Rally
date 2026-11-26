@@ -5,6 +5,7 @@ import com.groupd.roborally.room.messaging.RoomAccessRevoker;
 import com.groupd.roborally.room.messaging.RoomEventPublisher;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.repository.InMemoryRoomRepository;
+import com.groupd.roborally.support.InMemoryFinishedPublicRoomRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -75,7 +76,8 @@ class RoomUpdatedEventTests {
 
     @Test
     void changingVisibilityTellsPeopleBrowsingPublicRooms() {
-        var publicRooms = new DefaultPublicRoomService(rooms, new RoomCoordinator(), publisher);
+        var publicRooms = new DefaultPublicRoomService(rooms, new RoomCoordinator(), publisher,
+                new InMemoryFinishedPublicRoomRepository());
         GameRoom room = rooms.createRoom("Host", "host", false, 2);
         publicRooms.setVisibility(room.gameId(), "host", true);
         publicRooms.setVisibility(room.gameId(), "host", false);

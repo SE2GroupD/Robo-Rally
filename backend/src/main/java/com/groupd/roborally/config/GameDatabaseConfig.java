@@ -16,7 +16,7 @@ import java.util.Map;
 
 @Configuration
 @EnableJpaRepositories(
-    basePackages = "com.groupd.roborally.game.repository",
+    basePackages = {"com.groupd.roborally.game.repository", "com.groupd.roborally.profile.repository"},
     entityManagerFactoryRef = "gameEntityManagerFactory",
     transactionManagerRef = "gameTransactionManager"
 )
@@ -34,7 +34,7 @@ public class GameDatabaseConfig {
             @Qualifier("gameDataSource") DataSource dataSource) {
         return builder
                 .dataSource(dataSource)
-                .packages("com.groupd.roborally.game.entity")
+                .packages("com.groupd.roborally.game.entity", "com.groupd.roborally.profile.entity")
                 .persistenceUnit("game")
                 .properties(Map.of("hibernate.hbm2ddl.auto", "none"))
                 .build();

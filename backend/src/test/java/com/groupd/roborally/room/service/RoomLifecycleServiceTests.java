@@ -29,7 +29,7 @@ class RoomLifecycleServiceTests {
         order.verify(games).endGame(id);
         order.verify(rooms).leaveRoom(id, "host");
         verify(games, never()).removePlayer(any(), any());
-        verify(publicRooms).removeRoom(id);
+        verify(publicRooms).finishRoom(room);
     }
 
     @Test

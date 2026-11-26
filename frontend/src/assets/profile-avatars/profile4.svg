@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200" role="img" aria-label="Bolt avatar">
+  <circle cx="50" cy="50" r="46" fill="#3d2f12" stroke="#f6c945" stroke-width="4"/>
+  <path d="M56 16 L30 54 L47 54 L42 84 L70 44 L52 44 Z" fill="#f6c945" stroke="#fff3c4" stroke-width="2" stroke-linejoin="round"/>
+</svg>

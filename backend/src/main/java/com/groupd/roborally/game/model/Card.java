@@ -20,11 +20,13 @@ public sealed interface Card permits ProgrammingCard, SpecialProgrammingCard, Da
     WeaselRoutine WEASEL_ROUTINE = new WeaselRoutine();
     SandboxRoutine SANDBOX_ROUTINE = new SandboxRoutine();
     Spam SPAM = new Spam();
+    Worm WORM = new Worm();
+    TrojanHorse TROJAN_HORSE = new TrojanHorse();
 
     /** The identifier this card has on the API. */
     CardType type();
 
-    /** Damage cards come from taking damage, not from the starting deck. */
+    /** Damage cards come from taking damage; rooms that turned on the Worm or Trojan Horse option start with one of those. */
     default boolean isDamage() {
         return this instanceof DamageCard;
     }
@@ -44,6 +46,8 @@ public sealed interface Card permits ProgrammingCard, SpecialProgrammingCard, Da
             case WEASEL_ROUTINE -> WEASEL_ROUTINE;
             case SANDBOX_ROUTINE -> SANDBOX_ROUTINE;
             case SPAM -> SPAM;
+            case WORM -> WORM;
+            case TROJAN_HORSE -> TROJAN_HORSE;
         };
     }
 

@@ -7,6 +7,7 @@ import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.messaging.GameEventPublisher;
 import com.groupd.roborally.room.service.RoomService;
 import com.groupd.roborally.room.service.RoomCoordinator;
+import com.groupd.roborally.room.service.PublicRoomService;
 
 import com.groupd.roborally.game.service.engine.GameEngine;
 import com.groupd.roborally.game.model.GameMap;
@@ -41,6 +42,7 @@ public class GameApplicationService implements GameService {
     private final MatchHistoryService matchHistoryService;
     private final GameSnapshotService snapshotService;
     private final PlayerPresenceService presenceService;
+    private final PublicRoomService publicRoomService;
 
     public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
             GameSessionRepository sessionRepository, GameEngine gameEngine, RoomCoordinator coordinator) {
@@ -55,12 +57,21 @@ public class GameApplicationService implements GameService {
                 matchHistoryService, snapshotService, null);
     }
 
-    @Autowired
     public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
             GameSessionRepository sessionRepository, GameEngine gameEngine,
             RoomCoordinator coordinator,
             MatchHistoryService matchHistoryService, GameSnapshotService snapshotService,
             PlayerPresenceService presenceService) {
+        this(roomService, eventPublisher, sessionRepository, gameEngine, coordinator,
+                matchHistoryService, snapshotService, presenceService, null);
+    }
+
+    @Autowired
+    public GameApplicationService(RoomService roomService, GameEventPublisher eventPublisher,
+            GameSessionRepository sessionRepository, GameEngine gameEngine,
+            RoomCoordinator coordinator,
+            MatchHistoryService matchHistoryService, GameSnapshotService snapshotService,
+            PlayerPresenceService presenceService, PublicRoomService publicRoomService) {
         this.roomService = roomService;
         this.eventPublisher = eventPublisher;
         this.sessionRepository = sessionRepository;
@@ -69,6 +80,7 @@ public class GameApplicationService implements GameService {
         this.matchHistoryService = matchHistoryService;
         this.snapshotService = snapshotService;
         this.presenceService = presenceService;
+        this.publicRoomService = publicRoomService;
     }
 
     private List<String> disconnectedPlayers(UUID gameId) {
@@ -113,7 +125,8 @@ public class GameApplicationService implements GameService {
         for (int i = 0; i < room.players().size(); i++) {
             var player = room.players().get(i);
             Position spawn = player.startPosition() == null ? spawns.get(i) : player.startPosition();
-            session.addPlayer(player.playerId(), spawn, Direction.EAST);
+            session.addPlayer(player.playerId(), spawn, Direction.EAST,
+                    room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
         }
         if (snapshotService != null) {
             snapshotService.saveSnapshot(room, session);
@@ -155,6 +168,25 @@ public class GameApplicationService implements GameService {
             gameEngine.submitRegisters(session, playerId, request.registers());
             persistRoundTransition(gameId, session, roundBefore);
             publishChangedState(gameId, session);
+        });
+    }
+
+    @Override
+    public void updateRegisterProgress(UUID gameId, String playerId, int filledRegisters, Integer expectedRound) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            requireCurrentRound(session, expectedRound);
+            if (session.isOver() || session.getActiveRound() != null) {
+                throw new IllegalStateException("Programming is closed right now.");
+            }
+            if (session.getPlayerMat(playerId).isLockedIn()) {
+                return; // Already submitted: the count is 5 and cannot change.
+            }
+            int before = session.getRegisterProgress(playerId);
+            session.setRegisterProgress(playerId, filledRegisters);
+            if (session.getRegisterProgress(playerId) != before) {
+                publishChangedState(gameId, session);
+            }
         });
     }
 
@@ -329,6 +361,11 @@ public class GameApplicationService implements GameService {
 
     private void publishChangedState(UUID gameId, GameSession session) {
         session.advanceRevision();
+
+        if (session.isOver() && publicRoomService != null) {
+            GameRoom room = roomService.getRoomByGameId(gameId);
+            if (room != null) publicRoomService.finishRoom(room);
+        }
         if (session.isOver() && !session.isHistoryRecorded()) {
             LOGGER.info("Match ended: gameId={}, winnerPlayerId={}, stopped={}",
                     gameId, session.getWinnerPlayerId(), session.isStopped());

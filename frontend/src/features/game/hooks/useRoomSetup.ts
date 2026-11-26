@@ -4,11 +4,13 @@ import {
   startRoom,
   setRoomVisibility,
   setMaxPlayers,
+  setDeckOptions,
   selectRobot,
   setRobotName,
   suggestRobotName as requestRobotName,
   updateRoomSetup,
   RoomRequestError,
+  type DeckOptions,
   type JoinedRoom,
 } from '../api/roomApi';
 import type { useRoomSession } from './useRoomSession';
@@ -67,6 +69,19 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
         );
       },
       (current) => ({ ...current, maxPlayers }),
+    );
+  };
+  const changeDeckOptions = (change: DeckOptions) => {
+    // Both options are sent, so a change to one cannot undo the other.
+    const options = {
+      wormInStartingDecks: Boolean(room.wormInStartingDecks),
+      trojanHorseInStartingDecks: Boolean(room.trojanHorseInStartingDecks),
+      ...change,
+    };
+    return runAction(
+      () => setDeckOptions(room, options),
+      () => setError('Could not change the damage cards. Please try again.'),
+      (current) => ({ ...current, ...options }),
     );
   };
   const chooseRobot = (avatarId: number) =>
@@ -139,6 +154,7 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     start,
     changeVisibility,
     changeMaxPlayers,
+    changeDeckOptions,
     chooseRobot,
     renameRobot,
     updateSetup,

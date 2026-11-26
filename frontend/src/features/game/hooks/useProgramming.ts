@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchPlayerHand, submitProgramRegister } from '../api/gameApi';
+import { useRegisterProgressReport } from './useRegisterProgressReport';
 import type { RecoveredHand } from '../types/GameRecoveryResponse';
 import type { PlayerHandDto } from '../types/PlayerHandDto';
 import type { CardType } from '../types/CardType';
@@ -84,6 +85,9 @@ export function useProgramming(
   }, [operationKey]);
 
   const locked = isLockedIn || round === null || !enabled || (recovered !== undefined && recovered?.round !== round);
+
+  // The other players see how many registers are filled, never which cards.
+  useRegisterProgressReport(roomId, round, selection.registers.filter(Boolean).length, !locked);
 
   const placeCardInRegister = (handIndex: number, targetIndex?: number) => {
     if (locked || submissionPending.current) return;

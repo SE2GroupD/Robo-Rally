@@ -34,7 +34,7 @@ public class RoomLifecycleService {
             if (host) {
                 gameService.endGame(gameId);
                 roomService.leaveRoom(gameId, playerId);
-                publicRoomService.removeRoom(gameId);
+                publicRoomService.finishRoom(room);
             } else {
                 roomService.leaveRoom(gameId, playerId);
                 gameService.removePlayer(gameId, playerId);

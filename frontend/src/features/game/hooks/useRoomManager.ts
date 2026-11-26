@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
-import { createRoom, leaveRoom, startRoom, type CreatedRoom, type JoinedRoom } from '../api/roomApi';
+import { fetchMyProfile } from '../api/profileApi';
+import { createRoom, leaveRoom, selectRobot, startRoom, type CreatedRoom, type JoinedRoom } from '../api/roomApi';
 
 interface UseRoomManagerOptions {
   username?: string;
@@ -12,6 +13,17 @@ const ROOM_ROUTES = ['/game', '/host-battle', '/join-battle'];
 const ACTIVE_ROOM_STORAGE_KEY = 'roborally.activeRoom';
 
 type ActiveRoom = CreatedRoom | JoinedRoom;
+
+/** In training the pilot drives their favourite robot, when their profile has one. Training starts either way. */
+async function withFavouriteRobot(room: CreatedRoom): Promise<JoinedRoom> {
+  try {
+    const { favouriteRobot } = await fetchMyProfile();
+    if (favouriteRobot !== null) return await selectRobot(room, favouriteRobot);
+  } catch {
+    // Without the profile, or without that robot, training simply starts with the default robot.
+  }
+  return room;
+}
 
 function readStoredRoom(): ActiveRoom | null {
   try {
@@ -115,7 +127,7 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
 
     try {
       created = await createRoom(username, true);
-      setSoloRoom(await startRoom(created));
+      setSoloRoom(await startRoom(await withFavouriteRobot(created)));
     } catch {
       if (created) void leaveRoom(created).catch(() => {});
       setSoloError('Could not start the game. Please try again.');
@@ -156,8 +168,11 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   }
 
   function joinPublicRoom(room: JoinedRoom) {
-    setJoinedRoom(room);
-    navigate('/join-battle');
+    const isHost = room.hostPlayerId === room.playerId;
+    setSoloRoom(null);
+    setHostRoom(isHost ? room : null);
+    setJoinedRoom(isHost ? null : room);
+    navigate(room.status === 'STARTED' ? '/game' : isHost ? '/host-battle' : '/join-battle');
   }
 
   return {

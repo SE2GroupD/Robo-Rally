@@ -9,9 +9,11 @@ interface MenuScreenProps {
   panelClassName?: string;
   subtitle?: string;
   title?: string;
+  /** Something small pinned to the top-right corner of the screen, for example a profile button. */
+  topRight?: ReactNode;
 }
 
-export function MenuScreen({ children, className = '', img, panelClassName = '', subtitle, title }: MenuScreenProps) {
+export function MenuScreen({ children, className = '', img, panelClassName = '', subtitle, title, topRight }: MenuScreenProps) {
   const screenClassNames = cn(
     'flex min-h-screen w-screen items-center justify-center px-4 py-8 text-text-light sm:p-8',
     className,
@@ -26,6 +28,7 @@ export function MenuScreen({ children, className = '', img, panelClassName = '',
 
   return (
     <Background className={screenClassNames} img={img}>
+      {topRight ? <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6">{topRight}</div> : null}
       <section className={panelClassNames}>
         {title ? (
           <>

@@ -19,6 +19,12 @@ public interface GameService {
      */
     void submitPlayerRegisters(UUID gameId, String playerId, ProgramSubmission request);
 
+    /**
+     * Records how many registers the player has filled so far, for the other players' player list. Only the number
+     * is kept. A player who already submitted is ignored.
+     */
+    void updateRegisterProgress(UUID gameId, String playerId, int filledRegisters, Integer expectedRound);
+
     /** The player's pick for the interactive card the round is waiting on. */
     void chooseAction(UUID gameId, String playerId, CardType choice);
 

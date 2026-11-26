@@ -7,6 +7,7 @@ import com.groupd.roborally.game.dto.response.GameRecoveryResponse;
 import com.groupd.roborally.game.mapper.GameStateMapper;
 import com.groupd.roborally.game.dto.response.GameStateResponse;
 import com.groupd.roborally.game.dto.request.ChooseActionRequest;
+import com.groupd.roborally.game.dto.request.RegisterProgressRequest;
 import com.groupd.roborally.game.dto.request.SubmitProgramRequest;
 import com.groupd.roborally.game.dto.response.PlayerHandResponse;
 import com.groupd.roborally.game.service.GameService;
@@ -53,6 +54,23 @@ public class GameController {
         gameService.submitPlayerRegisters(roomId, jwt.getSubject(),
                 new ProgramSubmission(request.registers(), request.expectedRound()));
         return ResponseEntity.ok("Registers locked in successfully.");
+    }
+
+    /**
+     * Tells the other players how many registers this player has filled so far. Only the number is accepted, so
+     * which cards were placed stays hidden until activation.
+     */
+    @PutMapping("/{roomId}/register-progress")
+    public ResponseEntity<Void> reportRegisterProgress(
+            @PathVariable UUID roomId,
+            @RequestBody RegisterProgressRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (request.filledRegisters() == null) {
+            throw new IllegalArgumentException("The number of filled registers is required.");
+        }
+        gameService.updateRegisterProgress(roomId, jwt.getSubject(), request.filledRegisters(),
+                request.expectedRound());
+        return ResponseEntity.noContent().build();
     }
 
     /**
