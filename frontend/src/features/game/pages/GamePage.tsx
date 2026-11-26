@@ -17,6 +17,7 @@ import { RebootChoice } from '../components/gameplay/RebootChoice';
 import { GameHeading } from '../components/gameplay/GameHeading';
 import { PhaseTrack } from '../components/gameplay/PhaseTrack';
 import { SoundToggle } from '../components/gameplay/SoundToggle';
+import { ChoiceTimer } from '../components/gameplay/ChoiceTimer';
 import { useCheckpointBursts } from '../hooks/useCheckpointBursts';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
@@ -155,12 +156,8 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
     return () => clearTimeout(timer);
   }, [revealed]);
 
-  // Only once the replay has caught up, so the player sees the board as it is when deciding.
-  // It replaces the (empty, locked) hand so the whole board stays in view.
-  const myChoice =
-    replayOnlyState || isReplaying || state !== progressState
-      ? undefined
-      : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
+  // Timed choices must be available while preceding moves are replaying.
+  const myChoice = replayOnlyState ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
   const mapRobots = displayRobots.map((robot) => {
     const index = Math.max(
@@ -324,6 +321,7 @@ function ActiveGame({ initialRoom, onLeft }: { initialRoom: JoinedRoom; onLeft: 
             {replayOnlyState ? 'Back to Menu' : 'Leave Room'}
           </Button>
         </header>
+        {state && !matchReplay.active && <ChoiceTimer state={state} />}
         <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
           <aside
             aria-label="Race standings"

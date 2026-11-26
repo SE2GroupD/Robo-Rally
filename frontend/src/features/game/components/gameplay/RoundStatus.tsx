@@ -52,7 +52,7 @@ function StatusPill({ tone, children }: { tone: StatusTone; children: ReactNode 
     <section
       aria-live="polite"
       className={cn(
-        'flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full bg-slate-900/80 px-4 py-1.5 text-sm text-slate-200 ring-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_6px_18px_rgba(0,0,0,0.4)]',
+        'flex min-w-0 flex-wrap items-center gap-2 rounded-2xl bg-slate-900/80 px-4 py-1.5 text-sm text-slate-200 ring-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_6px_18px_rgba(0,0,0,0.4)]',
         tone === 'act' ? 'ring-hazard/50' : 'ring-white/10',
       )}
     >

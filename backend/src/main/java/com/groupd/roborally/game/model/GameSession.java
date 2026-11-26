@@ -27,6 +27,9 @@ public class GameSession {
     private long revision = 1;
     private RoundReplay lastResolution;
     private final List<RoundReplay> replayHistory = new java.util.ArrayList<>();
+    private InteractiveChoiceDeadline choiceDeadline;
+    private String timedOutChoicePlayerId;
+    private CardType timedOutChoiceCard;
     private RoundResolution activeRound; // set while registers are being resolved
     private String winnerPlayerId;
     private boolean stopped; // too few players left to race
@@ -43,6 +46,12 @@ public class GameSession {
     public Map<String, Boolean> getReadyPlayers() { return Map.copyOf(readyPlayers); }
     public RoundReplay getLastResolution() { return lastResolution; }
     public List<RoundReplay> getReplayHistory() { return List.copyOf(replayHistory); }
+    public InteractiveChoiceDeadline getChoiceDeadline() { return choiceDeadline; }
+    public void setChoiceDeadline(InteractiveChoiceDeadline deadline) { choiceDeadline = deadline; }
+    public String getTimedOutChoicePlayerId() { return timedOutChoicePlayerId; }
+    public void setTimedOutChoicePlayerId(String playerId) { timedOutChoicePlayerId = playerId; if (playerId == null) timedOutChoiceCard = null; }
+    public CardType getTimedOutChoiceCard() { return timedOutChoiceCard; }
+    public void setTimedOutChoiceCard(CardType card) { timedOutChoiceCard = card; }
     public RoundResolution getActiveRound() { return activeRound; }
     public String getWinnerPlayerId() { return winnerPlayerId; }
     public boolean hasWinner() { return winnerPlayerId != null; }

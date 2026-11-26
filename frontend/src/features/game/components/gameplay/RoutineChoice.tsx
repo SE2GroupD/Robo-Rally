@@ -53,7 +53,8 @@ export function RoutineChoice({ roomId, choice, expectedRound, disabled = false,
     setPicked(option);
     setError('');
     try {
-      await submitChoice(roomId, option, expectedRound);
+      if (choice.deadline) await submitChoice(roomId, option, expectedRound, choice.deadline);
+      else await submitChoice(roomId, option, expectedRound);
     } catch {
       setError('Could not send your choice. Try again.');
       setPicked(null);

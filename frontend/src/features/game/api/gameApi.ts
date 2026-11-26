@@ -55,7 +55,12 @@ export async function reportRegisterProgress(roomId: string, filledRegisters: nu
   if (!response.ok) throw new Error('Failed to report register progress');
 }
 
-export async function submitChoice(roomId: string, choice: CardType, expectedRound?: number): Promise<void> {
+export async function submitChoice(
+  roomId: string,
+  choice: CardType,
+  expectedRound?: number,
+  expectedDeadline?: string | null,
+): Promise<void> {
   const token = await getValidToken();
 
   const response = await fetch(`${API_BASE_URL}/game/${roomId}/choice`, {
@@ -64,7 +69,7 @@ export async function submitChoice(roomId: string, choice: CardType, expectedRou
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ choice, ...(expectedRound === undefined ? {} : { expectedRound }) }),
+    body: JSON.stringify({ choice, ...(expectedRound === undefined ? {} : { expectedRound }), expectedDeadline }),
   });
 
   if (!response.ok) throw new Error('Failed to submit choice');

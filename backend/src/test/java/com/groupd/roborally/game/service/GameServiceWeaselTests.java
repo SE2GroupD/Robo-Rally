@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -70,7 +71,12 @@ class GameServiceWeaselTests {
 
         GameStateResultResponse state = games.getGameState(gameId, "b");
         assertEquals(1, state.round());
-        assertEquals(List.of(new PendingChoiceResultResponse("a", 2, CardType.WEASEL_ROUTINE, TURNS)), state.pendingChoices());
+        var pending = state.pendingChoices().getFirst();
+        assertEquals("a", pending.playerId());
+        assertEquals(2, pending.registerNumber());
+        assertEquals(CardType.WEASEL_ROUTINE, pending.card());
+        assertEquals(TURNS, pending.options());
+        assertNotNull(pending.deadline());
         assertEquals(1, state.lastResolution().round());
         assertEquals(1, state.lastResolution().steps().size());
         var revealed = state.lastResolution().revealedRegisters();
