@@ -21,7 +21,6 @@ function renderMenu(
       onLogout={props.onLogout ?? vi.fn()}
       onChangePassword={props.onChangePassword ?? vi.fn()}
       onStartGame={vi.fn()}
-      onStartPlatform={vi.fn()}
       onHostBattle={vi.fn()}
       onJoinBattle={vi.fn()}
       onMatchHistory={vi.fn()}

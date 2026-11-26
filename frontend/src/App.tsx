@@ -6,7 +6,6 @@ import { MainMenuPage } from './features/menu/pages/MainMenuPage';
 import { GamePage } from './features/game/pages/GamePage';
 import { HostBattlePage } from './features/game/pages/HostBattlePage';
 import { JoinBattlePage } from './features/game/pages/JoinBattlePage';
-import { StartPlatformPage } from './features/game/pages/StartPlatformPage';
 import { MatchHistoryPage } from './features/game/pages/MatchHistoryPage';
 import { SavedMatchReplayPage } from './features/game/pages/SavedMatchReplayPage';
 import { ProfilePage } from './features/game/pages/ProfilePage';
@@ -142,7 +141,6 @@ function App() {
           playerInfo ? (
             <MainMenuPage
               onStartGame={roomManager.startSoloGame}
-              onStartPlatform={() => navigate('/start-platform')}
               onHostBattle={roomManager.hostBattle}
               onJoinBattle={() => navigate('/join-battle')}
               onMatchHistory={() => navigate('/history')}
@@ -158,20 +156,7 @@ function App() {
         }
       />
 
-      <Route
-        path="/start-platform"
-        element={
-          playerInfo ? (
-            <StartPlatformPage
-              username={playerInfo.username}
-              onBack={roomManager.returnToMenu}
-              onJoined={roomManager.joinPublicRoom}
-            />
-          ) : (
-            loginRedirect
-          )
-        }
-      />
+      <Route path="/start-platform" element={playerInfo ? <Navigate to="/join-battle" replace /> : loginRedirect} />
 
       <Route
         path="/history"
