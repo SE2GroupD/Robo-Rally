@@ -370,17 +370,6 @@ it('keeps who shot whom while the robot lasers fire', async () => {
   expect(result.current.isReplaying).toBe(false);
 });
 
-const cardResolution = (robot: Record<string, unknown>): TurnResolutionDto => ({
-  round: 1,
-  startingRobots: [start],
-  steps: [
-    {
-      registerNumber: 1,
-      phases: [{ phase: 'CARD', robots: [{ playerId: 'A', x: 3, y: 1, direction: 'EAST', ...robot } as never] }],
-    },
-  ],
-});
-
 it('shows the card that replaced a Trojan Horse, and the SPAM it gave, while it replays', async () => {
   const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
   rerender({
