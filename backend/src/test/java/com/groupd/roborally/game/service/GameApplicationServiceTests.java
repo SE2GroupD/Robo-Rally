@@ -218,6 +218,51 @@ class GameApplicationServiceTests {
         return new GameMap(8, 5, tiles);
     }
 
+    private void beginInteractiveChoice() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "a");
+        var mat = sessionRepository.find(gameId).getPlayerMat("a");
+        mat.getCurrentHand().clear();
+        mat.getCurrentHand().addAll(com.groupd.roborally.game.model.Card.allOf(List.of(
+                CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_LEFT,
+                CardType.TURN_RIGHT, CardType.TURN_RIGHT)));
+        games.submitPlayerRegisters(gameId, "a", new ProgramSubmission(List.of(
+                CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_LEFT,
+                CardType.TURN_RIGHT, CardType.TURN_RIGHT)));
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+    }
+
+    @Test
+    void interactiveDeadlineIsSharedAndDoesNotRestartOnRefresh() {
+        beginInteractiveChoice();
+        var first = games.getGameState(gameId, "a").pendingChoices().getFirst();
+        var second = games.getRecoverySnapshot(gameId, "b").state().pendingChoices().getFirst();
+        assertNotNull(first.deadline());
+        assertEquals(first.deadline(), second.deadline());
+        games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, first.deadline());
+        assertThrows(IllegalStateException.class,
+                () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT, 1, first.deadline()));
+    }
+
+    @Test
+    void expiredChoicePicksFirstOptionAndRejectsLateSubmission() {
+        beginInteractiveChoice();
+        GameSession session = sessionRepository.find(gameId);
+        var round = session.getActiveRound();
+        var deadline = new com.groupd.roborally.game.model.InteractiveChoiceDeadline(
+                "a", round.getNextRegister(), java.time.Instant.now().minusSeconds(1));
+        session.setChoiceDeadline(deadline);
+        assertThrows(IllegalStateException.class,
+                () -> games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, deadline.expiresAt()));
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireChoice", gameId, session, round, deadline);
+        assertEquals("a", games.getGameState(gameId, "b").timedOutChoicePlayerId());
+        assertEquals(CardType.TURN_LEFT, games.getGameState(gameId, "b").timedOutChoiceCard());
+        assertEquals(Direction.NORTH, session.getRobots().get("a").getDirection());
+        assertTrue(games.getGameState(gameId, "b").pendingChoices().isEmpty());
+        assertThrows(IllegalStateException.class,
+                () -> games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, deadline.expiresAt()));
+    }
+
     @BeforeEach
     void setUp() {
         when(rooms.createGameMap(org.mockito.ArgumentMatchers.any())).thenReturn(board);

@@ -41,5 +41,7 @@ public record GameStateResponse(
         AntennaResponse antenna,
         long revision,
         Map<String, Boolean> readyPlayers,
-        Map<String, Integer> registerCounts) {
+        Map<String, Integer> registerCounts,
+        String timedOutChoicePlayerId,
+        com.groupd.roborally.game.model.CardType timedOutChoiceCard) {
 }

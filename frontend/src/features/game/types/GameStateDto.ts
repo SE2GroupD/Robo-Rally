@@ -110,6 +110,7 @@ export interface PendingChoiceDto {
   options: CardType[];
   kind?: ChoiceKind;
   directions?: Direction[];
+  deadline?: string | null;
 }
 
 // While a round is stopped for a choice, `lastResolution` is that round so far
@@ -134,6 +135,8 @@ export interface BoardStateDto {
   /** Immutable completed rounds, in the order they occurred. */
   matchReplay?: TurnResolutionDto[];
   pendingChoices: PendingChoiceDto[];
+  timedOutChoicePlayerId?: string | null;
+  timedOutChoiceCard?: CardType | null;
 }
 
 export interface WinnerDto {
