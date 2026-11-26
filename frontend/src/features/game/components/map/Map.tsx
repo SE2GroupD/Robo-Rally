@@ -27,11 +27,11 @@ export interface MapRobot {
   isCurrentPlayer?: boolean;
   /** The card this robot is playing in the register being replayed. */
   playedCard?: CardType;
-  /** The card played in place of a SPAM `playedCard`. */
+  /** The card played in place of a SPAM or Trojan Horse `playedCard`, or of an Again that followed a Trojan Horse. */
   replacementCard?: CardType | null;
   /** SPAM cards the robot received in the phase being replayed. */
   damageTaken?: number;
-  /** The robot fell and rebooted in the phase being replayed. */
+  /** The robot rebooted in the phase being replayed (it fell, or a Worm activated). */
   rebooted?: boolean;
   /** Set briefly when the robot reaches a checkpoint. */
   celebrating?: boolean;

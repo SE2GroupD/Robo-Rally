@@ -64,7 +64,8 @@ public final class GameSnapshotFactory {
                                 gameMap.getAntenna().map(AntennaResultResponse::mapToAntennaResultResponse)
                                                 .orElse(null),
                                 session.getRevision(),
-                                session.getReadyPlayers());
+                                session.getReadyPlayers(),
+                                session.getRegisterCounts());
         }
 
         private static List<PendingChoiceResultResponse> getPendingChoices(GameSession session) {

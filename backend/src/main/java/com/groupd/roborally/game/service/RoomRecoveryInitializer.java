@@ -75,7 +75,8 @@ public class RoomRecoveryInitializer {
                 int maxPlayers = dto.maxPlayers > 0 ? dto.maxPlayers : Math.max(players.size(), 2);
 
                 GameRoom restoredRoom = new GameRoom(
-                        gameId, code, hostId, players, RoomStatus.STARTED, dto.training, dto.mapId, maxPlayers);
+                        gameId, code, hostId, players, RoomStatus.STARTED, dto.training, dto.mapId, maxPlayers,
+                        dto.wormInStartingDecks, dto.trojanHorseInStartingDecks);
                 roomRepository.save(restoredRoom);
                 LOGGER.info("Restored started room from snapshot: gameId={}, round={}", gameId, dto.round);
             } catch (Exception e) {

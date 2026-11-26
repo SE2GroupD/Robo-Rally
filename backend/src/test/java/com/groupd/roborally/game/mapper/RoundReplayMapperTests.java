@@ -30,16 +30,17 @@ class RoundReplayMapperTests {
         var action = new RobotActionSnapshot("p", null, 3, 2, Direction.SOUTH);
         var phases = new ArrayList<>(List.of(new PhaseReplay(ActivationStep.GEAR, List.of(action),
                 List.of(new CheckpointEvent("p", 2)), List.of(new LaserBeam(0, 2, Direction.EAST, 3, 2, 1, "p")))));
-        var replay = new RoundReplay(2, List.of(robot), List.of(new RegisterReplay(3, phases)));
+        var reveals = List.of(java.util.Map.of("p", com.groupd.roborally.game.model.CardType.MOVE_1));
+        var replay = new RoundReplay(2, List.of(robot), List.of(new RegisterReplay(3, phases)), reveals);
         phases.clear();
         var expected = new RoundReplayResponse(2, List.of(new RobotStateResponse("p", 1, 2, Direction.EAST)),
                 List.of(new RegisterStepResponse(3, List.of(new PhaseStepResponse(ActivationStep.GEAR,
                         List.of(new RobotStepResponse("p", null, 3, 2, Direction.SOUTH)),
                         List.of(new CheckpointEventResponse("p", 2)),
-                        List.of(new LaserBeamResponse(0, 2, Direction.EAST, 3, 2, 1, "p")))))));
+                        List.of(new LaserBeamResponse(0, 2, Direction.EAST, 3, 2, 1, "p")))))), reveals);
         assertEquals(mapper.readTree(mapper.writeValueAsString(expected)),
                 mapper.readTree(mapper.writeValueAsString(RoundReplayMapper.mapToRoundReplayResponse(replay))));
-        assertEquals(List.of(), RoundReplayMapper.mapToRoundReplayResponse(new RoundReplay(1, List.of(robot), List.of())).steps());
+        assertEquals(List.of(), RoundReplayMapper.mapToRoundReplayResponse(new RoundReplay(1, List.of(robot), List.of(), List.of())).steps());
         assertNull(RoundReplayMapper.mapToRoundReplayResponse(null));
     }
 }

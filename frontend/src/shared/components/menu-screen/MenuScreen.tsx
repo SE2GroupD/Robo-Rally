@@ -10,6 +10,8 @@ interface MenuScreenProps {
   subtitle?: string;
   title?: string;
   variant?: 'default' | 'task';
+  /** Something small pinned to the top-right corner of the screen, for example a profile button. */
+  topRight?: ReactNode;
 }
 
 export function MenuScreen({
@@ -20,6 +22,7 @@ export function MenuScreen({
   subtitle,
   title,
   variant = 'default',
+  topRight,
 }: MenuScreenProps) {
   const isTaskScreen = variant === 'task';
   const screenClassNames = cn(
@@ -37,6 +40,7 @@ export function MenuScreen({
 
   return (
     <Background className={screenClassNames} img={img}>
+      {topRight ? <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6">{topRight}</div> : null}
       <section className={panelClassNames}>
         {title ? (
           <>

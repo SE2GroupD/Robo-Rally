@@ -3,6 +3,7 @@ package com.groupd.roborally.room.service;
 import static com.groupd.roborally.support.TestBackend.COORDINATOR;
 
 import com.groupd.roborally.support.TestBackend;
+import com.groupd.roborally.support.InMemoryFinishedPublicRoomRepository;
 
 import com.groupd.roborally.room.model.RoomStatus;
 
@@ -53,7 +54,7 @@ class RoomServiceTests {
 
     @Test
     void verifyHostCanPublishAndHideTheSameRoom() {
-        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR);
+        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR, null, new InMemoryFinishedPublicRoomRepository());
         GameRoom room = service.createRoom("Host", hostId);
         service.joinRoom(room.roomCode(), "Guest", guestId);
         assertFalse(publicRooms.isPublic(room.gameId()));
@@ -63,9 +64,9 @@ class RoomServiceTests {
         assertEquals(room.roomCode(), published.roomCode());
         assertEquals(2, published.players().size());
         assertTrue(publicRooms.isPublic(room.gameId()));
-        assertEquals(room.gameId(), publicRooms.listPublicRooms().getFirst().room().gameId());
+        assertEquals(room.gameId(), publicRooms.listPublicRooms("viewer").getFirst().gameId());
         publicRooms.setVisibility(room.gameId(), hostId, false);
-        assertTrue(publicRooms.listPublicRooms().isEmpty());
+        assertTrue(publicRooms.listPublicRooms("viewer").isEmpty());
         assertEquals(404, assertThrows(ResponseStatusException.class,
                 () -> publicRooms.joinPublicRoom(room.gameId(), "Other", "other")).getStatusCode().value());
     }
@@ -346,27 +347,27 @@ class RoomServiceTests {
     }
     @Test
     void listsWaitingPublicRoomsIncludingFullOnes() {
-        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR);
+        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR, null, new InMemoryFinishedPublicRoomRepository());
         GameRoom publicRoom = service.createRoom("Host", hostId);
         publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
         GameRoom privateRoom = service.createRoom("Private host", "private-host");
 
-        assertEquals(1, publicRooms.listPublicRooms().size());
-        assertEquals(publicRoom.gameId(), publicRooms.listPublicRooms().getFirst().room().gameId());
-        assertEquals("Host's battle room", publicRooms.listPublicRooms().getFirst().roomName());
-        assertFalse(publicRooms.listPublicRooms().stream().anyMatch(room -> room.room().gameId().equals(privateRoom.gameId())));
+        assertEquals(1, publicRooms.listPublicRooms("viewer").size());
+        assertEquals(publicRoom.gameId(), publicRooms.listPublicRooms("viewer").getFirst().gameId());
+        assertEquals("Host's battle room", publicRooms.listPublicRooms("viewer").getFirst().roomName());
+        assertFalse(publicRooms.listPublicRooms("viewer").stream().anyMatch(room -> room.gameId().equals(privateRoom.gameId())));
 
         for (int index = 1; index < 6; index++) {
             publicRooms.joinPublicRoom(publicRoom.gameId(), "Guest " + index, "guest-" + index);
         }
-        assertEquals(6, publicRooms.listPublicRooms().getFirst().room().players().size());
+        assertEquals(6, publicRooms.listPublicRooms("viewer").getFirst().playerCount());
         assertThrows(RoomFullException.class,
                 () -> publicRooms.joinPublicRoom(publicRoom.gameId(), "Late guest", "late-guest"));
     }
 
     @Test
     void joiningPublicRoomsKeepsPrivateRoomsOnTheExistingJoinFlow() {
-        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR);
+        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR, null, new InMemoryFinishedPublicRoomRepository());
         GameRoom publicRoom = service.createRoom("Host", hostId);
         publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
         GameRoom privateRoom = service.createRoom("Private host", "private-host");
@@ -379,17 +380,17 @@ class RoomServiceTests {
 
     @Test
     void verifyPublicRoomRemainsListedWhenAGuestLeavesAndClosesWhenTheHostLeaves() {
-        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR);
+        PublicRoomService publicRooms = new DefaultPublicRoomService(service, COORDINATOR, null, new InMemoryFinishedPublicRoomRepository());
         GameRoom publicRoom = service.createRoom("Host", hostId);
         publicRooms.setVisibility(publicRoom.gameId(), hostId, true);
         publicRooms.joinPublicRoom(publicRoom.gameId(), "Guest", guestId);
 
         service.leaveRoom(publicRoom.gameId(), guestId);
-        assertEquals(1, publicRooms.listPublicRooms().size());
-        assertEquals(1, publicRooms.listPublicRooms().getFirst().room().players().size());
+        assertEquals(1, publicRooms.listPublicRooms("viewer").size());
+        assertEquals(1, publicRooms.listPublicRooms("viewer").getFirst().playerCount());
 
         service.leaveRoom(publicRoom.gameId(), hostId);
-        assertTrue(publicRooms.listPublicRooms().isEmpty());
+        assertTrue(publicRooms.listPublicRooms("viewer").isEmpty());
         assertEquals(404, assertThrows(ResponseStatusException.class,
                 () -> service.getRoom(publicRoom.gameId(), hostId)).getStatusCode().value());
     }

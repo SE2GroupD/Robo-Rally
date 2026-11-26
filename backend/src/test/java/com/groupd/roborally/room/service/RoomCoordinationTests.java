@@ -12,6 +12,8 @@ import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import com.groupd.roborally.room.exception.PlayerKickedException;
 import com.groupd.roborally.room.messaging.RoomEventPublisher;
 import com.groupd.roborally.room.model.GameRoom;
+import com.groupd.roborally.room.model.PublicRoomStatus;
+import com.groupd.roborally.support.InMemoryFinishedPublicRoomRepository;
 import com.groupd.roborally.room.model.RoomStatus;
 import com.groupd.roborally.room.repository.InMemoryRoomRepository;
 import org.junit.jupiter.api.Test;
@@ -35,8 +37,10 @@ class RoomCoordinationTests {
     private final GameEventPublisher gamePublisher = mock(GameEventPublisher.class);
     private final GameEngine engine = spy(new GameEngine());
     private final DefaultRoomService rooms = new DefaultRoomService(new DefaultMapLayoutService(), roomRepository, roomPublisher, coordinator, mock(com.groupd.roborally.room.messaging.RoomAccessRevoker.class));
-    private final DefaultPublicRoomService publicRooms = new DefaultPublicRoomService(rooms, coordinator);
-    private final GameApplicationService games = new GameApplicationService(rooms, gamePublisher, sessions, engine, coordinator);
+    private final DefaultPublicRoomService publicRooms = new DefaultPublicRoomService(rooms, coordinator, roomPublisher,
+            new InMemoryFinishedPublicRoomRepository());
+    private final GameApplicationService games = new GameApplicationService(rooms, gamePublisher, sessions, engine, coordinator,
+            null, null, null, publicRooms);
     private final RoomLifecycleService lifecycle = new RoomLifecycleService(rooms, games, publicRooms, coordinator);
 
     private GameRoom createBattleRoom() {
@@ -65,7 +69,7 @@ class RoomCoordinationTests {
     }
 
     @Test
-    void publicationFailureCannotPreventKickCleanupAndPublicMetadataIsRemovedOnClose() {
+    void stoppedPublicMatchStaysFinishedAfterTheHostClosesIt() {
         GameRoom room = createBattleRoom();
         publicRooms.setVisibility(room.gameId(), "host", true);
         rooms.startRoom(room.gameId(), "host");
@@ -78,11 +82,12 @@ class RoomCoordinationTests {
         assertDoesNotThrow(() -> lifecycle.kick(room.gameId(), "host", "guest", null));
         assertFalse(sessions.find(room.gameId()).getRobots().containsKey("guest"));
         assertTrue(games.getGameState(room.gameId(), "host").stopped());
+        assertEquals(PublicRoomStatus.FINISHED, publicRooms.listPublicRooms("host").getFirst().status());
         verify(roomPublisher).publishPlayerKicked(room.gameId(), "guest", null);
         lifecycle.leave(room.gameId(), "host");
         assertNull(sessions.find(room.gameId()));
-        assertFalse(publicRooms.isPublic(room.gameId()));
-        assertTrue(publicRooms.listPublicRooms().isEmpty());
+        assertEquals(1, publicRooms.listPublicRooms("host").size());
+        assertEquals(PublicRoomStatus.FINISHED, publicRooms.listPublicRooms("host").getFirst().status());
     }
 
     @Test

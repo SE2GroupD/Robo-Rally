@@ -68,6 +68,11 @@ public class DefaultRoomService implements RoomService {
         return createGameMap(room).getSpawnPositions();
     }
 
+    @Override
+    public int getRoomCapacity(GameRoom room) {
+        return Math.min(room.maxPlayers(), getSpawnPositions(room).size());
+    }
+
     public List<Tile> getStartTiles(GameRoom room) {
         var board = createGameMap(room);
         var tiles = new HashMap<Position, Tile>();
@@ -88,6 +93,16 @@ public class DefaultRoomService implements RoomService {
     }
 
     public synchronized GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers) {
+        return createRoom(playerName, playerId, training, maxPlayers, false);
+    }
+
+    public synchronized GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers,
+                                            boolean wormInStartingDecks) {
+        return createRoom(playerName, playerId, training, maxPlayers, wormInStartingDecks, false);
+    }
+
+    public synchronized GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers,
+                                            boolean wormInStartingDecks, boolean trojanHorseInStartingDecks) {
         if (playerName == null || playerName.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Player name is required.");
         }
@@ -100,7 +115,7 @@ public class DefaultRoomService implements RoomService {
 
         // Use the actual JWT subject instead of generating a random UUID
         RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null, null, DEFAULT_ROBOT_NAMES.getFirst());
-        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().mapId(), maxPlayers);
+        GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().mapId(), maxPlayers, wormInStartingDecks, trojanHorseInStartingDecks);
         roomRepository.save(room);
         return room;
     }
@@ -145,14 +160,14 @@ public class DefaultRoomService implements RoomService {
             }
 
             // A map with fewer start tiles than the host's limit fills up early.
-            int capacity = Math.min(currentRoom.maxPlayers(), getSpawnPositions(currentRoom).size());
+            int capacity = getRoomCapacity(currentRoom);
             if (currentRoom.players().size() >= capacity) {
                 throw new RoomFullException(currentRoom.players().size(), capacity);
             }
 
             var players = new ArrayList<>(currentRoom.players());
             players.add(new RoomPlayer(playerId, playerName.strip(), null, null, findDefaultRobotName(currentRoom.players())));
-            GameRoom updated = new GameRoom(currentRoom.gameId(), code, currentRoom.hostPlayerId(), players, currentRoom.status(), currentRoom.training(), currentRoom.mapId(), currentRoom.maxPlayers());
+            GameRoom updated = new GameRoom(currentRoom.gameId(), code, currentRoom.hostPlayerId(), players, currentRoom.status(), currentRoom.training(), currentRoom.mapId(), currentRoom.maxPlayers(), currentRoom.wormInStartingDecks(), currentRoom.trojanHorseInStartingDecks());
             roomRepository.save(updated);
             publishRobotNames(updated);
             publishRoomUpdated(updated);
@@ -202,7 +217,7 @@ public class DefaultRoomService implements RoomService {
                 if (room.players().size() < 2) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "At least 2 players are required to start the battle.");
                 }
-                int seats = Math.min(room.maxPlayers(), getSpawnPositions(room).size());
+                int seats = getRoomCapacity(room);
                 if (room.players().size() < seats) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
                             "The room is set for " + seats + " players, only " + room.players().size() + " have joined.");
@@ -216,7 +231,7 @@ public class DefaultRoomService implements RoomService {
             }
 
             GameRoom started = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                    RoomStatus.STARTED, room.training(), room.mapId(), room.maxPlayers());
+                    RoomStatus.STARTED, room.training(), room.mapId(), room.maxPlayers(), room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
             roomRepository.save(started);
             publishRoomUpdated(started);
             return started;
@@ -270,7 +285,7 @@ public class DefaultRoomService implements RoomService {
         getNameSuggestions(room.gameId()).remove(playerId);
         offeredByGame.computeIfAbsent(room.gameId(), id -> new HashMap<>()).remove(playerId);
         var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
-        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers());
+        GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), remaining, room.status(), room.training(), room.mapId(), room.maxPlayers(), room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
         roomRepository.save(updated);
         publishRobotNames(updated);
         publishRoomUpdated(updated);
@@ -302,7 +317,7 @@ public class DefaultRoomService implements RoomService {
                             ? new RoomPlayer(player.playerId(), player.playerName(), avatarId, player.startPosition(), player.robotName())
                             : player)
                     .toList();
-            GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers());
+            GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players, room.status(), room.training(), room.mapId(), room.maxPlayers(), room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
             roomRepository.save(updated);
             publishRoomUpdated(updated);
             return updated;
@@ -337,7 +352,7 @@ public class DefaultRoomService implements RoomService {
                 ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), position, player.robotName()) : player).toList();
 
         GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                room.status(), room.training(), room.mapId(), room.maxPlayers());
+                room.status(), room.training(), room.mapId(), room.maxPlayers(), room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
         roomRepository.save(updated);
         publishRoomUpdated(updated);
         return updated;
@@ -364,7 +379,7 @@ public class DefaultRoomService implements RoomService {
             var players = room.players().stream().map(player ->
                     new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), null, player.robotName())).toList();
             GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                    room.status(), room.training(), layout.mapId(), room.maxPlayers());
+                    room.status(), room.training(), layout.mapId(), room.maxPlayers(), room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
             roomRepository.save(updated);
             publishRoomUpdated(updated);
             return updated;
@@ -388,7 +403,7 @@ public class DefaultRoomService implements RoomService {
             var players = room.players().stream().map(player -> player.playerId().equals(playerId)
                     ? new RoomPlayer(player.playerId(), player.playerName(), player.avatarId(), player.startPosition(), name) : player).toList();
             GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
-                    room.status(), room.training(), room.mapId(), room.maxPlayers());
+                    room.status(), room.training(), room.mapId(), room.maxPlayers(), room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
             roomRepository.save(updated);
             getNameSuggestions(gameId).remove(playerId);
             publishRobotNames(updated);
@@ -436,7 +451,7 @@ public class DefaultRoomService implements RoomService {
     private void publishRoomUpdated(GameRoom room) {
         coordinator.publishAfterSuccess(() -> {
             roomEventPublisher.publishRoomUpdated(room.gameId());
-            // The public list shows player counts and which rooms are still waiting, so it may have changed too.
+            // The public list shows player counts and status, so it may have changed too.
             roomEventPublisher.publishPublicRoomsChanged();
         });
     }
@@ -492,7 +507,26 @@ public class DefaultRoomService implements RoomService {
             }
 
             GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), room.players(),
-                    room.status(), room.training(), room.mapId(), maxPlayers);
+                    room.status(), room.training(), room.mapId(), maxPlayers, room.wormInStartingDecks(), room.trojanHorseInStartingDecks());
+            roomRepository.save(updated);
+            publishRoomUpdated(updated);
+            return updated;
+        });
+    }
+
+    public GameRoom setDeckOptions(UUID gameId, String playerId, Boolean wormInStartingDecks, Boolean trojanHorseInStartingDecks) {
+        return coordinator.execute(gameId, () -> {
+            GameRoom room = getRoom(gameId, playerId);
+            requireWaiting(room);
+
+            if (!room.hostPlayerId().equals(playerId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can change the starting decks.");
+            }
+
+            GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), room.players(),
+                    room.status(), room.training(), room.mapId(), room.maxPlayers(),
+                    wormInStartingDecks != null ? wormInStartingDecks : room.wormInStartingDecks(),
+                    trojanHorseInStartingDecks != null ? trojanHorseInStartingDecks : room.trojanHorseInStartingDecks());
             roomRepository.save(updated);
             publishRoomUpdated(updated);
             return updated;

@@ -1,12 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type * as GameApi from '../../features/game/api/gameApi';
-import { fetchPlayerHand, submitProgramRegister } from '../../features/game/api/gameApi';
+import { fetchPlayerHand, reportRegisterProgress, submitProgramRegister } from '../../features/game/api/gameApi';
 import { useProgramming } from '../../features/game/hooks/useProgramming';
 import type { PlayerHandDto } from '../../features/game/types/PlayerHandDto';
 
 vi.mock('../../features/game/api/gameApi', async (original) => ({
   ...(await original<typeof GameApi>()),
   fetchPlayerHand: vi.fn(),
+  reportRegisterProgress: vi.fn(),
   submitProgramRegister: vi.fn(),
 }));
 vi.mock('@neondatabase/neon-js/auth', () => ({ createAuthClient: () => ({ getSession: vi.fn() }) }));
@@ -33,6 +34,7 @@ function pick(result: { current: ReturnType<typeof useProgramming> }, ...indexes
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(fetchPlayerHand).mockResolvedValue(hand);
+  vi.mocked(reportRegisterProgress).mockResolvedValue(undefined);
 });
 
 it('loads the hand and pile sizes for the round', async () => {
@@ -253,4 +255,50 @@ it('uses a recovered private hand without refetching and preserves a draft acros
   expect(result.current.registers[0]).toBe(hand.cards[0]);
   rerender({ value: recovered, enabled: false });
   expect(result.current.isLockedIn).toBe(true);
+});
+
+describe('register progress for the other players', () => {
+  it('reports how many registers are filled as cards are placed and removed', async () => {
+    const { result } = await dealt(3);
+    await waitFor(() => expect(reportRegisterProgress).toHaveBeenCalledWith('g1', 0, 3));
+
+    pick(result, 0, 1);
+    await waitFor(() => expect(reportRegisterProgress).toHaveBeenLastCalledWith('g1', 2, 3));
+    act(() => result.current.returnCardToHand(0));
+    await waitFor(() => expect(reportRegisterProgress).toHaveBeenLastCalledWith('g1', 1, 3));
+    act(() => result.current.clearProgram());
+    await waitFor(() => expect(reportRegisterProgress).toHaveBeenLastCalledWith('g1', 0, 3));
+  });
+
+  it('never sends which cards were placed', async () => {
+    const { result } = await dealt(1);
+    pick(result, 0, 2);
+    await waitFor(() => expect(reportRegisterProgress).toHaveBeenLastCalledWith('g1', 2, 1));
+
+    for (const call of vi.mocked(reportRegisterProgress).mock.calls) {
+      expect(call).toHaveLength(3);
+      expect(call.every((value) => typeof value === 'string' || typeof value === 'number')).toBe(true);
+      expect(JSON.stringify(call)).not.toMatch(/MOVE|TURN|U_TURN|BACK_UP|POWER_UP|AGAIN/);
+    }
+  });
+
+  it('stops reporting once the program is locked in', async () => {
+    vi.mocked(submitProgramRegister).mockResolvedValue(undefined);
+    const { result } = await dealt(1);
+    pick(result, 0, 1, 2, 3, 4);
+    await waitFor(() => expect(reportRegisterProgress).toHaveBeenLastCalledWith('g1', 5, 1));
+    const reports = vi.mocked(reportRegisterProgress).mock.calls.length;
+
+    await act(() => result.current.submitProgram());
+
+    expect(result.current.isLockedIn).toBe(true);
+    expect(vi.mocked(reportRegisterProgress).mock.calls.length).toBe(reports);
+  });
+
+  it('reports nothing while no round is being programmed', async () => {
+    const { result } = await dealt(null);
+    pick(result, 0);
+
+    expect(reportRegisterProgress).not.toHaveBeenCalled();
+  });
 });

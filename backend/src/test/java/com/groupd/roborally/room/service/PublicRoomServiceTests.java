@@ -2,12 +2,18 @@ package com.groupd.roborally.room.service;
 
 import static com.groupd.roborally.support.TestBackend.COORDINATOR;
 
+import com.groupd.roborally.room.exception.PublicRoomStatusException;
 import com.groupd.roborally.room.exception.RoomFullException;
 import com.groupd.roborally.room.model.GameRoom;
+import com.groupd.roborally.room.model.PublicRoom;
+import com.groupd.roborally.room.model.PublicRoomStatus;
 import com.groupd.roborally.room.model.RoomPlayer;
 import com.groupd.roborally.room.model.RoomStatus;
+import com.groupd.roborally.support.InMemoryFinishedPublicRoomRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
@@ -19,13 +25,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class PublicRoomServiceTests {
 
     private final RoomService rooms = mock(RoomService.class);
-    private final DefaultPublicRoomService publicRooms = new DefaultPublicRoomService(rooms, COORDINATOR);
+    private final DefaultPublicRoomService publicRooms = new DefaultPublicRoomService(rooms, COORDINATOR, null,
+            new InMemoryFinishedPublicRoomRepository());
+
+    @BeforeEach
+    void configureCapacity() {
+        when(rooms.getRoomCapacity(any(GameRoom.class)))
+                .thenAnswer(call -> call.<GameRoom>getArgument(0).maxPlayers());
+    }
 
     private static void assertStatus(int expected, Executable action) {
         assertEquals(expected, assertThrows(ResponseStatusException.class, action).getStatusCode().value());
@@ -52,7 +66,7 @@ class PublicRoomServiceTests {
         GameRoom room = created("AAAAAA", 1, RoomStatus.WAITING, "Host");
 
         assertTrue(publicRooms.isPublic(room.gameId()));
-        assertEquals("Host's battle room", publicRooms.listPublicRooms().getFirst().roomName());
+        assertEquals("Host's battle room", publicRooms.listPublicRooms("outsider").getFirst().roomName());
     }
 
     @Test
@@ -70,18 +84,32 @@ class PublicRoomServiceTests {
     }
 
     @Test
-    void listingHidesStartedAndClosedRoomsAndSortsByNameThenCode() {
-        created("BBBBBB", 2, RoomStatus.WAITING, "alpha");
-        created("AAAAAA", 1, RoomStatus.WAITING, "Alpha");
-        created("CCCCCC", 1, RoomStatus.WAITING, "beta");
-        created("DDDDDD", 1, RoomStatus.STARTED, "started");
+    void listingPutsMineFirstAndOrdersOtherRoomsByStatusThenName() {
+        GameRoom mine = created("ZZZZZZ", 2, RoomStatus.STARTED, "Zulu");
+        GameRoom full = created("BBBBBB", 2, RoomStatus.WAITING, "alpha");
+        when(rooms.getRoomCapacity(full)).thenReturn(2);
+        GameRoom openFirst = created("AAAAAA", 1, RoomStatus.WAITING, "Alpha");
+        GameRoom openSecond = created("CCCCCC", 1, RoomStatus.WAITING, "beta");
+        GameRoom started = created("DDDDDD", 1, RoomStatus.STARTED, "started");
+        GameRoom finished = created("EEEEEE", 1, RoomStatus.STARTED, "finished");
+        publicRooms.finishRoom(finished);
         GameRoom closed = created("FFFFFF", 1, RoomStatus.WAITING, "closed");
         when(rooms.getRoomByGameId(closed.gameId())).thenReturn(null);
 
-        var listed = publicRooms.listPublicRooms();
+        var listed = publicRooms.listPublicRooms("outsider");
 
-        assertEquals(List.of("AAAAAA", "BBBBBB", "CCCCCC"), listed.stream().map(room -> room.room().roomCode()).toList());
+        assertEquals(List.of(openFirst, openSecond, full, started, mine, finished).stream().map(GameRoom::gameId).toList(),
+                listed.stream().map(PublicRoom::gameId).toList());
+        assertEquals(List.of(PublicRoomStatus.OPEN, PublicRoomStatus.OPEN, PublicRoomStatus.FULL,
+                        PublicRoomStatus.STARTED, PublicRoomStatus.STARTED, PublicRoomStatus.FINISHED),
+                listed.stream().map(PublicRoom::status).toList());
         assertThrows(UnsupportedOperationException.class, () -> listed.remove(0));
+
+        var memberRooms = publicRooms.listPublicRooms(mine.players().getLast().playerId());
+        assertEquals(List.of(full, mine, openFirst, openSecond, started, finished).stream().map(GameRoom::gameId).toList(),
+                memberRooms.stream().map(PublicRoom::gameId).toList());
+        assertTrue(memberRooms.getFirst().mine());
+        assertFalse(memberRooms.getLast().mine());
     }
 
     @Test
@@ -111,8 +139,41 @@ class PublicRoomServiceTests {
                 RoomStatus.WAITING, false, null, 3);
         when(rooms.getRoomByGameId(room.gameId())).thenReturn(limited);
 
-        var listed = publicRooms.listPublicRooms();
+        var listed = publicRooms.listPublicRooms("outsider");
         assertEquals(1, listed.size());
-        assertEquals(3, listed.getFirst().room().maxPlayers());
+        assertEquals(3, listed.getFirst().capacity());
+        assertEquals(PublicRoomStatus.FULL, listed.getFirst().status());
+    }
+
+    @Test
+    void keepsOnlyTheMostRecentFinishesEvenIfOldRoomsStillExist() {
+        var roomsInFinishOrder = IntStream.range(0, 16)
+                .mapToObj(i -> created("GAME" + i, 1, RoomStatus.STARTED, "Host " + i)).toList();
+        roomsInFinishOrder.forEach(publicRooms::finishRoom);
+        publicRooms.finishRoom(roomsInFinishOrder.getFirst());
+
+        var listed = publicRooms.listPublicRooms("p0");
+        assertEquals(15, listed.size());
+        assertEquals(roomsInFinishOrder.getLast().gameId(), listed.getFirst().gameId());
+        assertEquals(roomsInFinishOrder.get(1).gameId(), listed.getLast().gameId());
+        assertTrue(listed.stream().allMatch(entry -> entry.status() == PublicRoomStatus.FINISHED && !entry.mine()));
+    }
+
+    @Test
+    void rejectsJoinWithTheCurrentStatusButLetsAMemberRejoinAStartedRoom() {
+        GameRoom room = created("AAAAAA", 2, RoomStatus.STARTED, "Host");
+        when(rooms.getRoom(room.gameId(), "p1")).thenReturn(room);
+        when(rooms.getRoom(room.gameId(), "outsider")).thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        assertEquals(room, publicRooms.rejoinPublicRoom(room.gameId(), "p1"));
+        assertStatus(403, () -> publicRooms.rejoinPublicRoom(room.gameId(), "outsider"));
+        assertEquals(PublicRoomStatus.STARTED, assertThrows(PublicRoomStatusException.class,
+                () -> publicRooms.joinPublicRoom(room.gameId(), "Guest", "guest")).getRoomStatus());
+
+        publicRooms.finishRoom(room);
+        assertEquals(PublicRoomStatus.FINISHED, assertThrows(PublicRoomStatusException.class,
+                () -> publicRooms.joinPublicRoom(room.gameId(), "Guest", "guest")).getRoomStatus());
+        assertEquals(PublicRoomStatus.FINISHED, assertThrows(PublicRoomStatusException.class,
+                () -> publicRooms.rejoinPublicRoom(room.gameId(), "p1")).getRoomStatus());
     }
 }

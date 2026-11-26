@@ -32,6 +32,6 @@ public final class RoundReplayMapper {
                                         event.playerId(), event.checkpointNumber())).toList(),
                                 phase.beams().stream().map(beam -> new LaserBeamResponse(beam.x(), beam.y(), beam.direction(),
                                         beam.endX(), beam.endY(), beam.beams(), beam.hitPlayerId())).toList()))
-                                .toList())).toList());
+                                .toList())).toList(), replay.revealedRegisters());
     }
 }

@@ -160,6 +160,8 @@ beforeEach(() => {
         hostPlayerName: 'Mia',
         playerCount: 2,
         maxPlayers: 6,
+        status: 'OPEN',
+        mine: false,
       },
     ];
 
@@ -204,7 +206,8 @@ describe('application navigation', () => {
     expect(await screen.findByText('Pilot pilot')).toBeInTheDocument();
 
     vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: false, error: null } as any);
-    await user.click(screen.getByRole('button', { name: 'Log Out' }));
+    await user.click(screen.getByRole('button', { name: 'My Profile' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Log Out' }));
     await expectPath('/login');
     expect(await screen.findByRole('button', { name: 'Log In' })).toBeInTheDocument();
   });
@@ -418,7 +421,8 @@ describe('change password navigation', () => {
   it('opens the protected page from the menu and returns', async () => {
     const user = userEvent.setup();
     renderApp();
-    await user.click(screen.getByRole('button', { name: 'Change Password' }));
+    await user.click(screen.getByRole('button', { name: 'My Profile' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Change Password' }));
     await expectPath('/change-password');
     expect(screen.getByLabelText('Current Password')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Back to Main Menu' }));

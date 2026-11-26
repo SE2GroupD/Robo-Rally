@@ -6,8 +6,15 @@ import com.groupd.roborally.game.model.Direction;
 import com.groupd.roborally.game.model.Position;
 import com.groupd.roborally.game.service.MatchHistoryService;
 import com.groupd.roborally.room.model.GameRoom;
+import com.groupd.roborally.room.model.PublicRoomStatus;
 import com.groupd.roborally.room.model.RoomPlayer;
 import com.groupd.roborally.room.model.RoomStatus;
+import com.groupd.roborally.room.repository.JdbcFinishedPublicRoomRepository;
+import com.groupd.roborally.room.service.DefaultPublicRoomService;
+import com.groupd.roborally.room.service.RoomCoordinator;
+import com.groupd.roborally.room.service.RoomService;
+import com.groupd.roborally.room.service.PublicRoomService;
+import com.groupd.roborally.support.TestBackend;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,9 +47,16 @@ class RoboRallyApplicationTests {
 	@Autowired
 	private MatchHistoryService matchHistoryService;
 
+	@Autowired
+	private RoomService roomService;
+
+	@Autowired
+	private PublicRoomService publicRoomService;
+
 	@BeforeEach
-	void provisionHistorySchemaForTest() {
-		new ResourceDatabasePopulator(new ClassPathResource("db/schema-history.sql")).execute(gameDataSource);
+	void provisionGameSchemasForTest() {
+		new ResourceDatabasePopulator(new ClassPathResource("db/schema-history.sql"),
+				new ClassPathResource("db/schema-finished-public-rooms.sql")).execute(gameDataSource);
 	}
 
 	@Test
@@ -79,6 +93,23 @@ class RoboRallyApplicationTests {
 		assertEquals(1, history.size());
 		assertEquals(gameId, history.getFirst().matchId());
 		assertEquals(playerId, history.getFirst().myResult().playerId());
+	}
+
+	@Test
+	void finishedPublicRoomCanBeReadWithAFreshRoomServiceAndAnotherAccount() {
+		GameRoom room = roomService.createRoom("Public Host", "public-host", false, 2);
+		publicRoomService.setVisibility(room.gameId(), room.hostPlayerId(), true);
+		publicRoomService.finishRoom(room);
+		roomService.leaveRoom(room.gameId(), room.hostPlayerId());
+
+		var afterRestart = new DefaultPublicRoomService(TestBackend.createRoomService(), new RoomCoordinator(), null,
+				new JdbcFinishedPublicRoomRepository(gameDataSource));
+		var archived = afterRestart.listPublicRooms("new-account").stream()
+				.filter(entry -> entry.gameId().equals(room.gameId())).findFirst().orElseThrow();
+		assertEquals("Public Host's battle room", archived.roomName());
+		assertEquals(PublicRoomStatus.FINISHED, archived.status());
+		assertEquals(archived, afterRestart.listPublicRooms(room.hostPlayerId()).stream()
+				.filter(entry -> entry.gameId().equals(room.gameId())).findFirst().orElseThrow());
 	}
 
 }
