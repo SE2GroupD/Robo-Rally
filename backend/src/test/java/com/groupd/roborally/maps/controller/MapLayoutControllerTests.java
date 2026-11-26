@@ -47,7 +47,7 @@ class MapLayoutControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].mapId").value("extra-crispy"))
                 .andExpect(jsonPath("$[0].boards.length()").value(2))
-                .andExpect(jsonPath("$.length()").value(9))
+                .andExpect(jsonPath("$.length()").value(10))
                 .andExpect(jsonPath("$[3].mapId").value("chop-shop-challenge"))
                 .andExpect(jsonPath("$[3].boards.length()").value(3))
                 .andExpect(jsonPath("$[2].mapId").value("burnout"))
@@ -61,7 +61,13 @@ class MapLayoutControllerTests {
                 .andExpect(jsonPath("$[6].mapId").value("fractionation"))
                 .andExpect(jsonPath("$[7].mapId").value("lost-bearings"))
                 .andExpect(jsonPath("$[8].mapId").value("gear-stripper"))
-                .andExpect(jsonPath("$[8].boards[2].rotation").value(270));
+                .andExpect(jsonPath("$[8].boards[2].rotation").value(270))
+                .andExpect(jsonPath("$[9].mapId").value("heavy-merge-area"))
+                .andExpect(jsonPath("$[9].name").value("Heavy Merge Area"))
+                .andExpect(jsonPath("$[9].boards[0].kind").value("game"))
+                .andExpect(jsonPath("$[9].boards[1].kind").value("start"))
+                .andExpect(jsonPath("$[9].boards[1].x").value(10))
+                .andExpect(jsonPath("$[9].boards[1].rotation").value(180));
 
         var first = mvc.perform(get("/api/maps").header("Authorization", "Bearer preview-token"))
                 .andExpect(status().isOk())

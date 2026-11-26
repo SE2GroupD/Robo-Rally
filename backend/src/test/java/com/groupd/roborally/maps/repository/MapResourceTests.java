@@ -113,7 +113,8 @@ class MapResourceTests {
                     "high-octane",
                     "fractionation",
                     "lost-bearings",
-                    "gear-stripper"),
+                    "gear-stripper",
+                    "heavy-merge-area"),
                     service.getLayouts().stream().map(layout -> layout.mapId()).toList());
         }
     }
