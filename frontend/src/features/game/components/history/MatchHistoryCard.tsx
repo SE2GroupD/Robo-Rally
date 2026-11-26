@@ -102,7 +102,7 @@ export function MatchHistoryCard({ match }: MatchHistoryCardProps) {
                       : AVATAR_MAP[(index % 6) + 1];
                   return (
                     <tr
-                      key={standing.playerId}
+                      key={`${standing.playerId}-${index}`}
                       className={`transition-colors ${isCurrent ? 'bg-hazard/10 font-bold' : 'hover:bg-white/[0.02]'}`}
                     >
                       <td className="py-2 pr-2">

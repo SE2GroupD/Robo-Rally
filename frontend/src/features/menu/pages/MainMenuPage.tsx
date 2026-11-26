@@ -7,6 +7,7 @@ interface MainMenuPageProps {
   username: string;
   onLogout: () => void;
   onChangePassword: () => void;
+  onDeleteAccount: () => void;
   onStartGame: () => void;
   onStartPlatform: () => void;
   onHostBattle: () => void;
@@ -22,6 +23,7 @@ interface MainMenuPageProps {
 export function MainMenuPage({
   onLogout,
   onChangePassword,
+  onDeleteAccount,
   onStartGame,
   onStartPlatform,
   onHostBattle,
@@ -45,6 +47,7 @@ export function MainMenuPage({
           onEditProfile={onProfile}
           onChangePassword={onChangePassword}
           onLogout={onLogout}
+          onDeleteAccount={onDeleteAccount}
         />
       }
     >

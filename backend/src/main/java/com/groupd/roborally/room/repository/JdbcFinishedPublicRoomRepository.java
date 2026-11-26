@@ -52,4 +52,20 @@ public class JdbcFinishedPublicRoomRepository implements FinishedPublicRoomRepos
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM public.finished_public_rooms WHERE game_id = ?)", Boolean.class, gameId));
     }
+
+    @Override
+    public int anonymiseHost(String playerId, String replacementName) {
+        // Only the host's name is stored, so find it through the player's own row in the same match.
+        // Room names are "<host>'s battle room", so the name is replaced there too.
+        return jdbc.update("""
+                UPDATE public.finished_public_rooms
+                SET room_name = REPLACE(room_name, host_player_name, ?),
+                    host_player_name = ?
+                WHERE EXISTS (
+                    SELECT 1 FROM public.match_players mp
+                    WHERE mp.match_id = finished_public_rooms.game_id
+                      AND mp.player_id = ?
+                      AND mp.player_name = finished_public_rooms.host_player_name)
+                """, replacementName, replacementName, playerId);
+    }
 }
