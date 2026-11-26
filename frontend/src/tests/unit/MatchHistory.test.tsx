@@ -176,7 +176,7 @@ describe('MatchHistoryPage', () => {
     // React warns about duplicate keys on console.error; the key fix means it never does.
     expect(consoleError.mock.calls.flat().join(' ')).not.toContain('same key');
     consoleError.mockRestore();
-  });  
+  });
   it('opens a saved replay and disables the action for older matches', async () => {
     const user = userEvent.setup();
     const onWatchReplay = vi.fn();
