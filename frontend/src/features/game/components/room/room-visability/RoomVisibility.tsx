@@ -33,7 +33,7 @@ export function RoomVisibility({ publicRoom, onChange }: RoomVisibilityProps) {
       </fieldset>
       <p className="mb-0 mt-3 text-sm text-text-muted" aria-live="polite">
         {publicRoom
-          ? 'Your room appears in Public Rooms while waiting for players.'
+          ? 'Your room appears under Public battles on the Join Battle page while waiting for players.'
           : 'Only players with your room code can join.'}
       </p>
     </div>

@@ -12,8 +12,12 @@ CREATE TABLE IF NOT EXISTS public.matches (
     status VARCHAR(32) NOT NULL,
     winner_player_id VARCHAR(128),
     winner_player_name VARCHAR(128),
-    played_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    played_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    replay_json TEXT
 );
+
+-- Safe to rerun when upgrading an existing US49 schema.
+ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS replay_json TEXT;
 
 CREATE TABLE IF NOT EXISTS public.match_players (
     id BIGSERIAL PRIMARY KEY,

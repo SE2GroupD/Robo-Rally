@@ -8,7 +8,6 @@ interface MainMenuPageProps {
   onLogout: () => void;
   onChangePassword: () => void;
   onStartGame: () => void;
-  onStartPlatform: () => void;
   onHostBattle: () => void;
   onJoinBattle: () => void;
   onMatchHistory: () => void;
@@ -24,7 +23,6 @@ export function MainMenuPage({
   onLogout,
   onChangePassword,
   onStartGame,
-  onStartPlatform,
   onHostBattle,
   onJoinBattle,
   onMatchHistory,
@@ -53,10 +51,6 @@ export function MainMenuPage({
       <div className="flex flex-col gap-3">
         <Button className="w-full" onClick={onStartGame} size="large">
           Start Training Run
-        </Button>
-
-        <Button className="w-full" onClick={onStartPlatform} size="large" variant="secondary">
-          Public Rooms
         </Button>
 
         <Button className="w-full" onClick={onHostBattle} size="large" variant="secondary">
