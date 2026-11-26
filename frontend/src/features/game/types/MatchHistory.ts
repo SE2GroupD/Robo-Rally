@@ -22,4 +22,21 @@ export interface MatchHistoryItem {
   winnerPlayerName: string | null;
   myResult: MatchHistoryPlayer | null;
   standings: MatchHistoryPlayer[];
+  replayAvailable: boolean;
+}
+
+import type { MapLayoutData } from './MapLayout';
+import type { TurnResolutionDto } from './GameStateDto';
+
+export interface MatchReplayData {
+  matchId: string;
+  mapId: string;
+  mapName: string;
+  layout: MapLayoutData;
+  width: number;
+  height: number;
+  totalCheckpoints: number;
+  viewerPlayerId: string;
+  players: MatchHistoryPlayer[];
+  rounds: TurnResolutionDto[];
 }
