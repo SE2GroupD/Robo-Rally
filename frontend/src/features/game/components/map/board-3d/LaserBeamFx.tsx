@@ -17,10 +17,10 @@ const FIRE_SECONDS = 0.55;
  * It animates from the moment it is mounted, so mount a new one for every register that fires.
  */
 export function LaserBeamFx({
-                              beam,
-                              board,
-                              color = BEAM_RED,
-                            }: {
+  beam,
+  board,
+  color = BEAM_RED,
+}: {
   beam: LaserBeamDto;
   board: Pick<Board3DData, 'width' | 'height'>;
   /** Robots' beams are drawn in the colour of the robot that fired them. */
