@@ -3,42 +3,24 @@ import { useRef } from 'react';
 import { type Group, type Mesh, type MeshStandardMaterial } from 'three';
 import type { LaserBeamDto } from '../../../types/GameStateDto';
 import { directionYaw, tileCenter, type Board3DData } from '../../../data/board3d';
+import { BOARD_MUZZLE_Z, ROBOT_MUZZLE_Z, beamLength, beamReach, firedByRobot } from '../../../data/laserBeams';
 import { FLOOR_TOP, useSceneSettings } from './sceneKit';
 
 const BOARD_BEAM_HEIGHT = FLOOR_TOP + 0.17;
 /** A robot's laser leaves its front at about the height of its body. */
 const ROBOT_BEAM_HEIGHT = FLOOR_TOP + 0.42;
 const BEAM_RED = '#ff3b30';
-/** Where the barrels end along the laser's local z axis (the emitter's lenses; it fires towards -z). */
-const BOARD_MUZZLE_Z = 0.225;
-/** A robot's beam starts just in front of the robot, which stands on the middle of its tile. */
-const ROBOT_MUZZLE_Z = -0.3;
 const FIRE_SECONDS = 0.55;
-
-/** True for a beam fired by a robot, false for a board laser. */
-export const firedByRobot = (beam: LaserBeamDto) => Boolean(beam.shooterPlayerId);
-
-/** How far, in tiles from the laser's own centre, the beam reaches along its direction. */
-export function beamReach(beam: LaserBeamDto) {
-  const length = Math.abs(beam.endX - beam.x) + Math.abs(beam.endY - beam.y);
-  // A beam that hit a robot ends at the middle of its tile; one stopped by a wall, the antenna or the edge, at the tile's edge.
-  return length + (beam.hitPlayerId ? 0 : 0.5);
-}
-
-/** The length of the drawn beam: from the barrel (or the front of the shooting robot) to the end of the beam. */
-export function beamLength(beam: LaserBeamDto) {
-  return (firedByRobot(beam) ? ROBOT_MUZZLE_Z : BOARD_MUZZLE_Z) + beamReach(beam);
-}
 
 /**
  * One laser firing: a hot core and a soft red glow shoot out along the beam, flash at its end and fade.
  * It animates from the moment it is mounted, so mount a new one for every register that fires.
  */
 export function LaserBeamFx({
-  beam,
-  board,
-  color = BEAM_RED,
-}: {
+                              beam,
+                              board,
+                              color = BEAM_RED,
+                            }: {
   beam: LaserBeamDto;
   board: Pick<Board3DData, 'width' | 'height'>;
   /** Robots' beams are drawn in the colour of the robot that fired them. */

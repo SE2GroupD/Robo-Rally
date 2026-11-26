@@ -8,7 +8,7 @@ import type { CameraHandle } from '../../features/game/components/map/board-3d/C
 import { beltMaterial } from '../../features/game/components/map/board-3d/sceneKit';
 import type { AvatarId } from '../../features/game/types/Board';
 import { directionYaw, gridBoard, layoutBoard } from '../../features/game/data/board3d';
-import { beamLength, beamReach, firedByRobot } from '../../features/game/components/map/board-3d/LaserBeamFx';
+import { beamLength, beamReach, firedByRobot } from '../../features/game/data/laserBeams';
 import { stubCanvas2d } from '../fixtures/canvas2d';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 
