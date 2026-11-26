@@ -25,6 +25,14 @@ export const RENDERER = {
 };
 /** Height of the top of a floor tile; everything standing on a tile starts here. */
 export const FLOOR_TOP = 0.12;
+export const LASER_HEIGHT = FLOOR_TOP + 0.17;
+export const LASER_MUZZLE_Z = 0.225;
+
+const LASER_BARRELS = [[0], [-0.09, 0.09], [-0.12, 0, 0.12]] as const;
+
+export function laserBarrelOffsets(beams: number): readonly number[] {
+  return LASER_BARRELS[Math.min(Math.max(beams, 1), 3) - 1];
+}
 
 export interface SceneSettings {
   /** The player asked for less motion: nothing idles, robots jump straight to their tile. */

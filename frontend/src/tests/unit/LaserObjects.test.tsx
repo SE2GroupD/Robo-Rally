@@ -70,7 +70,7 @@ describe('2D laser beams', () => {
     });
   });
 
-  it('is positioned relative to the tile drawn at the top left, and a double laser is thicker', () => {
+  it('is positioned relative to the tile drawn at the top left, and keeps double beams separate', () => {
     render(
       <LaserBeams
         beams={[
@@ -82,9 +82,10 @@ describe('2D laser beams', () => {
       />,
     );
 
-    const [single, double] = screen.getAllByTestId('laser-beam');
+    const [single, doubleTop, doubleBottom] = screen.getAllByTestId('laser-beam');
     expect(single).toHaveStyle({ left: `${2.5 * TILE_PITCH}px`, height: '5px' });
-    expect(double).toHaveStyle({ height: '7px' });
+    expect(doubleTop).toHaveStyle({ top: `${2.5 * TILE_PITCH - 8.5}px`, height: '5px' });
+    expect(doubleBottom).toHaveStyle({ top: `${2.5 * TILE_PITCH + 3.5}px`, height: '5px' });
   });
 
   it('shows on the flat map only while lasers are firing', () => {
@@ -106,5 +107,13 @@ describe('static 2D laser beams', () => {
     const line = screen.getByTestId('static-laser-beam');
     expect(line).toHaveStyle({ width: `${2.5 * TILE_PITCH}px`, transform: 'rotate(0deg)' });
     expect(line).not.toHaveClass('laser-beam');
+  });
+
+  it('draws one parallel line for each barrel', () => {
+    render(<StaticLaserBeams beams={[{ ...beam, beams: 2, hitPlayerId: null }]} />);
+
+    const [top, bottom] = screen.getAllByTestId('static-laser-beam');
+    expect(top).toHaveStyle({ top: `${2.5 * TILE_PITCH - 7}px` });
+    expect(bottom).toHaveStyle({ top: `${2.5 * TILE_PITCH + 5}px` });
   });
 });
