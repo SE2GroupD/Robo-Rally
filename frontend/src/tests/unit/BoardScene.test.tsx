@@ -494,12 +494,12 @@ describe('Reboot tokens, lasers and falling robots', () => {
   });
 
   it('measures robot beams from the robot and board beams from the emitter', () => {
-    const board = { x: 1, y: 0, direction: 'SOUTH' as const, endX: 1, endY: 2, beams: 1, hitPlayerId: 'me' };
-    const robotBeam = { ...board, shooterPlayerId: 'p1' };
+    const boardL = { x: 1, y: 0, direction: 'SOUTH' as const, endX: 1, endY: 2, beams: 1, hitPlayerId: 'me' };
+    const robotBeam = { ...boardL, shooterPlayerId: 'p1' };
 
     expect(firedByRobot(robotBeam)).toBe(true);
-    expect(firedByRobot(board)).toBe(false);
-    expect(beamLength(board)).toBeCloseTo(0.225 + 2);
+    expect(firedByRobot(boardL)).toBe(false);
+    expect(beamLength(boardL)).toBeCloseTo(0.225 + 2);
     expect(beamLength(robotBeam)).toBeCloseTo(2 - 0.3);
     expect(beamLength({ ...robotBeam, hitPlayerId: null })).toBeCloseTo(2.5 - 0.3);
   });
