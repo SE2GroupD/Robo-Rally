@@ -8,7 +8,17 @@ import { RoomSession } from '../components/room/RoomSession';
 import { ReadyHold, StartCountdown } from '../components/room/start-countdown/StartCountdown';
 import { useStartCountdown } from '../hooks/useStartCountdown';
 import { JoinAlert } from '../components/room/join-alert/JoinAlert';
-import { joinPublicRoom, joinRoom, listPublicRooms, PUBLIC_ROOM_STATUSES, rejoinPublicRoom, RoomFullError, type JoinedRoom, type PublicRoom, type PublicRoomStatus,} from '../api/roomApi';
+import {
+  joinPublicRoom,
+  joinRoom,
+  listPublicRooms,
+  PUBLIC_ROOM_STATUSES,
+  rejoinPublicRoom,
+  RoomFullError,
+  type JoinedRoom,
+  type PublicRoom,
+  type PublicRoomStatus,
+} from '../api/roomApi';
 import { useGlobalSocket } from '../hooks/useGlobalSocket';
 
 const STATUS_LABELS: Record<PublicRoomStatus, string> = {
@@ -34,8 +44,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
   const [rooms, setRooms] = useState<PublicRoom[]>([]);
   const [publicError, setPublicError] = useState('');
   const [joinError, setJoinError] = useState('');
-  const [statusFilter, setStatusFilter] =
-  useState<PublicRoomStatus | 'ALL'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<PublicRoomStatus | 'ALL'>('ALL');
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
   const [joiningGameId, setJoiningGameId] = useState<string | null>(null);
   const mounted = useRef(true);
@@ -49,10 +58,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
     if (signal?.aborted) return;
 
     const requestId = ++latestLoad.current;
-    const isCurrent = () =>
-      mounted.current &&
-      !signal?.aborted &&
-      requestId === latestLoad.current;
+    const isCurrent = () => mounted.current && !signal?.aborted && requestId === latestLoad.current;
 
     if (showLoading) {
       setIsLoadingRooms(true);
@@ -68,11 +74,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
       }
     } catch (cause) {
       if (isCurrent()) {
-        setPublicError(
-          cause instanceof Error
-            ? cause.message
-            : 'Could not load public rooms.',
-        );
+        setPublicError(cause instanceof Error ? cause.message : 'Could not load public rooms.');
       }
     } finally {
       if (isCurrent()) {
@@ -87,7 +89,8 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
 
     mounted.current = true;
     const controller = new AbortController();
-    const subscription = client?.subscribe('/topic/public-rooms', () => void loadRooms(controller.signal, false));    void Promise.resolve().then(() => loadRooms(controller.signal, !hasLoaded.current));
+    const subscription = client?.subscribe('/topic/public-rooms', () => void loadRooms(controller.signal, false));
+    void Promise.resolve().then(() => loadRooms(controller.signal, !hasLoaded.current));
     const offlineTimer = client ? undefined : window.setInterval(() => void loadRooms(controller.signal, false), 5000);
     return () => {
       mounted.current = false;
@@ -148,11 +151,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
       if (mounted.current) onJoined(joinedRoom);
     } catch (cause) {
       if (mounted.current) {
-        setJoinError(
-          cause instanceof Error
-            ? cause.message
-            : 'Could not join the room.',
-        );
+        setJoinError(cause instanceof Error ? cause.message : 'Could not join the room.');
 
         void loadRooms(undefined, false);
       }
@@ -164,10 +163,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
   }
 
   const isBusy = isJoining || Boolean(joiningGameId);
-  const visibleRooms = rooms.filter(
-    (publicRoom) =>
-      statusFilter === 'ALL' || publicRoom.status === statusFilter,
-  );
+  const visibleRooms = rooms.filter((publicRoom) => statusFilter === 'ALL' || publicRoom.status === statusFilter);
 
   return (
     <MenuScreen
@@ -189,9 +185,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
                   <h2 className="m-0 text-lg font-bold" id="public-battles-heading">
                     Public battles
                   </h2>
-                  <p className="mb-0 mt-1 text-sm text-text-muted">
-                    Browse public battles or rejoin your game.
-                  </p>
+                  <p className="mb-0 mt-1 text-sm text-text-muted">Browse public battles or rejoin your game.</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -200,9 +194,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
                     <select
                       className="rounded border border-metal-light bg-slate-900 px-2 py-1"
                       value={statusFilter}
-                      onChange={(event) =>
-                        setStatusFilter(event.target.value as PublicRoomStatus | 'ALL')
-                      }
+                      onChange={(event) => setStatusFilter(event.target.value as PublicRoomStatus | 'ALL')}
                     >
                       <option value="ALL">All</option>
                       {PUBLIC_ROOM_STATUSES.map((status) => (
@@ -232,27 +224,17 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
                 </p>
               )}
               <div className="mt-4 flex flex-col gap-3" aria-live="polite">
-                {isLoadingRooms && rooms.length === 0 && (
-                  <p className="m-0 text-text-muted">
-                    Loading public battles…
-                  </p>
-                )}
+                {isLoadingRooms && rooms.length === 0 && <p className="m-0 text-text-muted">Loading public battles…</p>}
 
                 {!isLoadingRooms && visibleRooms.length === 0 && (
                   <p className="m-0 text-text-muted">
-                    {statusFilter === 'ALL'
-                      ? 'No public rooms.'
-                      : 'No public rooms with this status.'}
+                    {statusFilter === 'ALL' ? 'No public rooms.' : 'No public rooms with this status.'}
                   </p>
                 )}
 
                 {visibleRooms.map((publicRoom) => {
                   const action =
-                    publicRoom.mine && publicRoom.status !== 'FINISHED'
-                      ? 'Rejoin'
-                      : publicRoom.status === 'OPEN'
-                        ? 'Join'
-                        : null;
+                    publicRoom.mine && publicRoom.status !== 'FINISHED' ? 'Rejoin' : publicRoom.status === 'OPEN' ? 'Join' : null;
 
                   return (
                     <article
@@ -260,9 +242,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
                       key={publicRoom.gameId}
                     >
                       <div className="min-w-0 flex-1">
-                        <h3 className="m-0 break-words font-bold">
-                          {publicRoom.roomName}
-                        </h3>
+                        <h3 className="m-0 break-words font-bold">{publicRoom.roomName}</h3>
                         <p className="mb-0 mt-1 text-sm text-text-muted">
                           Host: {publicRoom.hostPlayerName} · {publicRoom.playerCount} / {publicRoom.maxPlayers} pilots
                         </p>
@@ -273,21 +253,11 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
                           {STATUS_LABELS[publicRoom.status]}
                         </span>
 
-                        {publicRoom.mine && publicRoom.status !== 'FINISHED' && (
-                          <span className="text-sm font-bold">Mine</span>
-                        )}
+                        {publicRoom.mine && publicRoom.status !== 'FINISHED' && <span className="text-sm font-bold">Mine</span>}
 
                         {action && (
-                          <Button
-                            disabled={isBusy}
-                            onClick={() => void handlePublicJoin(publicRoom)}
-                            size="small"
-                          >
-                            {joiningGameId === publicRoom.gameId
-                              ? action === 'Rejoin'
-                                ? 'Rejoining…'
-                                : 'Joining…'
-                              : action}
+                          <Button disabled={isBusy} onClick={() => void handlePublicJoin(publicRoom)} size="small">
+                            {joiningGameId === publicRoom.gameId ? (action === 'Rejoin' ? 'Rejoining…' : 'Joining…') : action}
                           </Button>
                         )}
                       </div>

@@ -101,7 +101,8 @@ describe('JoinBattlePage public battles', () => {
     expect(await screen.findByText('Mine')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'FINISHED');
     expect(screen.getByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^(Join|Rejoin)$/i })).not.toBeInTheDocument();    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'STARTED');
+    expect(screen.queryByRole('button', { name: /^(Join|Rejoin)$/i })).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'STARTED');
     expect(screen.queryByRole('heading', { name: 'Monday Mayhem' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Rejoin' }));
     expect(rejoinPublicRoom).toHaveBeenCalledWith('g1');
