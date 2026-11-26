@@ -23,7 +23,6 @@ function renderMenu(
       onChangePassword={props.onChangePassword ?? vi.fn()}
       onDeleteAccount={props.onDeleteAccount ?? vi.fn()}
       onStartGame={vi.fn()}
-      onStartPlatform={vi.fn()}
       onHostBattle={vi.fn()}
       onJoinBattle={vi.fn()}
       onMatchHistory={vi.fn()}

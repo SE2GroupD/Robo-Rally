@@ -17,5 +17,6 @@ public record MatchHistoryResponse(
         String winnerPlayerId,
         String winnerPlayerName,
         MatchPlayerResponse myResult,
-        List<MatchPlayerResponse> standings
+        List<MatchPlayerResponse> standings,
+        boolean replayAvailable
 ) {}

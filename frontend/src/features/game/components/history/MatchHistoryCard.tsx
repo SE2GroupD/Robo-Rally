@@ -5,9 +5,10 @@ import type { MatchHistoryItem } from '../../types/MatchHistory';
 
 interface MatchHistoryCardProps {
   match: MatchHistoryItem;
+  onWatchReplay: (matchId: string) => void;
 }
 
-export function MatchHistoryCard({ match }: MatchHistoryCardProps) {
+export function MatchHistoryCard({ match, onWatchReplay }: MatchHistoryCardProps) {
   const [expanded, setExpanded] = useState(false);
 
   const won = match.myResult?.won ?? false;
@@ -72,7 +73,15 @@ export function MatchHistoryCard({ match }: MatchHistoryCardProps) {
         </div>
 
         {/* Right expand toggle */}
-        <div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            disabled={!match.replayAvailable}
+            onClick={() => onWatchReplay(match.matchId)}
+            size="small"
+            title={match.replayAvailable ? 'Watch this match replay' : 'Replay was not recorded for this match'}
+          >
+            {match.replayAvailable ? 'Watch Replay' : 'Replay Unavailable'}
+          </Button>
           <Button aria-expanded={expanded} onClick={() => setExpanded((prev) => !prev)} size="small" variant="secondary">
             {expanded ? 'Hide Details' : 'View Standings'}
           </Button>

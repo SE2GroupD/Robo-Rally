@@ -284,8 +284,9 @@ describe('room routes after the navigation merge', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(screen.getByRole('button', { name: 'Public Rooms' }));
-    await expectPath('/start-platform');
+    expect(screen.queryByRole('button', { name: 'Public Rooms' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Join Battle' }));
+    await expectPath('/join-battle');
     expect(await screen.findByText('Friday factory race')).toBeInTheDocument();
     expect(screen.getByText('Host: Mia · 2 / 6 pilots')).toBeInTheDocument();
 
@@ -389,7 +390,7 @@ describe('room routes after the navigation merge', () => {
     await user.click(screen.getByRole('button', { name: 'Join Battle' }));
     await expectPath('/join-battle');
     await user.type(await screen.findByLabelText('Room code'), 'ABC234');
-    await user.click(screen.getByRole('button', { name: 'Join Room' }));
+    await user.click(screen.getByRole('button', { name: 'Join Private Room' }));
 
     expect(await screen.findByText('Guest · You')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start Battle' })).not.toBeInTheDocument();
