@@ -8,17 +8,19 @@ interface LaserBeamsProps {
   beamKey?: string;
   /** The map coordinates of the tile drawn at the top left. */
   origin: { x: number; y: number };
+  colors?: Record<string, string | undefined>;
 }
 
 /** The lasers that fire in the phase being replayed, drawn over the flat board while it is replayed. */
-export function LaserBeams({ beams, beamKey, origin }: LaserBeamsProps) {
+export function LaserBeams({ beams, beamKey, origin, colors }: LaserBeamsProps) {
   return beams.flatMap((beam) =>
     beamOffsets(beam.beams).map((barrelOffset, barrelIndex) => {
+      const color = (beam.shooterPlayerId && colors?.[beam.shooterPlayerId]) || '#ff5a4f';
       const offset = perpendicularOffset(beam.direction, barrelOffset);
 
       return (
         <div
-          key={`${beamKey}/${beam.x},${beam.y}/${barrelIndex}`}
+          key={`${beamKey}/${beam.shooterPlayerId ?? 'board'}/${beam.x},${beam.y}/${barrelIndex}`}
           data-testid="laser-beam"
           aria-hidden="true"
           className="pointer-events-none absolute z-20"
@@ -32,8 +34,8 @@ export function LaserBeams({ beams, beamKey, origin }: LaserBeamsProps) {
           }}
         >
           <div
-            className="laser-beam h-full w-full rounded-full bg-red-400"
-            style={{ boxShadow: '0 0 10px 3px rgba(255, 59, 48, 0.8)' }}
+            className="laser-beam h-full w-full rounded-full"
+            style={{ backgroundColor: color, boxShadow: `0 0 10px 3px ${color}` }}
           />
         </div>
       );

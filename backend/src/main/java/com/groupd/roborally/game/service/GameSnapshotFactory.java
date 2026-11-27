@@ -65,7 +65,9 @@ public final class GameSnapshotFactory {
                                                 .orElse(null),
                                 session.getRevision(),
                                 session.getReadyPlayers(),
-                                session.getRegisterCounts());
+                                session.getRegisterCounts(),
+                                session.getTimedOutChoicePlayerId(),
+                                session.getTimedOutChoiceCard());
         }
 
         private static List<PendingChoiceResultResponse> getPendingChoices(GameSession session) {
@@ -85,7 +87,8 @@ public final class GameSnapshotFactory {
                                                         robot.getPlayerId(),
                                                         round.getNextRegister(),
                                                         card.type(),
-                                                        Card.typesOf(RoundResolution.CHOICES.get(card)));
+                                                        Card.typesOf(RoundResolution.CHOICES.get(card)), ChoiceKind.CARD, List.of(),
+                                                        session.getChoiceDeadline() == null ? null : session.getChoiceDeadline().expiresAt());
                                 })
                                 .toList();
         }

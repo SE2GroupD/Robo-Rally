@@ -11,6 +11,7 @@ import { describeRobotPlay } from '../../data/cardLabels.ts';
 import { LaserBeams } from './LaserBeams.tsx';
 import type { LaserBeamDto } from '../../types/GameStateDto';
 import { layoutBoard } from '../../data/board3d.ts';
+import { beamColor } from '../../data/laserBeams';
 import { staticLaserPaths } from '../../data/laserPaths.ts';
 import { StaticLaserBeams } from './StaticLaserBeams.tsx';
 
@@ -93,7 +94,14 @@ export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayou
           className={`pointer-events-none absolute h-6 w-6 border-hazard/80 drop-shadow-[0_0_6px_rgba(246,201,69,0.6)] ${corner}`}
         />
       ))}
-      {laserBeams && laserBeams.length > 0 && <LaserBeams beams={laserBeams} beamKey={beamKey} origin={bounds} />}
+      {laserBeams && laserBeams.length > 0 && (
+        <LaserBeams
+          beams={laserBeams}
+          beamKey={beamKey}
+          origin={bounds}
+          colors={Object.fromEntries(robots.map((robot) => [robot.playerId, beamColor(robot.hue)]))}
+        />
+      )}
       {robots.map((robot) => {
         const play = describeRobotPlay(robot);
         return (

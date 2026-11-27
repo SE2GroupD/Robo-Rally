@@ -45,6 +45,19 @@ it('names the board laser phase while it is replayed', () => {
   expect(screen.getByText('Register 2 · Board lasers')).toBeInTheDocument();
 });
 
+it('names the robot laser phase while it is replayed', () => {
+  render(
+    <RoundStatus
+      state={state}
+      players={players}
+      currentPlayerId="me"
+      isReplaying
+      playback={{ registerNumber: 3, phase: 'ROBOT_LASER', cards: {} }}
+    />,
+  );
+  expect(screen.getByText('Register 3 · Robot lasers')).toBeInTheDocument();
+});
+
 it('tells the rebooted player to pick a facing', () => {
   render(
     <RoundStatus

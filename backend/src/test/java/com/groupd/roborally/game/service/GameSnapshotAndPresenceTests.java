@@ -352,8 +352,9 @@ class GameSnapshotAndPresenceTests {
 
         assertFalse(service.getGameState(gameId, "p1").pendingChoices().isEmpty());
         service.handleDisconnectedPlayerTimeout(gameId, "p1");
-        assertTrue(service.getGameState(gameId, "p1").pendingChoices().isEmpty(),
-                "Default interactive card choice must resolve the pending choice");
+        assertFalse(service.getGameState(gameId, "p1").pendingChoices().isEmpty(),
+                "Disconnect must not bypass the interactive choice deadline");
+        service.chooseAction(gameId, "p1", CardType.TURN_LEFT, 1);
         assertEquals(2, service.getGameState(gameId, "p1").round());
 
         // 2. Reboot direction choice (robot moves off the board at (0,0) facing WEST):

@@ -30,6 +30,8 @@ public interface GameService {
 
     void chooseAction(UUID gameId, String playerId, CardType choice, Integer expectedRound);
 
+    void chooseAction(UUID gameId, String playerId, CardType choice, Integer expectedRound, java.time.Instant expectedDeadline);
+
     /** The player of a rebooted robot picks which way it faces. */
     void chooseRebootDirection(UUID gameId, String playerId, Direction direction, Integer expectedRound);
 

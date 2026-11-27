@@ -22,6 +22,7 @@ import {
   LaserEmitter,
 } from './TileFeatures.tsx';
 import { LaserBeamFx, StaticLaserBeamFx } from './LaserBeamFx.tsx';
+import { beamColor } from '../../../data/laserBeams';
 import { staticLaserPaths } from '../../../data/laserPaths.ts';
 
 export interface SceneRobot {
@@ -30,6 +31,7 @@ export interface SceneRobot {
   y: number;
   direction: Direction;
   avatarId: AvatarId;
+  hue?: number;
   isCurrentPlayer?: boolean;
   celebrating?: boolean;
   fx?: 'falling' | 'dropping';
@@ -127,7 +129,12 @@ export function BoardScene({
         />
       ))}
       {beams?.map((beam) => (
-        <LaserBeamFx key={`${beamKey}/${beam.x},${beam.y}`} beam={beam} board={board} />
+        <LaserBeamFx
+          key={`${beamKey}/${beam.shooterPlayerId ?? 'board'}/${beam.x},${beam.y}`}
+          beam={beam}
+          board={board}
+          color={beamColor(robots.find((robot) => robot.playerId === beam.shooterPlayerId)?.hue)}
+        />
       ))}
       <BeltDriver />
       <CameraRig board={board} handle={camera} keyTarget={keyTarget} onZoomRange={onZoomRange} settle={settle} />

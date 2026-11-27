@@ -133,8 +133,10 @@ public class MovementResolver {
                 case BOARD_LASER -> {
                     fireBoardLasers(context);
                     notify(callback, registerNumber, ActivationStep.BOARD_LASER, Map.of());
-                    // doRobotLasers(gameMap, robots);    // TODO: robot laser activation
-                    // doEnergySpaces(gameMap, robots);   // TODO: energy space activation
+                }
+                case ROBOT_LASER -> {
+                    fireRobotLasers(context);
+                    notify(callback, registerNumber, ActivationStep.ROBOT_LASER, Map.of());
                 }
             }
             round.completeStep(shouldContinue);
@@ -366,6 +368,43 @@ public class MovementResolver {
             context.decks().takeDamage(robot, cards);
             context.round().recordDamage(robot, cards);
         });
+    }
+
+    /**
+     * Every robot that has not rebooted this round fires a laser in the direction it faces, all at the same time.
+     * The beam starts at the edge of the shooter's own tile (so a wall on that side blocks it) and has no range limit.
+     * It hits the first robot in its way, an adjacent one included, and is stopped by walls, the antenna and the map
+     * edge. Each hit gives that robot's player one SPAM card. A robot that rebooted does not fire but can be hit.
+     */
+    private void fireRobotLasers(Context context) {
+        Map<Robot, Integer> damage = new LinkedHashMap<>();
+        for (Robot shooter : context.robots()) {
+            if (context.round().hasRebooted(shooter)) continue;
+            Position start = shooter.getPosition();
+            Direction direction = shooter.getDirection();
+            BeamEnd end = followRobotBeam(context, shooter, direction);
+            Robot hit = end.robot();
+            context.round().recordBeam(new LaserBeam(start.x(), start.y(), direction, end.position().x(), end.position().y(),
+                    1, hit == null ? null : hit.getPlayerId(), shooter.getPlayerId()));
+            if (hit != null) damage.merge(hit, 1, Integer::sum);
+        }
+        damage.forEach((robot, cards) -> {
+            context.decks().takeDamage(robot, cards);
+            context.round().recordDamage(robot, cards);
+        });
+    }
+
+    /** Leaves the shooter's own tile (unless a wall is in the way) and follows the beam until something stops it. */
+    private BeamEnd followRobotBeam(Context context, Robot shooter, Direction direction) {
+        Position position = shooter.getPosition();
+        while (true) {
+            if (context.map().isBlocked(position, direction)) return new BeamEnd(position, null);
+            Position next = position.moveIn(direction, 1);
+            if (!context.map().isOnMap(next)) return new BeamEnd(position, null);
+            Robot robot = context.findRobotAt(next, shooter);
+            if (robot != null) return new BeamEnd(next, robot);
+            position = next;
+        }
     }
 
     /** Where a beam stopped, and the robot it hit there (null if a wall, the antenna or the map edge stopped it). */
