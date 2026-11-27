@@ -109,33 +109,15 @@ class GameMapTests {
     }
 
     @Test
-    void verifyTrainingRejectsNegativeAndSpawnlessLayouts() {
+    void verifyTrainingRejectsRotatedNegativeNonRectangularAndSpawnlessLayouts() {
         for (MapLayout invalid : List.of(
+                new MapLayout(List.of(start(0, 0, 0, Tile.createSpawnPoint(0, 0)), game(3, 0, 90))),
                 new MapLayout(List.of(start(-3, 0, 0, Tile.createSpawnPoint(0, 0)), game(0, 0, 0))),
                 new MapLayout(List.of(start(0, -10, 0, Tile.createSpawnPoint(0, 0)), game(3, -10, 0))),
+                new MapLayout(List.of(start(0, 0, 0, Tile.createSpawnPoint(0, 0)), game(3, 5, 0))),
                 new MapLayout(List.of(start(0, 0, 0), game(3, 0, 0))))) {
             assertThrows(IllegalArgumentException.class, () -> GameMap.createFromLayout(invalid));
         }
-    }
-
-    @Test
-    void verifyTrainingCompilesRotatedNonRectangularLayouts() {
-        MapLayout layout = new MapLayout("course", "Course", List.of(
-                game(0, 0, 0, Tile.createCheckpoint(1, 1, 1)),
-                new PlacedBoard("game-2", BoardKind.GAME, 10, 0, 0, List.of()),
-                start(5, 10, 270, Tile.createSpawnPoint(1, 4), Tile.createAntenna(0, 4),
-                        Tile.createConveyorTile(2, 4, new Conveyor(Direction.EAST)))));
-
-        GameMap board = GameMap.createFromLayout(layout);
-
-        assertEquals(20, board.getWidth());
-        assertEquals(13, board.getHeight());
-        assertEquals(List.of(new Position(9, 11)), board.getSpawnPositions());
-        assertEquals(Direction.NORTH, board.findConveyorAt(new Position(9, 10)).direction());
-        assertTrue(board.isOnMap(new Position(0, 9)));
-        assertTrue(board.isOnMap(new Position(9, 12)));
-        assertFalse(board.isOnMap(new Position(0, 11)));
-        assertTrue(board.isFallPosition(new Position(0, 11)));
     }
 
     @Test
