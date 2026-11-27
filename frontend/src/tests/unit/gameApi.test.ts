@@ -96,6 +96,10 @@ describe('game requests', () => {
     await expect(api.fetchMaps(new AbortController().signal)).resolves.toEqual([defaultMapLayout]);
     expect(lastCall().url).toBe('https://api.test/api/maps');
 
+    reply(200, [defaultMapLayout]);
+    await api.fetchMaps(undefined, 'room 1');
+    expect(lastCall().url).toBe('https://api.test/api/games/room%201/maps');
+
     reply(200, [{ ...defaultMapLayout, name: '' }]);
     await expect(api.fetchMaps()).rejects.toThrow('Invalid map catalog.');
     reply(500);

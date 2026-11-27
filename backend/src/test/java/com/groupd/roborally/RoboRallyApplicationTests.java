@@ -55,7 +55,9 @@ class RoboRallyApplicationTests {
 
 	@BeforeEach
 	void provisionGameSchemasForTest() {
-		new ResourceDatabasePopulator(new ClassPathResource("db/schema-history.sql"),
+		new ResourceDatabasePopulator(
+				new ClassPathResource("db/schema-history.sql"),
+				new ClassPathResource("db/schema-custom-maps.sql"),
 				new ClassPathResource("db/schema-finished-public-rooms.sql")).execute(gameDataSource);
 	}
 
