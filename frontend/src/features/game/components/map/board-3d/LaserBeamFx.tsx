@@ -1,17 +1,19 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { type Group, type Mesh, type MeshStandardMaterial } from 'three';
-import { directionYaw, tileCenter, type Board3DData } from '../../../data/board3d';
-import { FLOOR_TOP, LASER_HEIGHT, laserBarrelOffsets, useSceneSettings } from './sceneKit';
 import type { LaserBeamDto } from '../../../types/GameStateDto';
-import { BOARD_MUZZLE_Z, ROBOT_MUZZLE_Z, beamReach, firedByRobot } from '../../../data/laserBeams';
+import { directionYaw, tileCenter, type Board3DData } from '../../../data/board3d';
+import { BOARD_MUZZLE_Z, ROBOT_MUZZLE_Z, beamLength, beamReach, firedByRobot } from '../../../data/laserBeams';
+import { FLOOR_TOP, useSceneSettings } from './sceneKit';
 
+const BOARD_BEAM_HEIGHT = FLOOR_TOP + 0.17;
+/** A robot's laser leaves its front at about the height of its body. */
 const ROBOT_BEAM_HEIGHT = FLOOR_TOP + 0.42;
 const BEAM_RED = '#ff3b30';
 const FIRE_SECONDS = 0.55;
 
 /**
- * One laser firing: a hot core and a soft glow shoot out along the beam, flash at its end and fade.
+ * One laser firing: a hot core and a soft red glow shoot out along the beam, flash at its end and fade.
  * It animates from the moment it is mounted, so mount a new one for every register that fires.
  */
 export function LaserBeamFx({
@@ -21,34 +23,20 @@ export function LaserBeamFx({
 }: {
   beam: LaserBeamDto;
   board: Pick<Board3DData, 'width' | 'height'>;
+  /** Robots' beams are drawn in the colour of the robot that fired them. */
   color?: string;
 }) {
-  const [x, z] = tileCenter(beam.x, beam.y, board);
-  const reach = beamReach(beam);
-  const robotBeam = firedByRobot(beam);
-  const muzzleZ = robotBeam ? ROBOT_MUZZLE_Z : BOARD_MUZZLE_Z;
-  return (
-    <group
-      name={`laser beam ${beam.direction.toLowerCase()}`}
-      position={[x, robotBeam ? ROBOT_BEAM_HEIGHT : LASER_HEIGHT, z]}
-      rotation-y={directionYaw(beam.direction)}
-    >
-      {laserBarrelOffsets(beam.beams).map((offset) => (
-        <FiringRay key={offset} offset={offset} reach={reach} muzzleZ={muzzleZ} color={color} />
-      ))}
-    </group>
-  );
-}
-
-function FiringRay({ offset, reach, muzzleZ, color }: { offset: number; reach: number; muzzleZ: number; color: string }) {
   const { still } = useSceneSettings();
   const core = useRef<Mesh>(null);
   const glowBeam = useRef<Mesh>(null);
   const impact = useRef<Mesh>(null);
   const root = useRef<Group>(null);
   const age = useRef(0);
+  const [x, z] = tileCenter(beam.x, beam.y, board);
   // From the muzzle to the end of the beam, along local -z (the way an unturned model faces).
-  const length = Math.max(0.1, muzzleZ + reach);
+  const reach = beamReach(beam);
+  const muzzleZ = firedByRobot(beam) ? ROBOT_MUZZLE_Z : BOARD_MUZZLE_Z;
+  const length = Math.max(0.1, beamLength(beam));
 
   useFrame((_, delta) => {
     age.current += delta;
@@ -75,41 +63,25 @@ function FiringRay({ offset, reach, muzzleZ, color }: { offset: number; reach: n
   });
 
   return (
-    <group ref={root} position-x={offset}>
-      <mesh ref={core} rotation-x={Math.PI / 2} position-z={muzzleZ}>
-        <cylinderGeometry args={[0.025, 0.025, length, 10]} />
-        <meshStandardMaterial color="#ffffff" emissive={color} emissiveIntensity={4} transparent depthWrite={false} />
-      </mesh>
-      <mesh ref={glowBeam} rotation-x={Math.PI / 2} position-z={muzzleZ}>
-        <cylinderGeometry args={[0.08, 0.08, length, 12]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2} transparent depthWrite={false} />
-      </mesh>
-      <mesh ref={impact} position-z={-reach} visible={false}>
-        <sphereGeometry args={[0.16, 14, 10]} />
-        <meshStandardMaterial color="#ffffff" emissive={color} emissiveIntensity={4} transparent depthWrite={false} />
-      </mesh>
-    </group>
-  );
-}
-
-/** The thin, unanimated laser guide painted permanently between an emitter and its stopping point. */
-export function StaticLaserBeamFx({ beam, board }: { beam: LaserBeamDto; board: Pick<Board3DData, 'width' | 'height'> }) {
-  const [x, z] = tileCenter(beam.x, beam.y, board);
-  const reach = beamReach(beam);
-  const length = BOARD_MUZZLE_Z + reach;
-
-  return (
     <group
-      name={`static laser beam ${beam.direction.toLowerCase()}`}
-      position={[x, LASER_HEIGHT, z]}
+      name={`laser beam ${beam.direction.toLowerCase()}`}
+      position={[x, firedByRobot(beam) ? ROBOT_BEAM_HEIGHT : BOARD_BEAM_HEIGHT, z]}
       rotation-y={directionYaw(beam.direction)}
     >
-      {laserBarrelOffsets(beam.beams).map((offset) => (
-        <mesh key={offset} rotation-x={Math.PI / 2} position={[offset, 0, BOARD_MUZZLE_Z - length / 2]}>
-          <cylinderGeometry args={[0.012, 0.012, length, 8]} />
-          <meshStandardMaterial color={BEAM_RED} emissive={BEAM_RED} emissiveIntensity={0.8} transparent opacity={0.72} />
+      <group ref={root}>
+        <mesh ref={core} rotation-x={Math.PI / 2} position-z={muzzleZ}>
+          <cylinderGeometry args={[0.025 + 0.012 * (beam.beams - 1), 0.025 + 0.012 * (beam.beams - 1), length, 10]} />
+          <meshStandardMaterial color="#ffffff" emissive={color} emissiveIntensity={4} transparent depthWrite={false} />
         </mesh>
-      ))}
+        <mesh ref={glowBeam} rotation-x={Math.PI / 2} position-z={muzzleZ}>
+          <cylinderGeometry args={[0.08 + 0.03 * (beam.beams - 1), 0.08 + 0.03 * (beam.beams - 1), length, 12]} />
+          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2} transparent depthWrite={false} />
+        </mesh>
+        <mesh ref={impact} position-z={-reach} visible={false}>
+          <sphereGeometry args={[0.16, 14, 10]} />
+          <meshStandardMaterial color="#ffffff" emissive={color} emissiveIntensity={4} transparent depthWrite={false} />
+        </mesh>
+      </group>
     </group>
   );
 }

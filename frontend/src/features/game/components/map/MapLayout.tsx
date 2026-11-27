@@ -5,15 +5,11 @@ import { mapBounds, TILE_GAP, TILE_PITCH, TILE_SIZE, validateMapLayout } from '.
 import { GameBoard } from './boards/GameBoard';
 import { StartBoard } from './boards/StartBoard';
 import steelTexture from '../../../../assets/steel.png';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { AvatarId, Direction } from '../../types/Board';
 import { describeRobotPlay } from '../../data/cardLabels.ts';
 import { LaserBeams } from './LaserBeams.tsx';
 import type { LaserBeamDto } from '../../types/GameStateDto';
-import { layoutBoard } from '../../data/board3d.ts';
-import { beamColor } from '../../data/laserBeams';
-import { staticLaserPaths } from '../../data/laserPaths.ts';
-import { StaticLaserBeams } from './StaticLaserBeams.tsx';
 
 const BOARD_CORNERS = [
   '-left-9 -top-9 border-l-2 border-t-2',
@@ -35,13 +31,7 @@ interface MapLayoutProps {
 }
 
 export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayoutProps) {
-  const validationErrors = useMemo(() => validateMapLayout(layout), [layout]);
-  const staticBeams = useMemo(
-    () => (validationErrors.length ? [] : staticLaserPaths(layoutBoard(layout))),
-    [layout, validationErrors],
-  );
-
-  if (validationErrors.length) return <p role="alert">Map layout is invalid</p>;
+  if (validateMapLayout(layout).length) return <p role="alert">Map layout is invalid</p>;
 
   const bounds = mapBounds(layout.boards);
 
@@ -80,7 +70,6 @@ export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayou
           )}
         </section>
       ))}
-      <StaticLaserBeams beams={staticBeams} />
       {/* Overhead factory light falling on the board, brightest at the top. */}
       <div
         aria-hidden="true"
@@ -94,14 +83,7 @@ export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayou
           className={`pointer-events-none absolute h-6 w-6 border-hazard/80 drop-shadow-[0_0_6px_rgba(246,201,69,0.6)] ${corner}`}
         />
       ))}
-      {laserBeams && laserBeams.length > 0 && (
-        <LaserBeams
-          beams={laserBeams}
-          beamKey={beamKey}
-          origin={bounds}
-          colors={Object.fromEntries(robots.map((robot) => [robot.playerId, beamColor(robot.hue)]))}
-        />
-      )}
+      {laserBeams && laserBeams.length > 0 && <LaserBeams beams={laserBeams} beamKey={beamKey} origin={bounds} />}
       {robots.map((robot) => {
         const play = describeRobotPlay(robot);
         return (

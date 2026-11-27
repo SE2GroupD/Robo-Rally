@@ -12,7 +12,6 @@ interface MainMenuPageProps {
   onHostBattle: () => void;
   onJoinBattle: () => void;
   onMatchHistory: () => void;
-  onCreateMap?: () => void;
   onProfile: () => void;
   /** A visitor who is not logged in cannot have a profile. */
   isGuest?: boolean;
@@ -28,7 +27,6 @@ export function MainMenuPage({
   onHostBattle,
   onJoinBattle,
   onMatchHistory,
-  onCreateMap,
   onProfile,
   isGuest = false,
   pictureSrc,
@@ -66,10 +64,6 @@ export function MainMenuPage({
 
         <Button className="w-full" onClick={onMatchHistory} size="large" variant="secondary">
           Match History
-        </Button>
-
-        <Button className="w-full" onClick={onCreateMap} size="large" variant="secondary">
-          Create Map
         </Button>
       </div>
     </MenuScreen>

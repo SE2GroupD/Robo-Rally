@@ -13,7 +13,4 @@ public class InMemoryRoomRepository implements RoomRepository {
     }
     public void save(GameRoom room) { roomsByCode.put(room.roomCode(), room); }
     public void remove(String code) { roomsByCode.remove(code); }
-    public boolean isMapInUse(String mapId) {
-        return roomsByCode.values().stream().anyMatch(room -> mapId.equals(room.mapId()));
-    }
 }

@@ -10,7 +10,6 @@ import { JoinBattlePage } from './features/game/pages/JoinBattlePage';
 import { MatchHistoryPage } from './features/game/pages/MatchHistoryPage';
 import { SavedMatchReplayPage } from './features/game/pages/SavedMatchReplayPage';
 import { ProfilePage } from './features/game/pages/ProfilePage';
-import { CreateMapPage } from './features/game/pages/CreateMapPage';
 import { MenuScreen } from './shared/components/menu-screen/MenuScreen';
 import { VerifyEmailForm } from './features/auth/pages/VerifyEmailForm';
 import { ResetPasswordForm } from './features/auth/pages/ResetPasswordForm';
@@ -148,7 +147,6 @@ function App() {
                 onHostBattle={roomManager.hostBattle}
                 onJoinBattle={() => navigate('/join-battle')}
                 onMatchHistory={() => navigate('/history')}
-                onCreateMap={() => navigate('/create-map')}
                 onProfile={() => navigate('/profile')}
                 pictureSrc={profilePictureSrc}
                 onChangePassword={() => navigate('/change-password')}
@@ -188,8 +186,6 @@ function App() {
           )
         }
       />
-
-      <Route path="/create-map" element={playerInfo ? <CreateMapPage onBack={roomManager.returnToMenu} /> : loginRedirect} />
 
       <Route
         path="/history/:matchId/replay"

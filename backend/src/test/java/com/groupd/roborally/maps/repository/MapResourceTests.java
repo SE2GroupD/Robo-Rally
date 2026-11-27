@@ -8,7 +8,6 @@ import com.groupd.roborally.maps.validation.MapDefinitionValidator;
 import com.groupd.roborally.maps.mapper.MapLayoutAssembler;
 
 import com.groupd.roborally.game.model.Walls;
-import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GearRotation;
 import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.game.model.Conveyor;
@@ -20,12 +19,8 @@ import com.groupd.roborally.maps.model.definition.CheckpointPlacement;
 import com.groupd.roborally.maps.model.definition.MapDefinition;
 import com.groupd.roborally.maps.model.definition.BoardPlacement;
 import com.groupd.roborally.maps.service.DefaultMapLayoutService;
-import com.groupd.roborally.maps.model.MapLayout;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.core.io.ClassPathResource;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.DeserializationFeature;
 
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -44,43 +39,6 @@ class MapResourceTests {
     Path directory;
 
     private final ClasspathMapCatalogRepository loader = new ClasspathMapCatalogRepository();
-
-    @Test
-    void everyCatalogMapBuildsAPlayableGameMap() {
-        var service = new DefaultMapLayoutService();
-
-        for (var layout : service.getLayouts()) {
-            var gameMap = GameMap.createFromLayout(layout);
-            assertEquals(layout, gameMap.getLayout());
-            assertTrue(gameMap.getFinalCheckpointNumber() > 0, layout.mapId());
-        }
-    }
-
-    @Test
-    void customMapTemplateIsAPlayableUploadWithEveryTileComponent() throws Exception {
-        var mapper = BoardJsonMapperConfigurer.configure(JsonMapper.builder(), true)
-                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
-                .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
-                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .build();
-        MapLayout template;
-        try (var input = new ClassPathResource("custom-map-template.json").getInputStream()) {
-            template = mapper.readValue(input, MapLayout.class);
-        }
-
-        var tiles = template.boards().stream().flatMap(board -> board.tiles().stream()).toList();
-        assertDoesNotThrow(() -> GameMap.createFromLayout(template));
-        assertTrue(tiles.stream().anyMatch(Tile::hasPit));
-        assertTrue(tiles.stream().anyMatch(Tile::hasAntenna));
-        assertTrue(tiles.stream().anyMatch(Tile::isSpawnPoint));
-        assertTrue(tiles.stream().anyMatch(tile -> tile.walls() != null));
-        assertTrue(tiles.stream().anyMatch(tile -> tile.checkpointNumber() != null));
-        assertTrue(tiles.stream().anyMatch(tile -> tile.gear() != null));
-        assertTrue(tiles.stream().anyMatch(tile -> tile.conveyor() != null));
-        assertTrue(tiles.stream().anyMatch(tile -> tile.pushPanel() != null));
-        assertTrue(tiles.stream().anyMatch(tile -> tile.laser() != null));
-        assertTrue(tiles.stream().anyMatch(tile -> tile.rebootToken() != null));
-    }
 
     @Test
     void readsCatalogFromAJarWithoutFilesystemResources() throws Exception {
@@ -104,18 +62,7 @@ class MapResourceTests {
         try (var isolated = new URLClassLoader(new java.net.URL[]{jar.toUri().toURL()}, null)) {
             var service = new DefaultMapLayoutService(new ClasspathMapCatalogRepository(isolated).load("map-catalog.json"));
             assertEquals(new DefaultMapLayoutService().getLayouts(), service.getLayouts());
-            assertEquals(List.of(
-                    "extra-crispy",
-                    "risky-crossing",
-                    "burnout",
-                    "chop-shop-challenge",
-                    "dizzy-highway",
-                    "high-octane",
-                    "fractionation",
-                    "lost-bearings",
-                    "gear-stripper",
-                    "heavy-merge-area"),
-                    service.getLayouts().stream().map(layout -> layout.mapId()).toList());
+            assertEquals(List.of("extra-crispy", "risky-crossing", "burnout", "chop-shop-challenge"), service.getLayouts().stream().map(layout -> layout.mapId()).toList());
         }
     }
 
