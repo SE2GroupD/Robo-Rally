@@ -1,0 +1,18 @@
+{
+  "mapId": "gear-stripper",
+  "name": "Gear Stripper",
+  "boards": [
+    { "boardId": "game-1", "templateId": "3b", "x": 0, "y": 0, "rotation": 0 },
+    { "boardId": "game-2", "templateId": "1b", "x": 10, "y": 0, "rotation": 0 },
+    { "boardId": "start", "templateId": "start-a", "x": 5, "y": 10, "rotation": 270 }
+  ],
+  "checkpoints": [
+    { "boardId": "game-2", "x": 9, "y": 1, "number": 1 },
+    { "boardId": "game-1", "x": 1, "y": 6, "number": 2 },
+    { "boardId": "game-1", "x": 5, "y": 3, "number": 3 }
+  ],
+  "rebootTokens": [
+    { "boardId": "game-1", "x": 1, "y": 2, "direction": "EAST" },
+    { "boardId": "game-2", "x": 0, "y": 9, "direction": "WEST" }
+  ]
+}

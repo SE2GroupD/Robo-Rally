@@ -1,0 +1,62 @@
+{
+  "mapId": "custom-map-template",
+  "name": "Custom Map Template",
+  "boards": [
+    {
+      "boardId": "start-board",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "tiles": [
+        { "x": 0, "y": 0, "hasAntenna": true },
+        { "x": 0, "y": 2, "isSpawnPoint": true },
+        { "x": 1, "y": 2, "isSpawnPoint": true },
+        { "x": 0, "y": 3, "isSpawnPoint": true },
+        { "x": 1, "y": 3, "isSpawnPoint": true },
+        { "x": 0, "y": 4, "isSpawnPoint": true },
+        { "x": 1, "y": 4, "isSpawnPoint": true }
+      ]
+    },
+    {
+      "boardId": "game-board-1",
+      "kind": "game",
+      "x": 3,
+      "y": 0,
+      "rotation": 0,
+      "tiles": [
+        { "x": 0, "y": 0, "hasPit": true },
+        { "x": 1, "y": 0, "walls": { "north": true, "east": true } },
+        { "x": 2, "y": 0, "checkpointNumber": 1 },
+        { "x": 3, "y": 0, "gear": "CLOCKWISE" },
+        { "x": 4, "y": 0, "gear": "COUNTERCLOCKWISE" },
+        { "x": 5, "y": 0, "conveyor": { "direction": "EAST", "isExpress": false } },
+        { "x": 6, "y": 0, "conveyor": { "direction": "SOUTH", "isExpress": true } },
+        { "x": 7, "y": 0, "pushPanel": { "direction": "SOUTH", "activeRegisters": [1, 3, 5] } },
+        { "x": 8, "y": 0, "walls": { "west": true }, "laser": { "direction": "EAST", "beams": 1 } },
+        { "x": 9, "y": 0, "rebootToken": { "direction": "WEST" } },
+        { "x": 9, "y": 9 }
+      ]
+    },
+    {
+      "boardId": "game-board-2",
+      "kind": "game",
+      "x": 13,
+      "y": 0,
+      "rotation": 0,
+      "tiles": [
+        { "x": 0, "y": 0, "hasPit": true },
+        { "x": 1, "y": 0, "walls": { "north": true, "east": true } },
+        { "x": 2, "y": 0, "checkpointNumber": 2 },
+        { "x": 3, "y": 0, "gear": "CLOCKWISE" },
+        { "x": 4, "y": 0, "gear": "COUNTERCLOCKWISE" },
+        { "x": 5, "y": 0, "conveyor": { "direction": "EAST", "isExpress": false } },
+        { "x": 6, "y": 0, "conveyor": { "direction": "SOUTH", "isExpress": true } },
+        { "x": 7, "y": 0, "pushPanel": { "direction": "SOUTH", "activeRegisters": [1, 3, 5] } },
+        { "x": 8, "y": 0, "walls": { "west": true }, "laser": { "direction": "EAST", "beams": 1 } },
+        { "x": 9, "y": 0, "rebootToken": { "direction": "WEST" } },
+        { "x": 9, "y": 9 }
+      ]
+    }
+  ]
+}
