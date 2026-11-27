@@ -3,10 +3,10 @@
 import { useMapViewport } from '../../hooks/useMapViewport';
 import { MapZoomControls } from './MapZoomControls';
 import { cn } from '../../../../utils/cn';
-import { MapLayout } from './MapLayout.tsx';
+import { MapLayout } from './MapLayout';
 import type { MapLayoutData } from '../../types/MapLayout';
 import { TileGrid } from './boards/TileGrid';
-import { TILE_PITCH, validateMapLayout } from '../../data/boardGeometry.ts';
+import { TILE_PITCH, validateMapLayout } from '../../data/boardGeometry';
 import { gridBoard, layoutBoard } from '../../data/board3d';
 import { useWebGLSupport } from '../../hooks/useWebGLSupport';
 import { Component, lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
@@ -15,7 +15,7 @@ import type { CardType } from '../../types/CardType';
 import type { LaserBeamDto, ResolutionPhase } from '../../types/GameStateDto';
 
 // three.js is large, so it loads only when a game is near (see board-3d/preload).
-const Board3D = lazy(() => import('./board-3d/Board3D.tsx').then((module) => ({ default: module.Board3D })));
+const Board3D = lazy(() => import('./board-3d/Board3D').then((module) => ({ default: module.Board3D })));
 
 export interface MapRobot {
   playerId: string;
@@ -33,6 +33,9 @@ export interface MapRobot {
   damageTaken?: number;
   /** The robot rebooted in the phase being replayed (it fell, or a Worm activated). */
   rebooted?: boolean;
+  /** Names of the robots this robot's laser hit, and of those whose lasers hit it, in the phase being replayed. */
+  shot?: string[];
+  hitBy?: string[];
   /** Set briefly when the robot reaches a checkpoint. */
   celebrating?: boolean;
   /** The robot is falling out of sight, or dropping in onto its reboot space. */

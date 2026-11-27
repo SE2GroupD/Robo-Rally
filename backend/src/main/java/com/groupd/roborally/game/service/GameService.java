@@ -31,12 +31,16 @@ public interface GameService {
 
     void chooseAction(UUID gameId, String playerId, CardType choice, Integer expectedRound);
 
+    void chooseAction(UUID gameId, String playerId, CardType choice, Integer expectedRound, java.time.Instant expectedDeadline);
+
     /** The player of a rebooted robot picks which way it faces. */
     void chooseRebootDirection(UUID gameId, String playerId, Direction direction, Integer expectedRound);
 
     /** Board, robots, lock-in status and the last round's replay. */
     GameStateResultResponse getGameState(UUID gameId, String playerId);
 
+    void ensureSessionStarted(UUID gameId, String playerId);
+    
     /** A non-host player left mid-game. */
     void removePlayer(UUID gameId, String playerId);
 

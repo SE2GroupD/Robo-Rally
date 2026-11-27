@@ -19,6 +19,7 @@ import { GameHeading } from '../components/gameplay/GameHeading';
 import { GamePausePanel } from '../components/gameplay/GamePausePanel';
 import { PhaseTrack } from '../components/gameplay/PhaseTrack';
 import { SoundToggle } from '../components/gameplay/SoundToggle';
+import { ChoiceTimer } from '../components/gameplay/ChoiceTimer';
 import { useCheckpointBursts } from '../hooks/useCheckpointBursts';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
@@ -180,12 +181,9 @@ function ActiveGame({
     return () => clearTimeout(timer);
   }, [revealed]);
 
-  // Only once the replay has caught up, so the player sees the board as it is when deciding.
-  // It replaces the (empty, locked) hand so the whole board stays in view.
+  // Timed choices must be available while preceding moves are replaying, unless the game is paused.
   const myChoice =
-    replayOnlyState || isReplaying || state !== progressState || isGamePaused
-      ? undefined
-      : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
+    replayOnlyState || isGamePaused ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
 
   const mapRobots = displayRobots.map((robot) => {
     const index = Math.max(
@@ -414,6 +412,7 @@ function ActiveGame({
             }}
           />
         )}
+        {state && !matchReplay.active && !isGamePaused && <ChoiceTimer state={state} />}
         <div
           className={cn(
             'grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]',

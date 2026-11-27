@@ -9,7 +9,7 @@ export interface RobotStateDto {
   direction: Direction;
 }
 
-export type ResolutionPhase = 'CARD' | 'EXPRESS_BELT' | 'BELT' | 'PUSH_PANEL' | 'GEAR' | 'BOARD_LASER';
+export type ResolutionPhase = 'CARD' | 'EXPRESS_BELT' | 'BELT' | 'PUSH_PANEL' | 'GEAR' | 'BOARD_LASER' | 'ROBOT_LASER';
 
 export interface CheckpointEventDto {
   playerId: string;
@@ -45,6 +45,8 @@ export interface LaserBeamDto {
   endY: number;
   beams: number;
   hitPlayerId: string | null;
+  /** The robot that fired it; null or absent for a board laser. */
+  shooterPlayerId?: string | null;
 }
 
 // Every robot's state right after one phase of a register. `beams` are the lasers that fired (BOARD_LASER phase).
@@ -124,6 +126,7 @@ export interface PendingChoiceDto {
   options: CardType[];
   kind?: ChoiceKind;
   directions?: Direction[];
+  deadline?: string | null;
 }
 
 // While a round is stopped for a choice, `lastResolution` is that round so far
@@ -149,6 +152,8 @@ export interface BoardStateDto {
   matchReplay?: TurnResolutionDto[];
   pendingChoices: PendingChoiceDto[];
   pauseState?: PauseStateDto | null;
+  timedOutChoicePlayerId?: string | null;
+  timedOutChoiceCard?: CardType | null;
 }
 
 export interface WinnerDto {

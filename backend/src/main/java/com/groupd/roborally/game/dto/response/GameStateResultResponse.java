@@ -1,10 +1,11 @@
 package com.groupd.roborally.game.dto.response;
 
+import com.groupd.roborally.game.model.CardType;
+import com.groupd.roborally.game.model.RobotSnapshot;
+import com.groupd.roborally.game.model.RoundReplay;
 import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.maps.model.MapLayout;
 
-import com.groupd.roborally.game.model.RobotSnapshot;
-import com.groupd.roborally.game.model.RoundReplay;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -41,7 +42,50 @@ public record GameStateResultResponse(
         long revision,
         Map<String, Boolean> readyPlayers,
         Map<String, Integer> registerCounts,
+        String timedOutChoicePlayerId,
+        CardType timedOutChoiceCard,
         PauseStateResultResponse pauseState) {
+
+    public GameStateResultResponse {
+        readyPlayers = Map.copyOf(readyPlayers);
+        registerCounts = Map.copyOf(registerCounts);
+        robots = List.copyOf(robots);
+        tiles = List.copyOf(tiles);
+        lockedInPlayerIds = List.copyOf(lockedInPlayerIds);
+        disconnectedPlayerIds = List.copyOf(disconnectedPlayerIds);
+        checkpointProgress = List.copyOf(checkpointProgress);
+        matchReplay = List.copyOf(matchReplay);
+        pendingChoices = List.copyOf(pendingChoices);
+    }
+
+    public GameStateResultResponse(
+            UUID gameId,
+            int width,
+            int height,
+            List<RobotSnapshot> robots,
+            List<Tile> tiles,
+            int round,
+            List<String> lockedInPlayerIds,
+            List<String> disconnectedPlayerIds,
+            List<CheckpointProgressResultResponse> checkpointProgress,
+            int totalCheckpoints,
+            WinnerResultResponse winner,
+            boolean stopped,
+            RoundReplay lastResolution,
+            List<RoundReplay> matchReplay,
+            List<PendingChoiceResultResponse> pendingChoices,
+            MapLayout layout,
+            AntennaResultResponse antenna,
+            long revision,
+            Map<String, Boolean> readyPlayers,
+            Map<String, Integer> registerCounts,
+            String timedOutChoicePlayerId,
+            CardType timedOutChoiceCard) {
+        this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
+                checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
+                pendingChoices, layout, antenna, revision, readyPlayers, registerCounts,
+                timedOutChoicePlayerId, timedOutChoiceCard, null);
+    }
 
     public GameStateResultResponse(
             UUID gameId,
@@ -66,7 +110,7 @@ public record GameStateResultResponse(
             Map<String, Integer> registerCounts) {
         this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
                 checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
-                pendingChoices, layout, antenna, revision, readyPlayers, registerCounts, null);
+                pendingChoices, layout, antenna, revision, readyPlayers, registerCounts, null, null, null);
     }
 
     public GameStateResultResponse(
@@ -91,17 +135,6 @@ public record GameStateResultResponse(
             Map<String, Boolean> readyPlayers) {
         this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
                 checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
-                pendingChoices, layout, antenna, revision, readyPlayers, Map.of(), null);
-    }
-    public GameStateResultResponse {
-        readyPlayers = Map.copyOf(readyPlayers);
-        registerCounts = Map.copyOf(registerCounts);
-        robots = List.copyOf(robots);
-        tiles = List.copyOf(tiles);
-        lockedInPlayerIds = List.copyOf(lockedInPlayerIds);
-        disconnectedPlayerIds = List.copyOf(disconnectedPlayerIds);
-        checkpointProgress = List.copyOf(checkpointProgress);
-        matchReplay = List.copyOf(matchReplay);
-        pendingChoices = List.copyOf(pendingChoices);
+                pendingChoices, layout, antenna, revision, readyPlayers, Map.of(), null, null, null);
     }
 }

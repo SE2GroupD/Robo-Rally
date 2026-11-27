@@ -1,13 +1,14 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAppNavigation } from './app/useAppNavigation';
 import { ChangePasswordPage } from './features/auth/pages/ChangePasswordPage';
+import { DeleteAccountDialog } from './features/auth/components/DeleteAccountDialog';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { MainMenuPage } from './features/menu/pages/MainMenuPage';
 import { GamePage } from './features/game/pages/GamePage';
 import { HostBattlePage } from './features/game/pages/HostBattlePage';
 import { JoinBattlePage } from './features/game/pages/JoinBattlePage';
-import { StartPlatformPage } from './features/game/pages/StartPlatformPage';
 import { MatchHistoryPage } from './features/game/pages/MatchHistoryPage';
+import { SavedMatchReplayPage } from './features/game/pages/SavedMatchReplayPage';
 import { ProfilePage } from './features/game/pages/ProfilePage';
 import { MenuScreen } from './shared/components/menu-screen/MenuScreen';
 import { VerifyEmailForm } from './features/auth/pages/VerifyEmailForm';
@@ -19,11 +20,12 @@ import { neon } from './features/auth/lib/neon';
 import { useProfilePicture } from './features/game/hooks/useProfilePicture';
 import { useRoomManager } from './features/game/hooks/useRoomManager';
 import { preloadBoard3D } from './features/game/components/map/board-3d/preload';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 function App() {
   const { navigate } = useAppNavigation();
   const location = useLocation();
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const { data: session, isPending } = neon.useSession();
   const user = session?.user;
@@ -139,46 +141,57 @@ function App() {
         path="/main-menu"
         element={
           playerInfo ? (
-            <MainMenuPage
-              onStartGame={roomManager.startSoloGame}
-              onStartPlatform={() => navigate('/start-platform')}
-              onHostBattle={roomManager.hostBattle}
-              onJoinBattle={() => navigate('/join-battle')}
-              onMatchHistory={() => navigate('/history')}
-              onProfile={() => navigate('/profile')}
-              rejoinRoomCode={roomManager.rejoinRoom?.roomCode}
-              onRejoinGame={roomManager.rejoinRoom ? roomManager.rejoinActiveGame : undefined}
-              pictureSrc={profilePictureSrc}
-              onChangePassword={() => navigate('/change-password')}
-              onLogout={handleLogout}
-              username={playerInfo.username}
-            />
+            <>
+              <MainMenuPage
+                onStartGame={roomManager.startSoloGame}
+                onHostBattle={roomManager.hostBattle}
+                onJoinBattle={() => navigate('/join-battle')}
+                onMatchHistory={() => navigate('/history')}
+                onProfile={() => navigate('/profile')}
+                rejoinRoomCode={roomManager.rejoinRoom?.roomCode}
+                onRejoinGame={roomManager.rejoinRoom ? roomManager.rejoinActiveGame : undefined}
+                pictureSrc={profilePictureSrc}
+                onChangePassword={() => navigate('/change-password')}
+                onLogout={handleLogout}
+                onDeleteAccount={() => setDeletingAccount(true)}
+                username={playerInfo.username}
+              />
+              {deletingAccount && (
+                <DeleteAccountDialog
+                  onCancel={() => setDeletingAccount(false)}
+                  onDeleted={async () => {
+                    setDeletingAccount(false);
+                    await handleLogout();
+                  }}
+                />
+              )}
+            </>
           ) : (
             loginRedirect
           )
         }
       />
 
-      <Route
-        path="/start-platform"
-        element={
-          playerInfo ? (
-            <StartPlatformPage
-              username={playerInfo.username}
-              onBack={() => navigate('/main-menu')}
-              onJoined={roomManager.joinPublicRoom}
-            />
-          ) : (
-            loginRedirect
-          )
-        }
-      />
+      <Route path="/start-platform" element={playerInfo ? <Navigate to="/join-battle" replace /> : loginRedirect} />
 
       <Route
         path="/history"
         element={
-          playerInfo ? <MatchHistoryPage username={playerInfo.username} onBack={() => navigate('/main-menu')} /> : loginRedirect
+          playerInfo ? (
+            <MatchHistoryPage
+              username={playerInfo.username}
+              onBack={() => navigate('/main-menu')}
+              onWatchReplay={(matchId) => navigate(`/history/${matchId}/replay`)}
+            />
+          ) : (
+            loginRedirect
+          )
         }
+      />
+
+      <Route
+        path="/history/:matchId/replay"
+        element={playerInfo ? <SavedReplayRoute onBack={() => navigate('/history')} /> : loginRedirect}
       />
 
       <Route
@@ -244,6 +257,11 @@ function App() {
       <Route path="*" element={<Navigate to={playerInfo ? '/main-menu' : '/'} replace />} />
     </Routes>
   );
+}
+
+function SavedReplayRoute({ onBack }: { onBack: () => void }) {
+  const { matchId } = useParams();
+  return matchId ? <SavedMatchReplayPage matchId={matchId} onBack={onBack} /> : <Navigate to="/history" replace />;
 }
 
 export default App;

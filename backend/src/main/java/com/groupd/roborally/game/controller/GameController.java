@@ -92,10 +92,11 @@ public class GameController {
             @AuthenticationPrincipal Jwt jwt) {
         if (request.direction() != null) {
             gameService.chooseRebootDirection(roomId, jwt.getSubject(), request.direction(), request.expectedRound());
-        } else if (request.expectedRound() == null) {
-            gameService.chooseAction(roomId, jwt.getSubject(), request.choice());
         } else {
-            gameService.chooseAction(roomId, jwt.getSubject(), request.choice(), request.expectedRound());
+            if (request.expectedDeadline() == null) {
+                throw new IllegalArgumentException("The choice deadline is required.");
+            }
+            gameService.chooseAction(roomId, jwt.getSubject(), request.choice(), request.expectedRound(), request.expectedDeadline());
         }
         return ResponseEntity.noContent().build();
     }

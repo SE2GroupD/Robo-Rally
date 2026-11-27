@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import App from '../../App';
 import { createTestSocket } from '../fixtures/gameStream';
 import type * as GlobalSocket from '../../features/game/hooks/useGlobalSocket';
+import { deleteAccount } from '../../features/auth/api/deleteAccount';
 
 let socket: ReturnType<typeof createTestSocket>;
 vi.mock('../../features/game/hooks/useGlobalSocket', async (importOriginal) => ({
@@ -32,6 +33,7 @@ vi.mock('@neondatabase/neon-js/auth', () => {
     }),
   };
 });
+vi.mock('../../features/auth/api/deleteAccount', () => ({ deleteAccount: vi.fn() }));
 
 function renderApp() {
   return render(
@@ -285,8 +287,9 @@ describe('room routes after the navigation merge', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(screen.getByRole('button', { name: 'Public Rooms' }));
-    await expectPath('/start-platform');
+    expect(screen.queryByRole('button', { name: 'Public Rooms' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Join Battle' }));
+    await expectPath('/join-battle');
     expect(await screen.findByText('Friday factory race')).toBeInTheDocument();
     expect(screen.getByText('Host: Mia · 2 / 6 pilots')).toBeInTheDocument();
 
@@ -391,7 +394,7 @@ describe('room routes after the navigation merge', () => {
     await user.click(screen.getByRole('button', { name: 'Join Battle' }));
     await expectPath('/join-battle');
     await user.type(await screen.findByLabelText('Room code'), 'ABC234');
-    await user.click(screen.getByRole('button', { name: 'Join Room' }));
+    await user.click(screen.getByRole('button', { name: 'Join Private Room' }));
 
     expect(await screen.findByText('Guest · You')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start Battle' })).not.toBeInTheDocument();
@@ -445,7 +448,7 @@ describe('room routes after the navigation merge', () => {
     await user.click(screen.getByRole('button', { name: 'Join Battle' }));
     await expectPath('/join-battle');
     await user.type(await screen.findByLabelText('Room code'), 'ABC234');
-    await user.click(screen.getByRole('button', { name: 'Join Room' }));
+    await user.click(screen.getByRole('button', { name: 'Join Private Room' }));
 
     await expectPath('/game');
     await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'));
@@ -495,5 +498,48 @@ describe('change password navigation', () => {
     renderApp();
     expect(screen.getByText('Loading...')).toBeInTheDocument();
     expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument();
+  });
+});
+
+describe('account deletion', () => {
+  beforeEach(() => {
+    vi.mocked(deleteAccount).mockReset();
+    vi.mocked(neon.signOut).mockClear();
+  });
+
+  it('deletes my account from the profile menu and logs me out', async () => {
+    const user = userEvent.setup();
+    vi.mocked(deleteAccount).mockResolvedValue(null);
+    vi.mocked(neon.signOut).mockImplementationOnce(async () => {
+      vi.mocked(neon.useSession).mockReturnValue({ data: null, isPending: false, error: null } as any);
+      return undefined as never;
+    });
+    renderApp();
+    await expectPath('/main-menu');
+
+    await user.click(screen.getByRole('button', { name: 'My Profile' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete Account' }));
+    await screen.findByRole('dialog', { name: 'Delete your account?' });
+    await user.click(screen.getByRole('button', { name: 'Delete account' }));
+
+    await expectPath('/login');
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(neon.signOut).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps me signed in on the main menu when I cancel', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await expectPath('/main-menu');
+
+    await user.click(screen.getByRole('button', { name: 'My Profile' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete Account' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe('/main-menu');
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(neon.signOut).not.toHaveBeenCalled();
   });
 });

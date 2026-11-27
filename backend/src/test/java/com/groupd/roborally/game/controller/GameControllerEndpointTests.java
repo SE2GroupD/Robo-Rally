@@ -98,7 +98,7 @@ class GameControllerEndpointTests {
                                 roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), List.of(), 2, null,
                                 false, null, List.of(), List.of(), null,
                                 new AntennaResultResponse(0, 4, Direction.EAST), 1L, java.util.Map.of(),
-                                java.util.Map.of("player-1", 3)));
+                                java.util.Map.of("player-1", 3), null, null));
 
                 mvc.perform(get("/api/game/" + roomId + "/state"))
                                 .andExpect(status().isOk())
@@ -159,10 +159,10 @@ class GameControllerEndpointTests {
         void verifyAChoiceIsPassedOnForTheAuthenticatedPlayer() throws Exception {
                 mvc.perform(post("/api/game/" + roomId + "/choice")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"choice\":\"U_TURN\"}"))
+                                .content("{\"choice\":\"U_TURN\",\"expectedDeadline\":\"2026-11-26T12:00:00Z\"}"))
                                 .andExpect(status().isNoContent());
 
-                verify(service).chooseAction(roomId, "player-1", CardType.U_TURN);
+                verify(service).chooseAction(roomId, "player-1", CardType.U_TURN, null, java.time.Instant.parse("2026-11-26T12:00:00Z"));
         }
 
         @Test
@@ -201,9 +201,9 @@ class GameControllerEndpointTests {
                                 .andExpect(status().isOk());
                 verify(service).submitPlayerRegisters(roomId, "player-1", new ProgramSubmission(program, 4));
                 mvc.perform(post("/api/game/" + roomId + "/choice").contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"choice\":\"U_TURN\",\"expectedRound\":4}"))
+                                .content("{\"choice\":\"U_TURN\",\"expectedRound\":4,\"expectedDeadline\":\"2026-11-26T12:00:00Z\"}"))
                                 .andExpect(status().isNoContent());
-                verify(service).chooseAction(roomId, "player-1", CardType.U_TURN, 4);
+                verify(service).chooseAction(roomId, "player-1", CardType.U_TURN, 4, java.time.Instant.parse("2026-11-26T12:00:00Z"));
         }
 
         @Test

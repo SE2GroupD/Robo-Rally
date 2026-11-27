@@ -68,6 +68,8 @@ public final class GameSnapshotFactory {
                                 session.getRevision(),
                                 session.getReadyPlayers(),
                                 session.getRegisterCounts(),
+                                session.getTimedOutChoicePlayerId(),
+                                session.getTimedOutChoiceCard(),
                                 getPauseStateResult(session));
         }
 
@@ -105,7 +107,8 @@ public final class GameSnapshotFactory {
                                                         robot.getPlayerId(),
                                                         round.getNextRegister(),
                                                         card.type(),
-                                                        Card.typesOf(RoundResolution.CHOICES.get(card)));
+                                                        Card.typesOf(RoundResolution.CHOICES.get(card)), ChoiceKind.CARD, List.of(),
+                                                        session.getChoiceDeadline() == null ? null : session.getChoiceDeadline().expiresAt());
                                 })
                                 .toList();
         }

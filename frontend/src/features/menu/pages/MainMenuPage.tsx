@@ -7,8 +7,8 @@ interface MainMenuPageProps {
   username: string;
   onLogout: () => void;
   onChangePassword: () => void;
+  onDeleteAccount: () => void;
   onStartGame: () => void;
-  onStartPlatform: () => void;
   onHostBattle: () => void;
   onJoinBattle: () => void;
   onMatchHistory: () => void;
@@ -25,8 +25,8 @@ interface MainMenuPageProps {
 export function MainMenuPage({
   onLogout,
   onChangePassword,
+  onDeleteAccount,
   onStartGame,
-  onStartPlatform,
   onHostBattle,
   onJoinBattle,
   onMatchHistory,
@@ -50,6 +50,7 @@ export function MainMenuPage({
           onEditProfile={onProfile}
           onChangePassword={onChangePassword}
           onLogout={onLogout}
+          onDeleteAccount={onDeleteAccount}
         />
       }
     >
@@ -62,10 +63,6 @@ export function MainMenuPage({
 
         <Button className="w-full" onClick={onStartGame} size="large" variant={onRejoinGame ? 'secondary' : 'primary'}>
           Start Training Run
-        </Button>
-
-        <Button className="w-full" onClick={onStartPlatform} size="large" variant="secondary">
-          Public Rooms
         </Button>
 
         <Button className="w-full" onClick={onHostBattle} size="large" variant="secondary">

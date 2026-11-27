@@ -7,9 +7,11 @@ import { BoardScene, type SceneRobot } from '../../features/game/components/map/
 import type { CameraHandle } from '../../features/game/components/map/board-3d/CameraRig';
 import { beltMaterial } from '../../features/game/components/map/board-3d/sceneKit';
 import type { AvatarId } from '../../features/game/types/Board';
-import { directionYaw, gridBoard, layoutBoard, beamReach } from '../../features/game/data/board3d';
+import { directionYaw, gridBoard, layoutBoard } from '../../features/game/data/board3d';
+import { beamLength, beamReach, firedByRobot } from '../../features/game/data/laserBeams';
 import { stubCanvas2d } from '../fixtures/canvas2d';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
+
 const compiling = vi.hoisted(() => ({ next: () => Promise.resolve() as Promise<unknown> }));
 
 // The test renderer's stand-in WebGL cannot compile shaders, so each test decides when compiling ends.
@@ -479,5 +481,26 @@ describe('Reboot tokens, lasers and falling robots', () => {
     expect(robot.visible).toBe(true);
     expect(robot.position.y).toBeCloseTo(0.12);
     await renderer.unmount();
+  });
+
+  it("draws a board laser's beam in red", async () => {
+    const { renderer, find } = await renderScene({ board: course, robots: [], beams: [beam], beamKey: 'r1' });
+    const core = find<Group>('laser beam south').children[0].children[0] as Mesh;
+
+    const emissive = (core.material as MeshStandardMaterial).emissive;
+    expect(emissive.r).toBeGreaterThan(emissive.g);
+    expect(emissive.r).toBeGreaterThan(emissive.b);
+    await renderer.unmount();
+  });
+
+  it('measures robot beams from the robot and board beams from the emitter', () => {
+    const boardL = { x: 1, y: 0, direction: 'SOUTH' as const, endX: 1, endY: 2, beams: 1, hitPlayerId: 'me' };
+    const robotBeam = { ...boardL, shooterPlayerId: 'p1' };
+
+    expect(firedByRobot(robotBeam)).toBe(true);
+    expect(firedByRobot(boardL)).toBe(false);
+    expect(beamLength(boardL)).toBeCloseTo(0.225 + 2);
+    expect(beamLength(robotBeam)).toBeCloseTo(2 - 0.3);
+    expect(beamLength({ ...robotBeam, hitPlayerId: null })).toBeCloseTo(2.5 - 0.3);
   });
 });

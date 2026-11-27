@@ -46,6 +46,9 @@ public class MatchRecordEntity {
     @Column(name = "played_at", nullable = false)
     private Instant playedAt;
 
+    @Column(name = "replay_json", columnDefinition = "TEXT")
+    private String replayJson;
+
     @OneToMany(mappedBy = "match", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("finalRank ASC")
     private List<MatchPlayerEntity> players = new ArrayList<>();
@@ -84,6 +87,9 @@ public class MatchRecordEntity {
 
     public Instant getPlayedAt() { return playedAt; }
     public void setPlayedAt(Instant playedAt) { this.playedAt = playedAt; }
+
+    public String getReplayJson() { return replayJson; }
+    public void setReplayJson(String replayJson) { this.replayJson = replayJson; }
 
     public List<MatchPlayerEntity> getPlayers() { return players; }
     public void setPlayers(List<MatchPlayerEntity> players) { this.players = players; }

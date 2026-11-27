@@ -25,6 +25,7 @@ const PHASE_LABELS = {
   PUSH_PANEL: 'Push panels',
   GEAR: 'Gears and checkpoints',
   BOARD_LASER: 'Board lasers',
+  ROBOT_LASER: 'Robot Lasers',
 } as const;
 
 function PlayerIcon({ direction }: { direction: 'previous' | 'next' }) {

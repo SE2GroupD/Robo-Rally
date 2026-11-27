@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
+import com.groupd.roborally.room.model.RoomPlayer;
 
 /**
  * Live state of one started room: gameMap, robots, each player's playerMat, the
@@ -35,6 +36,9 @@ public class GameSession {
     private long revision = 1;
     private RoundReplay lastResolution;
     private final List<RoundReplay> replayHistory = new java.util.ArrayList<>();
+    private InteractiveChoiceDeadline choiceDeadline;
+    private String timedOutChoicePlayerId;
+    private CardType timedOutChoiceCard;
     private RoundResolution activeRound; // set while registers are being resolved
     private String winnerPlayerId;
     private boolean stopped; // too few players left to race
@@ -45,9 +49,34 @@ public class GameSession {
     private Long frozenProgrammingTimerRemainingMs;
     private Instant choiceTimerDeadline;
     private Long frozenChoiceTimerRemainingMs;
+    private InteractiveChoiceDeadline frozenInteractiveChoiceDeadline;
+    private Long frozenInteractiveChoiceRemainingMs;
+
+    private List<RoomPlayer> originalParticipants = List.of();
+
+    private final Map<String, Integer> departedPlayerCheckpoints =
+        new HashMap<>();
 
     public GameSession(GameMap gameMap) {
         this.gameMap = gameMap;
+    }
+
+    public void initializeParticipants(List<RoomPlayer> players) {
+        if (originalParticipants.isEmpty()) {
+            originalParticipants = List.copyOf(players);
+        }
+    }
+
+    public List<RoomPlayer> getOriginalParticipants() {
+        return originalParticipants;
+    }
+
+    public int getHistoricalCompletedCheckpoints(String playerId) {
+        if (departedPlayerCheckpoints.containsKey(playerId)) {
+            return departedPlayerCheckpoints.get(playerId);
+        }
+
+        return getCompletedCheckpointsFor(playerId).size();
     }
 
     public GameMap getGameMap() { return gameMap; }
@@ -57,6 +86,12 @@ public class GameSession {
     public Map<String, Boolean> getReadyPlayers() { return Map.copyOf(readyPlayers); }
     public RoundReplay getLastResolution() { return lastResolution; }
     public List<RoundReplay> getReplayHistory() { return List.copyOf(replayHistory); }
+    public InteractiveChoiceDeadline getChoiceDeadline() { return choiceDeadline; }
+    public void setChoiceDeadline(InteractiveChoiceDeadline deadline) { choiceDeadline = deadline; }
+    public String getTimedOutChoicePlayerId() { return timedOutChoicePlayerId; }
+    public void setTimedOutChoicePlayerId(String playerId) { timedOutChoicePlayerId = playerId; if (playerId == null) timedOutChoiceCard = null; }
+    public CardType getTimedOutChoiceCard() { return timedOutChoiceCard; }
+    public void setTimedOutChoiceCard(CardType card) { timedOutChoiceCard = card; }
     public RoundResolution getActiveRound() { return activeRound; }
     public String getWinnerPlayerId() { return winnerPlayerId; }
     public boolean hasWinner() { return winnerPlayerId != null; }
@@ -110,9 +145,18 @@ public class GameSession {
     }
 
     public void removePlayer(String playerId) {
+        if (nextCheckpointByPlayer.containsKey(playerId)) {
+            departedPlayerCheckpoints.put(
+                playerId,
+                getCompletedCheckpointsFor(playerId).size()
+            );
+        }
+
         Robot robot = robots.remove(playerId);
+
         if (activeRound != null)
             activeRound.removeRobot(robot);
+
         playerMats.remove(playerId);
         readyPlayers.remove(playerId);
         registerProgress.remove(playerId);
@@ -472,6 +516,11 @@ public class GameSession {
             frozenChoiceTimerRemainingMs = Math.max(0L, Duration.between(now, choiceTimerDeadline).toMillis());
             choiceTimerDeadline = null;
         }
+        if (choiceDeadline != null) {
+            frozenInteractiveChoiceDeadline = choiceDeadline;
+            frozenInteractiveChoiceRemainingMs = Math.max(0L, Duration.between(now, choiceDeadline.expiresAt()).toMillis());
+            choiceDeadline = null;
+        }
         Instant targetEnd = pauseState.getRequestedResumeAt();
         if (targetEnd == null || !targetEnd.isAfter(now)) {
             targetEnd = now.plus(PAUSE_DURATION);
@@ -487,6 +536,14 @@ public class GameSession {
         if (frozenChoiceTimerRemainingMs != null) {
             choiceTimerDeadline = now.plusMillis(frozenChoiceTimerRemainingMs);
             frozenChoiceTimerRemainingMs = null;
+        }
+        if (frozenInteractiveChoiceDeadline != null && frozenInteractiveChoiceRemainingMs != null) {
+            choiceDeadline = new InteractiveChoiceDeadline(
+                    frozenInteractiveChoiceDeadline.playerId(),
+                    frozenInteractiveChoiceDeadline.registerNumber(),
+                    now.plusMillis(frozenInteractiveChoiceRemainingMs));
+            frozenInteractiveChoiceDeadline = null;
+            frozenInteractiveChoiceRemainingMs = null;
         }
         if (pauseState != null) {
             pauseState.markResumed();

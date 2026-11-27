@@ -4,11 +4,12 @@ import { MatchHistoryCard } from './MatchHistoryCard';
 
 interface MatchHistoryListProps {
   history: MatchHistoryItem[];
+  onWatchReplay: (matchId: string) => void;
 }
 
 type FilterMode = 'ALL' | 'BATTLE' | 'TRAINING';
 
-export function MatchHistoryList({ history }: MatchHistoryListProps) {
+export function MatchHistoryList({ history, onWatchReplay }: MatchHistoryListProps) {
   const [filter, setFilter] = useState<FilterMode>('ALL');
 
   const filteredHistory = useMemo(() => {
@@ -102,7 +103,7 @@ export function MatchHistoryList({ history }: MatchHistoryListProps) {
       ) : (
         <div className="flex flex-col gap-3">
           {filteredHistory.map((item) => (
-            <MatchHistoryCard key={item.matchId} match={item} />
+            <MatchHistoryCard key={item.matchId} match={item} onWatchReplay={onWatchReplay} />
           ))}
         </div>
       )}
