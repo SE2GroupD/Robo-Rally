@@ -14,4 +14,7 @@ public interface FinishedPublicRoomRepository {
     List<PublicRoom> findRecent(int limit);
 
     boolean exists(UUID gameId);
+
+    // US48: public games the player hosted show the replacement name instead of theirs
+    int anonymiseHost(String playerId, String replacementName);
 }

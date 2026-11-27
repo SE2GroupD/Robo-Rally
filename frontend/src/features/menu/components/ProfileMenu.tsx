@@ -10,6 +10,7 @@ interface ProfileMenuProps {
   onEditProfile: () => void;
   onChangePassword: () => void;
   onLogout: () => void;
+  onDeleteAccount: () => void;
 }
 
 const itemClasses = cn(
@@ -26,6 +27,7 @@ export function ProfileMenu({
   onEditProfile,
   onChangePassword,
   onLogout,
+  onDeleteAccount,
 }: ProfileMenuProps) {
   const initial = username.trim().charAt(0).toUpperCase() || '?';
   const [open, setOpen] = useState(false);
@@ -228,6 +230,33 @@ export function ProfileMenu({
                   <path d="M21 12H9" />
                 </svg>
                 <span className="text-sm font-bold">Log Out</span>
+              </button>
+              <hr className="mx-2 my-0.5 h-px border-0 bg-white/10" />
+              <button
+                ref={(element) => {
+                  itemRefs.current[3] = element;
+                }}
+                type="button"
+                role="menuitem"
+                aria-label="Delete Account"
+                className={cn(itemClasses, 'hover:text-red-400 focus-visible:text-red-400')}
+                onClick={() => choose(onDeleteAccount)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5 shrink-0 text-red-500"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4h8v2" />
+                  <path d="M19 6l-1 14H6L5 6" />
+                </svg>
+                <span className="text-sm font-bold">Delete Account</span>
               </button>
             </div>
           </div>

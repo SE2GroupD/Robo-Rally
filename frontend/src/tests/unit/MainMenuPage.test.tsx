@@ -10,6 +10,7 @@ function renderMenu(
     onProfile?: () => void;
     onLogout?: () => void;
     onChangePassword?: () => void;
+    onDeleteAccount?: () => void;
   } = {},
 ) {
   const onProfile = props.onProfile ?? vi.fn();
@@ -20,6 +21,7 @@ function renderMenu(
       pictureSrc={props.pictureSrc}
       onLogout={props.onLogout ?? vi.fn()}
       onChangePassword={props.onChangePassword ?? vi.fn()}
+      onDeleteAccount={props.onDeleteAccount ?? vi.fn()}
       onStartGame={vi.fn()}
       onHostBattle={vi.fn()}
       onJoinBattle={vi.fn()}
@@ -88,5 +90,16 @@ describe('MainMenuPage profile menu', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Change Password' }));
 
     expect(onChangePassword).toHaveBeenCalledTimes(1);
+  });
+
+  it('has Delete Account in the profile menu, not in the list of menu buttons', async () => {
+    const onDeleteAccount = vi.fn();
+    renderMenu({ onDeleteAccount });
+
+    expect(screen.queryByRole('button', { name: 'Delete Account' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'My Profile' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete Account' }));
+
+    expect(onDeleteAccount).toHaveBeenCalledTimes(1);
   });
 });
