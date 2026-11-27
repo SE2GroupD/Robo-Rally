@@ -27,4 +27,10 @@ public class InMemoryFinishedPublicRoomRepository implements FinishedPublicRoomR
     public boolean exists(UUID gameId) {
         return finishes.containsKey(gameId);
     }
+
+    @Override
+    public int anonymiseHost(String playerId, String replacementName) {
+        // This fake keeps no match history, so it cannot tell which host was this player.
+        return 0;
+    }
 }
