@@ -54,15 +54,18 @@ public class GameMap {
     private GameMap(int width, int height, List<Tile> seedTiles, List<Position> spawnPositions, MapLayout layout, Direction antennaFacing) {
         this.layout = layout;
         this.boardAreas = layout == null ? List.of() : layout.boards().stream()
-                .map(board -> new BoardArea(board.boardId(), board.kind(), board.x(), board.y(), board.kind().getWidth(), 10))
+                .map(board -> new BoardArea(board.boardId(), board.kind(), board.x(), board.y(),
+                        rotatedWidth(board), rotatedHeight(board)))
                 .toList();
         Map<String, List<Position>> rebootByBoard = new HashMap<>();
         if (layout != null) {
-            for (var board : layout.boards()) {
-                for (Tile tile : board.tiles()) {
-                    if (tile.rebootToken() != null) {
-                        rebootByBoard.computeIfAbsent(board.boardId(), boardId -> new ArrayList<>())
-                                .add(new Position(board.x() + tile.x(), board.y() + tile.y()));
+            for (Tile tile : seedTiles) {
+                if (tile.rebootToken() == null) continue;
+                for (var area : boardAreas) {
+                    var position = new Position(tile.x(), tile.y());
+                    if (area.contains(position)) {
+                        rebootByBoard.computeIfAbsent(area.boardId(), boardId -> new ArrayList<>()).add(position);
+                        break;
                     }
                 }
             }
@@ -123,7 +126,7 @@ public class GameMap {
         Position to = from.moveIn(direction, 1);
 
         // Prevent movement outside the board
-        if (to.x() < 0 || to.x() >= width || to.y() < 0 || to.y() >= height) {
+        if (!isOnMap(to)) {
             return false;
         }
 
@@ -165,7 +168,10 @@ public class GameMap {
     }
 
     public boolean isOnMap(Position position) {
-        return position.x() >= 0 && position.x() < width && position.y() >= 0 && position.y() < height;
+        if (layout == null) {
+            return position.x() >= 0 && position.x() < width && position.y() >= 0 && position.y() < height;
+        }
+        return boardAreas.stream().anyMatch(area -> area.contains(position));
     }
 
     public boolean hasPitAt(Position position) {
@@ -254,7 +260,7 @@ public class GameMap {
                 .orElse(0);
     }
 
-    /** Compiles the unrotated rectangular training definition into gameplay coordinates. */
+    /** Compiles a validated arrangement of placed boards into gameplay coordinates. */
     public static GameMap createFromLayout(MapLayout layout) {
         MapLayoutValidator.requireValid(layout);
 
@@ -267,30 +273,30 @@ public class GameMap {
         List<Position> spawns = new ArrayList<>();
         int width = 0;
         int height = 0;
-        int area = 0;
 
         for (var block : layout.boards()) {
-            if (block.rotation() != 0 || block.x() < 0 || block.y() < 0) {
-                throw new IllegalArgumentException("Training currently requires an unrotated positive-coordinate layout.");
+            if (block.x() < 0 || block.y() < 0) {
+                throw new IllegalArgumentException("Training currently requires positive board coordinates.");
             }
 
-            width = Math.max(width, block.x() + block.kind().getWidth());
-            height = Math.max(height, block.y() + 10);
-            area += block.kind().getWidth() * 10;
+            width = Math.max(width, block.x() + rotatedWidth(block));
+            height = Math.max(height, block.y() + rotatedHeight(block));
 
             for (Tile tile : block.tiles()) {
-                int x = block.x() + tile.x();
-                int y = block.y() + tile.y();
-                tiles.add(tile.copyAt(x, y));
+                Tile rotated = rotateTile(tile, block.kind().getWidth(), block.rotation());
+                int x = block.x() + rotated.x();
+                int y = block.y() + rotated.y();
+                Tile placed = rotated.copyAt(x, y);
+                tiles.add(placed);
 
-                if (tile.isSpawnPoint()) {
+                if (placed.isSpawnPoint()) {
                     spawns.add(new Position(x, y));
                 }
             }
         }
 
-        if (area != width * height || spawns.isEmpty()) {
-            throw new IllegalArgumentException("Training requires a filled rectangle and a spawn point.");
+        if (spawns.isEmpty()) {
+            throw new IllegalArgumentException("Training requires a spawn point.");
         }
 
         if (tiles.stream().noneMatch(Tile::hasAntenna)) {
@@ -298,5 +304,53 @@ public class GameMap {
         }
 
         return new GameMap(width, height, tiles, spawns, layout, startBoard.getMapDirection());
+    }
+
+    private static int rotatedWidth(PlacedBoard board) {
+        return board.rotation() == 90 || board.rotation() == 270 ? 10 : board.kind().getWidth();
+    }
+
+    private static int rotatedHeight(PlacedBoard board) {
+        return board.rotation() == 90 || board.rotation() == 270 ? board.kind().getWidth() : 10;
+    }
+
+    private static Direction rotate(Direction direction, int rotation) {
+        if (direction == null) return null;
+        Direction rotated = direction;
+        for (int turn = 0; turn < rotation / 90; turn++) rotated = rotated.rotateRight();
+        return rotated;
+    }
+
+    private static Walls rotate(Walls walls, int rotation) {
+        if (walls == null) return null;
+        boolean[] original = {walls.north(), walls.east(), walls.south(), walls.west()};
+        boolean[] rotated = new boolean[4];
+        for (int side = 0; side < 4; side++) rotated[(side + rotation / 90) % 4] = original[side];
+        return new Walls(rotated[0], rotated[1], rotated[2], rotated[3]);
+    }
+
+    private static Tile rotateTile(Tile tile, int boardWidth, int rotation) {
+        int x = tile.x();
+        int y = tile.y();
+        if (rotation == 90) {
+            x = 9 - tile.y();
+            y = tile.x();
+        } else if (rotation == 180) {
+            x = boardWidth - 1 - tile.x();
+            y = 9 - tile.y();
+        } else if (rotation == 270) {
+            x = tile.y();
+            y = boardWidth - 1 - tile.x();
+        }
+
+        return new Tile(x, y, tile.hasPit(), rotate(tile.walls(), rotation), tile.hasAntenna(), tile.isSpawnPoint(),
+                tile.gear(), tile.conveyor() == null ? null : new Conveyor(rotate(tile.conveyor().direction(), rotation),
+                        tile.conveyor().isExpress()),
+                tile.checkpointNumber(), tile.pushPanel() == null ? null : new PushPanel(
+                        rotate(tile.pushPanel().direction(), rotation), tile.pushPanel().activeRegisters()),
+                tile.occupyingPlayerId(), tile.laser() == null ? null : new Laser(
+                        rotate(tile.laser().direction(), rotation), tile.laser().beams()),
+                tile.rebootToken() == null ? null : new RebootToken(
+                        rotate(tile.rebootToken().direction(), rotation)));
     }
 }

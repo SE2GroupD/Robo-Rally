@@ -8,4 +8,5 @@ public interface RoomRepository {
     GameRoom findById(UUID gameId);
     void save(GameRoom room);
     void remove(String code);
+    boolean isMapInUse(String mapId);
 }

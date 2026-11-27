@@ -1,0 +1,17 @@
+{
+  "mapId": "heavy-merge-area",
+  "name": "Heavy Merge Area",
+  "boards": [
+    { "boardId": "game-1", "templateId": "1b", "x": 0, "y": 0, "rotation": 0 },
+    { "boardId": "start", "templateId": "start-a", "x": 10, "y": 0, "rotation": 180 }
+  ],
+  "checkpoints": [
+    { "boardId": "game-1", "x": 2, "y": 9, "number": 1 },
+    { "boardId": "game-1", "x": 5, "y": 4, "number": 2 },
+    { "boardId": "game-1", "x": 9, "y": 9, "number": 3 },
+    { "boardId": "game-1", "x": 0, "y": 0, "number": 4 }
+  ],
+  "rebootTokens": [
+    { "boardId": "start", "x": 0, "y": 2, "direction": "EAST" }
+  ]
+}
