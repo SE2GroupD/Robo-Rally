@@ -795,3 +795,37 @@ it('steps away to menu without calling leaveRoom during an ongoing or paused gam
   expect(onStepAway).toHaveBeenCalledTimes(2);
   expect(leaveRoom).not.toHaveBeenCalled();
 });
+
+it('hides the interactive ChoiceTimer and pending choice controls while the game is paused', async () => {
+  const room = { ...host, status: 'STARTED' as const };
+  const pauseEndMs = Date.now() + 5 * 60_000;
+  vi.mocked(fetchRoom).mockResolvedValue(room);
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    pendingChoices: [
+      {
+        playerId: 'host-1',
+        registerNumber: 1,
+        card: 'WEASEL_ROUTINE',
+        options: ['TURN_LEFT', 'TURN_RIGHT', 'U_TURN'],
+        kind: 'CARD',
+        deadline: new Date(Date.now() + 10_000).toISOString(),
+      },
+    ],
+    pauseState: {
+      round: 1,
+      requestedByPlayerId: 'host-1',
+      status: 'PASSED',
+      votes: { 'host-1': true },
+      requestedResumeAtEpochMs: pauseEndMs,
+      pauseEndsAtEpochMs: pauseEndMs,
+      resumeReadyPlayerIds: [],
+      pausedInCurrentRound: true,
+    },
+  });
+
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  expect(await screen.findByRole('dialog', { name: 'Game Paused' })).toBeInTheDocument();
+  expect(screen.queryByRole('complementary', { name: 'Interactive choice timer' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Turn Left' })).not.toBeInTheDocument();
+});

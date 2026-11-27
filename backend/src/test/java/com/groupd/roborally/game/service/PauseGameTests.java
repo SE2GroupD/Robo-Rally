@@ -5,6 +5,7 @@ import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.Direction;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
+import com.groupd.roborally.game.model.InteractiveChoiceDeadline;
 import com.groupd.roborally.game.model.PauseVoteStatus;
 import com.groupd.roborally.game.model.Position;
 import com.groupd.roborally.game.model.Tile;
@@ -354,5 +355,36 @@ class PauseGameTests {
         gameService.tickPauseTimers(soloGameId, round2Schedule);
         verify(roomService).deleteRoom(soloGameId);
         assertNull(sessionRepository.find(soloGameId));
+    }
+
+    @Test
+    void pauseFreezesAndRestoresInteractiveChoiceDeadlineRemainingTime() {
+        gameService.getGameState(gameId, "p1");
+        GameSession session = sessionRepository.find(gameId);
+
+        Instant t0 = Instant.now();
+        // Start a 15-second US70 interactive choice deadline for p1 on register 2.
+        InteractiveChoiceDeadline initialDeadline = InteractiveChoiceDeadline.start("p1", 2, t0);
+        session.setChoiceDeadline(initialDeadline);
+
+        // Pause passes 6 seconds later -> 9 seconds remain, and live choiceDeadline is cleared while paused.
+        Instant t6 = t0.plusSeconds(6);
+        Instant scheduledResume = t6.plus(Duration.ofMinutes(5));
+        session.requestPause("p1", Set.of(), t6, scheduledResume);
+        session.castPauseVote("p2", true, Set.of(), t6);
+
+        assertTrue(session.isPaused());
+        assertNull(session.getChoiceDeadline(), "Live interactive choice deadline must pause while game is paused");
+
+        // Resuming 2 minutes later restores the exact 9 seconds remaining from the new resume instant.
+        Instant resumedAt = t6.plus(Duration.ofMinutes(2));
+        session.resumeFromPause(resumedAt);
+
+        assertFalse(session.isPaused());
+        InteractiveChoiceDeadline restored = session.getChoiceDeadline();
+        assertNotNull(restored);
+        assertEquals("p1", restored.playerId());
+        assertEquals(2, restored.registerNumber());
+        assertEquals(resumedAt.plusSeconds(9), restored.expiresAt());
     }
 }

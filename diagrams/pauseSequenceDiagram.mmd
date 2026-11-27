@@ -29,12 +29,12 @@ sequenceDiagram
 
     alt Majority (over 50% of connected players) votes YES
         Note right of Sess: Status PASSED, pauseEndsAt = requestedResumeAt
-        Note right of Sess: Freezes US67 and US70 timers keeping remaining time
+        Note right of Sess: Freezes US67 timer and US70 InteractiveChoiceDeadline keeping remaining time
         App->>Stomp: publishGameState(snapshot PAUSED)
         Stomp-->>Req: /topic/game/:id/state-update (PAUSED)
         Stomp-->>Peers: /topic/game/:id/state-update (PAUSED)
         Stomp-->>Host: /topic/game/:id/state-update (PAUSED)
-        Note over Req,Host: useGameReplay finishes active robot action before pausing
+        Note over Req,Host: useGameReplay finishes active robot action before pausing and ChoiceTimer hides
     else Majority votes NO or 15s vote timer expires
         opt 15s timer expires before all votes arrive
             Pres->>App: tickPauseTimers(gameId) every 2s
@@ -52,7 +52,7 @@ sequenceDiagram
         Note over Peers: Clicks Leave Room or Back to Menu (Rejoin Later)
         Note over Peers: useRoomManager keeps activeRoom in localStorage and skips /leave
         Pres->>Pres: Marks player disconnected after 20s without heartbeat
-        Note over Peers: Later clicks Rejoin Ongoing Game, Public Rooms Rejoin, or enters room code
+        Note over Peers: Later clicks Rejoin Ongoing Game on Menu, or Join Battle (Public Rooms or room code)
         Peers->>Ctrl: POST /api/games/join (roomCode) or GET /api/game/:roomId/snapshot
         Ctrl->>Room: joinRoom returns existing STARTED room for member
         App->>Pres: recordActivity(gameId, playerId) clears disconnected status
@@ -79,7 +79,7 @@ sequenceDiagram
         Ctrl->>App: setResumeReady(gameId, playerId, true)
         App->>Sess: setResumeReady(playerId, true, disconnected, now)
         Note right of Sess: All players connected and ready triggers resumeFromPause
-        Note right of Sess: Restores frozen US67 and US70 timers from remaining time
+        Note right of Sess: Restores frozen US67 timer and reschedules US70 InteractiveChoiceDeadline
         App->>Stomp: publishGameState(snapshot RESUMED)
         Stomp-->>Req: /topic/game/:id/state-update (RESUMED)
         Stomp-->>Peers: /topic/game/:id/state-update (RESUMED)
@@ -93,7 +93,7 @@ sequenceDiagram
             App->>Room: gameEngine.removePlayer(session, absentId)
         end
         App->>Sess: resumeFromPause(now)
-        Note right of Sess: Restores frozen US67 and US70 timers from remaining time
+        Note right of Sess: Restores frozen US67 timer and reschedules US70 InteractiveChoiceDeadline
         App->>Stomp: publishGameState(snapshot RESUMED)
         Stomp-->>Req: /topic/game/:id/state-update (RESUMED)
         Stomp-->>Peers: /topic/game/:id/state-update (RESUMED)
@@ -108,7 +108,7 @@ sequenceDiagram
             end
             Note right of Room: Transfers host automatically if absent host was kicked
             App->>Sess: resumeFromPause(now)
-            Note right of Sess: Restores frozen US67 and US70 timers from remaining time
+            Note right of Sess: Restores frozen US67 timer and reschedules US70 InteractiveChoiceDeadline
             App->>Stomp: publishGameState(snapshot RESUMED)
             Stomp-->>Req: /topic/game/:id/state-update (RESUMED)
             Stomp-->>Peers: /topic/game/:id/state-update (RESUMED)
