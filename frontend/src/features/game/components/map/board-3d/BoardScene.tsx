@@ -21,7 +21,9 @@ import {
   RebootToken,
   LaserEmitter,
 } from './TileFeatures.tsx';
-import { LaserBeamFx } from './LaserBeamFx.tsx';
+import { LaserBeamFx, StaticLaserBeamFx } from './LaserBeamFx.tsx';
+import { beamColor } from '../../../data/laserBeams';
+import { staticLaserPaths } from '../../../data/laserPaths.ts';
 
 export interface SceneRobot {
   playerId: string;
@@ -29,6 +31,7 @@ export interface SceneRobot {
   y: number;
   direction: Direction;
   avatarId: AvatarId;
+  hue?: number;
   isCurrentPlayer?: boolean;
   celebrating?: boolean;
   fx?: 'falling' | 'dropping';
@@ -91,6 +94,7 @@ export function BoardScene({
   settle,
 }: BoardSceneProps) {
   const settings = useMemo(() => ({ still, phase }), [still, phase]);
+  const staticBeams = useMemo(() => staticLaserPaths(board), [board]);
   const robotGroups = useRef(new Map<string, Group>());
 
   return (
@@ -98,6 +102,9 @@ export function BoardScene({
       <Lighting board={board} />
       <Plate board={board} />
       <Floors board={board} />
+      {staticBeams.map((beam) => (
+        <StaticLaserBeamFx key={`${beam.x},${beam.y}`} beam={beam} board={board} />
+      ))}
       {board.tiles.filter(hasFeatures).map((tile) => (
         <Tile3D
           key={`${tile.x},${tile.y}`}
@@ -122,7 +129,12 @@ export function BoardScene({
         />
       ))}
       {beams?.map((beam) => (
-        <LaserBeamFx key={`${beamKey}/${beam.x},${beam.y}`} beam={beam} board={board} />
+        <LaserBeamFx
+          key={`${beamKey}/${beam.shooterPlayerId ?? 'board'}/${beam.x},${beam.y}`}
+          beam={beam}
+          board={board}
+          color={beamColor(robots.find((robot) => robot.playerId === beam.shooterPlayerId)?.hue)}
+        />
       ))}
       <BeltDriver />
       <CameraRig board={board} handle={camera} keyTarget={keyTarget} onZoomRange={onZoomRange} settle={settle} />

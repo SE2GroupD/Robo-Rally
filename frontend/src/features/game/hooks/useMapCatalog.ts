@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchMaps } from '../api/gameApi';
 import type { MapLayoutData } from '../types/MapLayout';
 
-export function useMapCatalog() {
+export function useMapCatalog(gameId?: string) {
   const [maps, setMaps] = useState<MapLayoutData[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -12,7 +12,7 @@ export function useMapCatalog() {
     const controller = new AbortController();
 
     void request
-      .fetch(controller.signal)
+      .fetch(controller.signal, gameId)
       .then((result) => {
         if (!controller.signal.aborted) setMaps(result);
       })
@@ -24,7 +24,7 @@ export function useMapCatalog() {
       });
 
     return () => controller.abort();
-  }, [request]);
+  }, [request, gameId]);
 
   return {
     maps,
