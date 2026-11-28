@@ -6,6 +6,7 @@ import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.Direction;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public interface GameService {
@@ -54,4 +55,18 @@ public interface GameService {
     GameRecoveryResultResponse getRecoverySnapshot(UUID gameId, String playerId);
 
     void handleDisconnectedPlayerTimeout(UUID gameId, String playerId);
+
+    void requestPause(UUID gameId, String playerId);
+
+    void requestPause(UUID gameId, String playerId, Instant resumeAt);
+
+    void castPauseVote(UUID gameId, String playerId, boolean approve);
+
+    void setResumeReady(UUID gameId, String playerId, boolean ready);
+
+    void prolongPause(UUID gameId, String hostPlayerId, Instant newResumeAt);
+
+    void resumePauseEarly(UUID gameId, String hostPlayerId);
+
+    void tickPauseTimers(UUID gameId);
 }

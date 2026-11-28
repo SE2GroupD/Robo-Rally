@@ -58,6 +58,16 @@ public class RoomController {
                 .body(createRoomResponse(room, room.hostPlayerId()));
     }
 
+    @GetMapping("/active")
+    public ResponseEntity<RoomResponse> getActiveRoom(@AuthenticationPrincipal Jwt jwt) {
+        String playerId = jwt.getSubject();
+        GameRoom room = roomService.findActiveRoomForPlayer(playerId);
+        if (room == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(createRoomResponse(room, playerId));
+    }
+
     @GetMapping("/public")
     public List<PublicRoomResponse> listPublicRooms(@AuthenticationPrincipal Jwt jwt) {
         return publicRoomService.listPublicRooms(jwt.getSubject()).stream().map(PublicRoomResponse::mapToPublicRoomResponse).toList();

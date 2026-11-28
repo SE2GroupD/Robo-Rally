@@ -494,3 +494,56 @@ it('shows the card an Again played instead of repeating a Trojan Horse', async (
   await tick();
   expect(result.current.playback).toMatchObject({ cards: { A: 'AGAIN' }, replacements: { A: 'MOVE_2' } });
 });
+
+it('finishes the currently acting robot action before pausing activation, then continues on resume', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+
+  rerender({ s: after });
+  await tick();
+  expect(result.current.robots[0]).toMatchObject({ x: 2, y: 1 }); // step 1 of MOVE_2
+
+  // Pause vote passes while MOVE_2 is halfway through its action:
+  const pausedAfter: BoardStateDto = {
+    ...after,
+    pauseState: {
+      round: 1,
+      requestedByPlayerId: 'A',
+      status: 'PASSED',
+      votes: { A: true },
+      pauseEndsAtEpochMs: Date.now() + 120_000,
+      resumeReadyPlayerIds: [],
+      pausedInCurrentRound: true,
+    },
+  };
+  rerender({ s: pausedAfter });
+  expect(result.current.isReplayPaused).toBe(false);
+
+  // Robot finishes the rest of its MOVE_2 action to (3, 1), then pauses before the BELT phase:
+  await tick();
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1 });
+  await tick();
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1, direction: 'EAST' });
+  expect(result.current.isReplayPaused).toBe(true);
+  expect(result.current.isReplaying).toBe(true);
+
+  // While paused, activation does not continue to the BELT phase:
+  await advance(1000);
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1, direction: 'EAST' });
+  expect(result.current.isReplayPaused).toBe(true);
+
+  // Resume game -> BELT phase executes and replay finishes:
+  rerender({
+    s: {
+      ...after,
+      pauseState: {
+        ...pausedAfter.pauseState!,
+        status: 'RESUMED',
+      },
+    },
+  });
+  await advance(100);
+  expect(result.current.isReplayPaused).toBe(false);
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 2, direction: 'SOUTH' });
+  await tick();
+  expect(result.current.isReplaying).toBe(false);
+});

@@ -40,6 +40,11 @@ export function createGameApiMock(original: Partial<typeof GameApi>) {
   return {
     ...original,
     fetchBoardState,
+    requestGamePause: vi.fn<typeof GameApi.requestGamePause>().mockResolvedValue(undefined),
+    submitPauseVote: vi.fn<typeof GameApi.submitPauseVote>().mockResolvedValue(undefined),
+    submitPauseResumeReady: vi.fn<typeof GameApi.submitPauseResumeReady>().mockResolvedValue(undefined),
+    prolongGamePause: vi.fn<typeof GameApi.prolongGamePause>().mockResolvedValue(undefined),
+    resumeGameEarly: vi.fn<typeof GameApi.resumeGameEarly>().mockResolvedValue(undefined),
     fetchGameSnapshot: vi.fn(async (gameId: string, signal?: AbortSignal) =>
       recoverySnapshot(await fetchBoardState(gameId, signal), gameId, fetchBoardState.mock.calls.length),
     ),

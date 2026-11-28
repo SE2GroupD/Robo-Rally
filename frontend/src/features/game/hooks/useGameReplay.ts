@@ -55,6 +55,7 @@ export function useGameReplay(state: BoardStateDto | null) {
   const [progressState, setProgressState] = useState<BoardStateDto | null>(null);
   const [robots, setRobots] = useState<RobotStateDto[]>([]);
   const [isReplaying, setIsReplaying] = useState(false);
+  const [isReplayPaused, setIsReplayPaused] = useState(false);
   const [playback, setPlayback] = useState<Playback | null>(null);
   const [robotFx, setRobotFx] = useState<Record<string, RobotFx>>({});
   const [cursor, setCursor] = useState<{ replay: TurnResolutionDto; register: number; stepsPlayed: number } | null>(null);
@@ -198,6 +199,14 @@ export function useGameReplay(state: BoardStateDto | null) {
             setRobotFx({});
           }
           if (beams.length) await sleep(BEAM_MS - STEP_DELAY_MS);
+          if (latestState.current?.pauseState?.status === 'PASSED') {
+            setIsReplayPaused(true);
+            while (mounted.current && latestState.current?.pauseState?.status === 'PASSED') {
+              await sleep(100);
+            }
+            if (!mounted.current) return;
+            setIsReplayPaused(false);
+          }
         }
       }
     }
@@ -231,6 +240,7 @@ export function useGameReplay(state: BoardStateDto | null) {
     robots,
     progressState,
     isReplaying,
+    isReplayPaused,
     playback,
     /** Robots that are falling or dropping in right now, by player. */
     robotFx,

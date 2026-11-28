@@ -406,4 +406,36 @@ class GameSnapshotAndPresenceTests {
                 "Default reboot direction (NORTH) must resolve the pending reboot choice");
         assertEquals(2, service.getGameState(rebootGameId, "p1").round());
     }
+
+    @Test
+    void presenceSweepTicksPauseTimersAndSkipsAutoPlayWhenAllPlayersDisconnected() {
+        InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
+        @SuppressWarnings("unchecked")
+        ObjectProvider<GameService> provider = mock(ObjectProvider.class);
+        GameService mockGameService = mock(GameService.class);
+        when(provider.getIfAvailable()).thenReturn(mockGameService);
+
+        DefaultPlayerPresenceService presence = new DefaultPlayerPresenceService(
+                sessions, eventPublisher, coordinator, provider);
+        GameSession session = new GameSession(board);
+        session.addPlayer("p1", new Position(0, 0), Direction.EAST);
+        session.addPlayer("p2", new Position(0, 1), Direction.EAST);
+        sessions.save(gameId, session);
+
+        presence.recordActivity(gameId, "p1");
+        presence.recordActivity(gameId, "p2");
+
+        // Backdate BOTH players beyond the 20-second disconnect threshold.
+        @SuppressWarnings("unchecked")
+        var lastSeenByGame = (ConcurrentHashMap<UUID, ConcurrentHashMap<String, Instant>>)
+                ReflectionTestUtils.getField(presence, "lastSeenByGame");
+        assertNotNull(lastSeenByGame);
+        lastSeenByGame.get(gameId).put("p1", Instant.now().minusSeconds(30));
+        lastSeenByGame.get(gameId).put("p2", Instant.now().minusSeconds(30));
+
+        presence.sweepDisconnectedPlayers();
+
+        verify(mockGameService).tickPauseTimers(gameId);
+        verify(mockGameService, never()).handleDisconnectedPlayerTimeout(eq(gameId), anyString());
+    }
 }

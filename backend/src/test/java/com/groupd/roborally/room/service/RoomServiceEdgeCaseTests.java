@@ -14,6 +14,11 @@ import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.maps.model.BoardKind;
 import com.groupd.roborally.maps.model.MapLayout;
 import com.groupd.roborally.maps.model.PlacedBoard;
+import com.groupd.roborally.room.exception.PlayerKickedException;
+import com.groupd.roborally.room.messaging.RoomAccessRevoker;
+import com.groupd.roborally.room.messaging.RoomEventPublisher;
+import com.groupd.roborally.room.model.KickReason;
+import com.groupd.roborally.room.repository.InMemoryRoomRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -25,10 +30,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class RoomServiceEdgeCaseTests {
 
@@ -159,5 +167,74 @@ class RoomServiceEdgeCaseTests {
 
         assertStatus(409, () -> service.selectMap(room.gameId(), "host", "tiny"));
         assertEquals(room.mapId(), service.getRoom(room.gameId(), "host").mapId());
+    }
+
+    @Test
+    void kickAbsentPlayerTransfersHostRevokesAccessPublishesEventAndDeletesWhenLastPlayerRemoved() {
+        var repository = new InMemoryRoomRepository();
+        var eventPublisher = mock(RoomEventPublisher.class);
+        var accessRevoker = mock(RoomAccessRevoker.class);
+        var service = new DefaultRoomService(
+                new DefaultMapLayoutService(), repository, eventPublisher, new RoomCoordinator(), accessRevoker);
+
+        GameRoom room = service.createRoom("Host", "host");
+        service.joinRoom(room.roomCode(), "Guest 1", "guest-1");
+        service.joinRoom(room.roomCode(), "Guest 2", "guest-2");
+
+        // Kicking an absent host transfers host to the next remaining player.
+        service.kickAbsentPlayer(room.gameId(), "host", KickReason.INACTIVE);
+
+        GameRoom afterHostKick = service.getRoomByGameId(room.gameId());
+        assertEquals("guest-1", afterHostKick.hostPlayerId());
+        assertEquals(List.of("guest-1", "guest-2"), afterHostKick.players().stream().map(RoomPlayer::playerId).toList());
+        verify(accessRevoker).revokePlayer(room.gameId(), "host", true);
+        verify(eventPublisher).publishPlayerKicked(room.gameId(), "host", KickReason.INACTIVE);
+
+        var kickedEx = assertThrows(PlayerKickedException.class, () -> service.getRoom(room.gameId(), "host"));
+        assertEquals(KickReason.INACTIVE, kickedEx.getKickReason());
+
+        // Kicking an unknown player is a no-op; kicking the final player deletes the room.
+        assertDoesNotThrow(() -> service.kickAbsentPlayer(room.gameId(), "missing", KickReason.INACTIVE));
+        service.kickAbsentPlayer(room.gameId(), "guest-1", KickReason.INACTIVE);
+        service.kickAbsentPlayer(room.gameId(), "guest-2", KickReason.INACTIVE);
+        assertNull(service.getRoomByGameId(room.gameId()));
+        verify(accessRevoker).revokeRoom(room.gameId());
+    }
+
+    @Test
+    void deleteRoomRemovesRoomRevokesAccessAndIgnoresUnknownGameId() {
+        var repository = new InMemoryRoomRepository();
+        var eventPublisher = mock(RoomEventPublisher.class);
+        var accessRevoker = mock(RoomAccessRevoker.class);
+        var service = new DefaultRoomService(
+                new DefaultMapLayoutService(), repository, eventPublisher, new RoomCoordinator(), accessRevoker);
+
+        GameRoom room = service.createRoom("Host", "host");
+        service.joinRoom(room.roomCode(), "Guest", "guest");
+
+        service.deleteRoom(room.gameId());
+
+        assertNull(service.getRoomByGameId(room.gameId()));
+        verify(accessRevoker).revokeRoom(room.gameId());
+        assertDoesNotThrow(() -> service.deleteRoom(UUID.randomUUID()));
+    }
+
+    @Test
+    void existingPlayerCanRejoinStartedRoomByCodeWhileOutsiderIsRejected() {
+        GameRoom room = rooms.createRoom("Host", "host", false, 2);
+        rooms.joinRoom(room.roomCode(), "Guest", "guest");
+        List<Tile> spawns = rooms.getStartTiles(room);
+        rooms.selectRobot(room.gameId(), "host", 1);
+        rooms.selectRobot(room.gameId(), "guest", 2);
+        rooms.selectStart(room.gameId(), "host", new Position(spawns.get(0).x(), spawns.get(0).y()), room.mapId());
+        rooms.selectStart(room.gameId(), "guest", new Position(spawns.get(1).x(), spawns.get(1).y()), room.mapId());
+        GameRoom started = rooms.startRoom(room.gameId(), "host");
+
+        // Existing members (host or guest) can rejoin an ongoing game using the room code.
+        assertSame(started, rooms.joinRoom(room.roomCode(), "Host", "host"));
+        assertSame(started, rooms.joinRoom(room.roomCode(), "Guest", "guest"));
+
+        // Outsiders still cannot join a started room.
+        assertStatus(409, () -> rooms.joinRoom(room.roomCode(), "Outsider", "outsider"));
     }
 }

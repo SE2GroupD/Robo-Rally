@@ -172,6 +172,43 @@ describe('useInGameSocket', () => {
       vi.useRealTimers();
     }
   });
+  it('drives heartbeats via a Web Worker when supported and sends an immediate heartbeat when the tab becomes visible', () => {
+    const terminate = vi.fn();
+    let onMessage: (() => void) | null = null;
+    class FakeWorker {
+      set onmessage(handler: (() => void) | null) {
+        onMessage = handler;
+      }
+      terminate = terminate;
+    }
+    const createObjectURL = vi.fn(() => 'blob:heartbeat');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('Worker', FakeWorker);
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+
+    try {
+      const client = { connected: true, publish: vi.fn() };
+      const { unmount } = renderHook(() => useInGameSocket('game-1', 'me', 1), { wrapper: withClient(client) });
+
+      expect(client.publish).toHaveBeenCalledTimes(1);
+      act(() => onMessage?.());
+      expect(client.publish).toHaveBeenCalledTimes(2);
+
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      expect(client.publish).toHaveBeenCalledTimes(3);
+
+      unmount();
+      expect(terminate).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:heartbeat');
+    } finally {
+      vi.unstubAllGlobals();
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    }
+  });
 });
 
 describe('useRobotNamePool', () => {

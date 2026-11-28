@@ -8,6 +8,10 @@ import com.groupd.roborally.game.mapper.GameStateMapper;
 import com.groupd.roborally.game.dto.response.GameStateResponse;
 import com.groupd.roborally.game.dto.request.ChooseActionRequest;
 import com.groupd.roborally.game.dto.request.RegisterProgressRequest;
+import com.groupd.roborally.game.dto.request.PauseProlongRequest;
+import com.groupd.roborally.game.dto.request.PauseReadyRequest;
+import com.groupd.roborally.game.dto.request.PauseRequest;
+import com.groupd.roborally.game.dto.request.PauseVoteRequest;
 import com.groupd.roborally.game.dto.request.SubmitProgramRequest;
 import com.groupd.roborally.game.dto.response.PlayerHandResponse;
 import com.groupd.roborally.game.service.GameService;
@@ -18,6 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RestController
@@ -57,7 +62,8 @@ public class GameController {
     }
 
     /**
-     * Tells the other players how many registers this player has filled so far. Only the number is accepted, so
+     * Tells the other players how many registers this player has filled so far.
+     * Only the number is accepted, so
      * which cards were placed stays hidden until activation.
      */
     @PutMapping("/{roomId}/register-progress")
@@ -110,6 +116,57 @@ public class GameController {
         return new GameRecoveryResponse(
                 GameStateMapper.mapToGameStateResponse(snapshot.state()),
                 GameStateMapper.mapToPlayerHandResponse(snapshot.hand()));
+    }
+
+    @PostMapping("/{roomId}/pause/request")
+    public ResponseEntity<Void> requestPause(
+            @PathVariable UUID roomId,
+            @RequestBody(required = false) PauseRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (request != null && request.resumeAtEpochMs() != null) {
+            gameService.requestPause(roomId, jwt.getSubject(), Instant.ofEpochMilli(request.resumeAtEpochMs()));
+        } else {
+            gameService.requestPause(roomId, jwt.getSubject());
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{roomId}/pause/vote")
+    public ResponseEntity<Void> castPauseVote(
+            @PathVariable UUID roomId,
+            @RequestBody PauseVoteRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        gameService.castPauseVote(roomId, jwt.getSubject(), request.approve());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{roomId}/pause/ready")
+    public ResponseEntity<Void> setResumeReady(
+            @PathVariable UUID roomId,
+            @RequestBody PauseReadyRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        gameService.setResumeReady(roomId, jwt.getSubject(), request.ready());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{roomId}/pause/prolong")
+    public ResponseEntity<Void> prolongPause(
+            @PathVariable UUID roomId,
+            @RequestBody PauseProlongRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (request == null || request.resumeAtEpochMs() == null) {
+            throw new IllegalArgumentException("A new resume time is required.");
+        }
+        gameService.prolongPause(roomId, jwt.getSubject(), Instant.ofEpochMilli(request.resumeAtEpochMs()));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{roomId}/pause/resume-early")
+    public ResponseEntity<Void> resumePauseEarly(
+            @PathVariable UUID roomId,
+            @AuthenticationPrincipal Jwt jwt) {
+        gameService.resumePauseEarly(roomId, jwt.getSubject());
+        return ResponseEntity.noContent().build();
     }
 
     @ExceptionHandler(PlayerKickedException.class)

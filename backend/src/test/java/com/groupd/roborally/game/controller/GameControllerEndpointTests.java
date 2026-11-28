@@ -205,4 +205,54 @@ class GameControllerEndpointTests {
                                 .andExpect(status().isNoContent());
                 verify(service).chooseAction(roomId, "player-1", CardType.U_TURN, 4, java.time.Instant.parse("2026-11-26T12:00:00Z"));
         }
+
+        @Test
+        void pauseRequestVoteReadyProlongAndResumeEarlyEndpointsDelegateForAuthenticatedPlayer() throws Exception {
+                mvc.perform(post("/api/game/" + roomId + "/pause/request"))
+                                .andExpect(status().isNoContent());
+                verify(service).requestPause(roomId, "player-1");
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/request")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"resumeAtEpochMs\":2000000000000}"))
+                                .andExpect(status().isNoContent());
+                verify(service).requestPause(roomId, "player-1", java.time.Instant.ofEpochMilli(2000000000000L));
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/vote")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"approve\":true}"))
+                                .andExpect(status().isNoContent());
+                verify(service).castPauseVote(roomId, "player-1", true);
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/ready")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"ready\":true}"))
+                                .andExpect(status().isNoContent());
+                verify(service).setResumeReady(roomId, "player-1", true);
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/prolong")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"resumeAtEpochMs\":2000000300000}"))
+                                .andExpect(status().isNoContent());
+                verify(service).prolongPause(roomId, "player-1", java.time.Instant.ofEpochMilli(2000000300000L));
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/resume-early"))
+                                .andExpect(status().isNoContent());
+                verify(service).resumePauseEarly(roomId, "player-1");
+        }
+
+        @Test
+        void pauseEndpointsReturnBadRequestForMissingProlongTimeAndConflictOnIllegalState() throws Exception {
+                mvc.perform(post("/api/game/" + roomId + "/pause/prolong")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(content().string("A new resume time is required."));
+
+                org.mockito.Mockito.doThrow(new IllegalStateException("Only the host can resume the game early."))
+                                .when(service).resumePauseEarly(roomId, "player-1");
+                mvc.perform(post("/api/game/" + roomId + "/pause/resume-early"))
+                                .andExpect(status().isConflict())
+                                .andExpect(content().string("Only the host can resume the game early."));
+        }
 }

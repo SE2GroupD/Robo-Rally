@@ -17,6 +17,7 @@ import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.Direction;
 import com.groupd.roborally.room.model.GameRoom;
+import com.groupd.roborally.room.model.KickReason;
 import com.groupd.roborally.game.model.Position;
 import com.groupd.roborally.game.model.RoundResolution;
 import com.groupd.roborally.room.model.RoomStatus;
@@ -26,13 +27,15 @@ import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import com.groupd.roborally.game.model.InteractiveChoiceDeadline;
-import java.util.UUID;
 
 @Service
 public class GameApplicationService implements GameService {
@@ -178,6 +181,7 @@ public class GameApplicationService implements GameService {
     public void submitPlayerRegisters(UUID gameId, String playerId, ProgramSubmission request) {
         coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
+            requireNotPaused(session);
             requireCurrentRound(session, request.expectedRound());
             int roundBefore = session.getRound();
             gameEngine.submitRegisters(session, playerId, request.registers());
@@ -220,6 +224,7 @@ public class GameApplicationService implements GameService {
     public void chooseAction(UUID gameId, String playerId, CardType choice, Integer expectedRound, Instant expectedDeadline) {
         coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
+            requireNotPaused(session);
             requireCurrentRound(session, expectedRound);
             int roundBefore = session.getRound();
             InteractiveChoiceDeadline deadline = session.getChoiceDeadline();
@@ -240,6 +245,7 @@ public class GameApplicationService implements GameService {
     public void chooseRebootDirection(UUID gameId, String playerId, Direction direction, Integer expectedRound) {
         coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
+            requireNotPaused(session);
             requireCurrentRound(session, expectedRound);
             int roundBefore = session.getRound();
             gameEngine.chooseRebootDirection(session, playerId, direction);
@@ -270,6 +276,7 @@ public class GameApplicationService implements GameService {
             if (session.getRobots().containsKey(playerId)) {
                 int roundBefore = session.getRound();
                 gameEngine.removePlayer(session, playerId);
+                session.tickPauseTimers(disconnectedPlayers(gameId), Instant.now());
                 persistRoundTransition(gameId, session, roundBefore);
                 publishChangedState(gameId, session);
             }
@@ -363,6 +370,7 @@ public class GameApplicationService implements GameService {
         UUID roomId = UUID.fromString(gameId);
         coordinator.execute(roomId, () -> {
             GameSession session = getOrCreateSession(roomId, playerId);
+            requireNotPaused(session);
             requireCurrentRound(session, expectedRound);
             session.setPlayerReady(playerId, isReady);
             publishChangedState(roomId, session);
@@ -432,6 +440,9 @@ public class GameApplicationService implements GameService {
     }
 
     private void updateChoiceDeadline(UUID gameId, GameSession session) {
+        if (session.isPaused()) {
+            return;
+        }
         RoundResolution round = session.getActiveRound();
         var robot = round == null ? null : round.getCurrentRobot();
         if (robot == null || !round.isWaitingForCardChoice(robot)) {
@@ -440,7 +451,12 @@ public class GameApplicationService implements GameService {
         }
         InteractiveChoiceDeadline current = session.getChoiceDeadline();
         if (current != null && current.playerId().equals(robot.getPlayerId())
-                && current.registerNumber() == round.getNextRegister()) return;
+                && current.registerNumber() == round.getNextRegister()) {
+            long delay = Math.max(1, Duration.between(Instant.now(), current.expiresAt()).toMillis());
+            choiceScheduler.schedule(() -> expireChoice(gameId, session, round, current),
+                    delay, TimeUnit.MILLISECONDS);
+            return;
+        }
         var deadline = InteractiveChoiceDeadline.start(robot.getPlayerId(), round.getNextRegister(), Instant.now());
         session.setChoiceDeadline(deadline);
         choiceScheduler.schedule(() -> expireChoice(gameId, session, round, deadline),
@@ -451,7 +467,7 @@ public class GameApplicationService implements GameService {
             InteractiveChoiceDeadline deadline) {
         coordinator.execute(gameId, () -> {
             GameSession session = sessionRepository.find(gameId);
-            if (session != expectedSession || session.getActiveRound() != expectedRound
+            if (session != expectedSession || session.isPaused() || session.getActiveRound() != expectedRound
                     || session.getChoiceDeadline() != deadline) return;
             if (!deadline.hasExpired(Instant.now())) {
                 long delay = Math.max(1, Duration.between(Instant.now(), deadline.expiresAt()).toMillis());
@@ -479,6 +495,145 @@ public class GameApplicationService implements GameService {
         }
     }
 
+    private void requireNotPaused(GameSession session) {
+        if (session.isPaused()) {
+            throw new IllegalStateException("The game is currently paused.");
+        }
+    }
+
+    @Override
+    public void requestPause(UUID gameId, String playerId) {
+        requestPause(gameId, playerId, null);
+    }
+
+    @Override
+    public void requestPause(UUID gameId, String playerId, Instant resumeAt) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            Instant now = Instant.now();
+            session.requestPause(playerId, disconnectedPlayers(gameId), now, resumeAt);
+            publishChangedState(gameId, session);
+        });
+    }
+
+    @Override
+    public void castPauseVote(UUID gameId, String playerId, boolean approve) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            session.castPauseVote(playerId, approve, disconnectedPlayers(gameId), Instant.now());
+            publishChangedState(gameId, session);
+        });
+    }
+
+    @Override
+    public void setResumeReady(UUID gameId, String playerId, boolean ready) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            session.setResumeReady(playerId, ready, disconnectedPlayers(gameId), Instant.now());
+            publishChangedState(gameId, session);
+        });
+    }
+
+    @Override
+    public void prolongPause(UUID gameId, String hostPlayerId, Instant newResumeAt) {
+        coordinator.execute(gameId, () -> {
+            GameRoom room = roomService.getRoom(gameId, hostPlayerId);
+            if (!room.hostPlayerId().equals(hostPlayerId)) {
+                throw new IllegalStateException("Only the host can prolong the pause.");
+            }
+            GameSession session = getOrCreateSession(gameId, hostPlayerId);
+            session.prolongPause(newResumeAt, Instant.now());
+            publishChangedState(gameId, session);
+        });
+    }
+
+    @Override
+    public void resumePauseEarly(UUID gameId, String hostPlayerId) {
+        coordinator.execute(gameId, () -> {
+            GameRoom room = roomService.getRoom(gameId, hostPlayerId);
+            if (!room.hostPlayerId().equals(hostPlayerId)) {
+                throw new IllegalStateException("Only the host can resume the game early.");
+            }
+            GameSession session = getOrCreateSession(gameId, hostPlayerId);
+            if (!session.isPaused()) {
+                throw new IllegalStateException("The game is not currently paused.");
+            }
+            Set<String> disconnected = Set.copyOf(disconnectedPlayers(gameId));
+            Set<String> allPlayers = Set.copyOf(session.getRobots().keySet());
+
+            Set<String> present = new LinkedHashSet<>();
+            present.add(hostPlayerId);
+            if (!disconnected.isEmpty()) {
+                for (String pid : allPlayers) {
+                    if (!disconnected.contains(pid)) {
+                        present.add(pid);
+                    }
+                }
+            } else {
+                present.addAll(session.getPauseState().getResumeReadyPlayerIds());
+            }
+
+            int minPlayers = room.training() ? 1 : GameRoom.MIN_PLAYERS;
+            if (present.size() < minPlayers) {
+                throw new IllegalStateException("At least 2 players must have rejoined to resume early.");
+            }
+
+            List<String> absent = allPlayers.stream().filter(pid -> !present.contains(pid)).toList();
+            int roundBefore = session.getRound();
+            for (String absentId : absent) {
+                roomService.kickAbsentPlayer(gameId, absentId, KickReason.INACTIVE);
+                gameEngine.removePlayer(session, absentId);
+            }
+            session.resumeFromPause(Instant.now());
+            persistRoundTransition(gameId, session, roundBefore);
+            publishChangedState(gameId, session);
+        });
+    }
+
+    @Override
+    public void tickPauseTimers(UUID gameId) {
+        tickPauseTimers(gameId, Instant.now());
+    }
+
+    void tickPauseTimers(UUID gameId, Instant now) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = sessionRepository.find(gameId);
+            if (session == null || session.isOver()) {
+                return;
+            }
+            List<String> disconnected = disconnectedPlayers(gameId);
+            if (session.isPauseScheduleExpired(now)) {
+                GameRoom room = roomService.getRoomByGameId(gameId);
+                Set<String> disconnectedSet = Set.copyOf(disconnected);
+                List<String> allPlayers = List.copyOf(session.getRobots().keySet());
+                List<String> present = allPlayers.stream()
+                        .filter(pid -> !disconnectedSet.contains(pid))
+                        .toList();
+                int minPlayers = (room != null && room.training()) ? 1 : GameRoom.MIN_PLAYERS;
+                if (present.size() < minPlayers) {
+                    roomService.deleteRoom(gameId);
+                    endGame(gameId);
+                    return;
+                }
+                List<String> absent = allPlayers.stream()
+                        .filter(disconnectedSet::contains)
+                        .toList();
+                int roundBefore = session.getRound();
+                for (String absentId : absent) {
+                    roomService.kickAbsentPlayer(gameId, absentId, KickReason.INACTIVE);
+                    gameEngine.removePlayer(session, absentId);
+                }
+                session.resumeFromPause(now);
+                persistRoundTransition(gameId, session, roundBefore);
+                publishChangedState(gameId, session);
+                return;
+            }
+            if (session.tickPauseTimers(disconnected, now)) {
+                publishChangedState(gameId, session);
+            }
+        });
+    }
+
     @Override
     public void handleDisconnectedPlayerTimeout(UUID gameId, String playerId) {
         coordinator.execute(gameId, () -> {
@@ -486,8 +641,15 @@ public class GameApplicationService implements GameService {
             if (session == null || session.isOver() || !session.getRobots().containsKey(playerId)) {
                 return;
             }
+            boolean pauseChanged = session.tickPauseTimers(disconnectedPlayers(gameId), Instant.now());
+            if (session.isPaused()) {
+                if (pauseChanged) {
+                    publishChangedState(gameId, session);
+                }
+                return;
+            }
             int roundBefore = session.getRound();
-            boolean changed = false;
+            boolean changed = pauseChanged;
 
             RoundResolution activeRound = session.getActiveRound();
             if (activeRound == null) {

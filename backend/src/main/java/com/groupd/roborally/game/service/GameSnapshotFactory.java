@@ -6,6 +6,7 @@ import com.groupd.roborally.game.dto.response.AntennaResultResponse;
 import com.groupd.roborally.game.dto.response.GameStateResultResponse;
 import com.groupd.roborally.game.dto.response.CheckpointProgressResultResponse;
 import com.groupd.roborally.game.dto.response.PendingChoiceResultResponse;
+import com.groupd.roborally.game.dto.response.PauseStateResultResponse;
 import com.groupd.roborally.game.model.RobotSnapshot;
 import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.ChoiceKind;
@@ -13,6 +14,7 @@ import com.groupd.roborally.game.model.Direction;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.PlayerMat;
 import com.groupd.roborally.game.model.GameSession;
+import com.groupd.roborally.game.model.PauseState;
 import com.groupd.roborally.game.model.RoundResolution;
 import java.util.*;
 
@@ -67,7 +69,25 @@ public final class GameSnapshotFactory {
                                 session.getReadyPlayers(),
                                 session.getRegisterCounts(),
                                 session.getTimedOutChoicePlayerId(),
-                                session.getTimedOutChoiceCard());
+                                session.getTimedOutChoiceCard(),
+                                getPauseStateResult(session));
+        }
+
+        private static PauseStateResultResponse getPauseStateResult(GameSession session) {
+                PauseState pause = session.getPauseState();
+                if (pause == null) {
+                        return null;
+                }
+                return new PauseStateResultResponse(
+                                pause.getRound(),
+                                pause.getRequestedByPlayerId(),
+                                pause.getStatus(),
+                                pause.getVotes(),
+                                pause.getVoteEndsAt() == null ? null : pause.getVoteEndsAt().toEpochMilli(),
+                                pause.getRequestedResumeAt() == null ? null : pause.getRequestedResumeAt().toEpochMilli(),
+                                pause.getPauseEndsAt() == null ? null : pause.getPauseEndsAt().toEpochMilli(),
+                                List.copyOf(pause.getResumeReadyPlayerIds()),
+                                session.hasPausedInCurrentRound());
         }
 
         private static List<PendingChoiceResultResponse> getPendingChoices(GameSession session) {

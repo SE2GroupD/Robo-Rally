@@ -130,3 +130,64 @@ export async function fetchGameSnapshot(gameId: string, signal?: AbortSignal): P
   if (!response.ok) throw new RoomRequestError('Game snapshot request failed.', response.status);
   return response.json();
 }
+
+export async function requestGamePause(roomId: string, resumeAtEpochMs?: number): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/request`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(resumeAtEpochMs === undefined ? {} : { resumeAtEpochMs }),
+  });
+  if (!response.ok) throw new Error('Failed to request pause');
+}
+
+export async function submitPauseVote(roomId: string, approve: boolean): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/vote`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ approve }),
+  });
+  if (!response.ok) throw new Error('Failed to submit pause vote');
+}
+
+export async function submitPauseResumeReady(roomId: string, ready: boolean): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/ready`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ ready }),
+  });
+  if (!response.ok) throw new Error('Failed to submit resume readiness');
+}
+
+export async function prolongGamePause(roomId: string, resumeAtEpochMs: number): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/prolong`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ resumeAtEpochMs }),
+  });
+  if (!response.ok) throw new Error('Failed to prolong pause');
+}
+
+export async function resumeGameEarly(roomId: string): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/resume-early`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error('Failed to resume game early');
+}

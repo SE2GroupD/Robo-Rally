@@ -165,7 +165,7 @@ export async function joinRoom(roomCode: string, playerName: string): Promise<Jo
     !room.playerId ||
     typeof room.hostPlayerId !== 'string' ||
     !room.hostPlayerId ||
-    room.status !== 'WAITING' ||
+    !['WAITING', 'STARTED'].includes(room.status) ||
     !Array.isArray(room.players) ||
     !room.players.every(
       (player: JoinedRoom['players'][number]) =>
@@ -234,6 +234,20 @@ async function publicRoomError(response: Response): Promise<Error> {
     return roomFullError(body) ?? new Error('This room has already started.');
   }
   return new Error('The public room request could not be completed. Please try again.');
+}
+
+export async function fetchActiveRoom(signal?: AbortSignal): Promise<JoinedRoom | null> {
+  if (!API_BASE_URL) return null;
+
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/games/active`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+  });
+  if (response.status === 204 || !response.ok) return null;
+
+  const room = await response.json();
+  return validateRoom(room, true) && room.status === 'STARTED' ? room : null;
 }
 
 export async function listPublicRooms(signal?: AbortSignal): Promise<PublicRoom[]> {
@@ -434,7 +448,8 @@ async function readRoom(response: Response, expected: JoinedRoom): Promise<Joine
     !room ||
     room.gameId !== expected.gameId ||
     room.playerId !== expected.playerId ||
-    room.hostPlayerId !== expected.hostPlayerId ||
+    typeof room.hostPlayerId !== 'string' ||
+    !room.hostPlayerId ||
     room.roomCode !== expected.roomCode ||
     !['WAITING', 'STARTED'].includes(room.status) ||
     !Array.isArray(room.players) ||

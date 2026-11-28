@@ -332,6 +332,22 @@ describe('room lifecycle', () => {
     await expect(api.startRoom(room)).resolves.toMatchObject({ status: 'STARTED' });
     expect(lastCall().url).toBe('https://api.test/api/games/g1/start');
 
+    reply(200, { ...joined, status: 'STARTED' });
+    await expect(api.joinRoom('ABCDEF', 'Guest')).resolves.toMatchObject({ status: 'STARTED', playerId: 'p2' });
+
+    reply(200, { ...joined, hostPlayerId: 'p2', status: 'STARTED' });
+    await expect(api.fetchRoom(joined, new AbortController().signal)).resolves.toMatchObject({ hostPlayerId: 'p2' });
+
+    reply(204);
+    await expect(api.fetchActiveRoom()).resolves.toBeNull();
+    reply(200, { ...joined, status: 'STARTED' });
+    await expect(api.fetchActiveRoom()).resolves.toMatchObject({ gameId: 'g1', playerId: 'p2', status: 'STARTED' });
+    expect(lastCall().url).toBe('https://api.test/api/games/active');
+    reply(200, { ...joined, status: 'WAITING' });
+    await expect(api.fetchActiveRoom()).resolves.toBeNull();
+    reply(500);
+    await expect(api.fetchActiveRoom()).resolves.toBeNull();
+
     reply(204);
     await api.leaveRoom(room, { keepalive: true });
     expect(lastCall().url).toBe('https://api.test/api/games/g1/leave');

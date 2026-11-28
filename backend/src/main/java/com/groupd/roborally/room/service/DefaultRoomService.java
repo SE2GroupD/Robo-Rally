@@ -143,6 +143,11 @@ public class DefaultRoomService implements RoomService {
             if (currentRoom == null) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found.");
             }
+
+            // Idempotent join / rejoin: If the player is already a member (waiting or ongoing game), return the room.
+            if (currentRoom.players().stream().anyMatch(player -> player.playerId().equals(playerId))) {
+                return currentRoom;
+            }
             if (currentRoom.training()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Training roomRepository are solo only.");
             }
@@ -153,11 +158,6 @@ public class DefaultRoomService implements RoomService {
 
             // A kicked player may join again; they are no longer marked as kicked.
             getKickedPlayers(currentRoom.gameId()).remove(playerId);
-
-            // Idempotent join: If the player is already in the room, just return it.
-            if (currentRoom.players().stream().anyMatch(player -> player.playerId().equals(playerId))) {
-                return currentRoom;
-            }
 
             // A map with fewer start tiles than the host's limit fills up early.
             int capacity = getRoomCapacity(currentRoom);
@@ -277,6 +277,56 @@ public class DefaultRoomService implements RoomService {
             accessRevoker.revokePlayer(gameId, playerId, true);
             coordinator.publishAfterSuccess(() -> roomEventPublisher.publishPlayerKicked(gameId, playerId, reason));
             return updated;
+        });
+    }
+
+    @Override
+    public GameRoom findActiveRoomForPlayer(String playerId) {
+        return roomRepository.findActiveByPlayerId(playerId);
+    }
+
+    @Override
+    public void deleteRoom(UUID gameId) {
+        coordinator.execute(gameId, () -> {
+            GameRoom room = roomRepository.findById(gameId);
+            if (room == null) {
+                return;
+            }
+            roomRepository.remove(room.roomCode());
+            accessRevoker.revokeRoom(gameId);
+            suggestionsByGame.remove(gameId);
+            offeredByGame.remove(gameId);
+            kickedByGame.remove(gameId);
+            publishRoomUpdated(room);
+        });
+    }
+
+    @Override
+    public void kickAbsentPlayer(UUID gameId, String playerId, KickReason reason) {
+        coordinator.execute(gameId, () -> {
+            GameRoom room = roomRepository.findById(gameId);
+            if (room == null || room.players().stream().noneMatch(player -> player.playerId().equals(playerId))) {
+                return;
+            }
+            getKickedPlayers(gameId).put(playerId, reason);
+            getNameSuggestions(room.gameId()).remove(playerId);
+            offeredByGame.computeIfAbsent(room.gameId(), id -> new HashMap<>()).remove(playerId);
+            var remaining = room.players().stream().filter(player -> !player.playerId().equals(playerId)).toList();
+            if (remaining.isEmpty()) {
+                deleteRoom(gameId);
+                return;
+            }
+            String nextHost = room.hostPlayerId().equals(playerId)
+                    ? remaining.getFirst().playerId()
+                    : room.hostPlayerId();
+            GameRoom updated = new GameRoom(room.gameId(), room.roomCode(), nextHost, remaining, room.status(),
+                    room.training(), room.mapId(), room.maxPlayers(), room.wormInStartingDecks(),
+                    room.trojanHorseInStartingDecks());
+            roomRepository.save(updated);
+            publishRobotNames(updated);
+            publishRoomUpdated(updated);
+            accessRevoker.revokePlayer(gameId, playerId, true);
+            coordinator.publishAfterSuccess(() -> roomEventPublisher.publishPlayerKicked(gameId, playerId, reason));
         });
     }
 

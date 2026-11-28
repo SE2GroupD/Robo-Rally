@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type * as RoomApi from '../../features/game/api/roomApi';
 import {
   createRoom,
+  fetchActiveRoom,
   leaveRoom,
   RoomRequestError,
   selectRobot,
@@ -19,6 +20,7 @@ import type { useRoomSession } from '../../features/game/hooks/useRoomSession';
 vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   createRoom: vi.fn(),
+  fetchActiveRoom: vi.fn(),
   leaveRoom: vi.fn(),
   selectRobot: vi.fn(),
   setRoomVisibility: vi.fn(),
@@ -46,6 +48,7 @@ const room: JoinedRoom = {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  vi.mocked(fetchActiveRoom).mockResolvedValue(null);
   vi.mocked(fetchMyProfile).mockResolvedValue({ favouriteRobot: null, avatarId: null, bio: null });
 });
 
@@ -327,5 +330,54 @@ describe('useRoomManager', () => {
     act(() => result.current.joinPublicRoom(created));
     expect(result.current.activeRoom).toEqual(created);
     expect(navigate).toHaveBeenLastCalledWith('/host-battle');
+  });
+
+  it('keeps an ongoing started game alive when stepping away, allows hosting a new room, rejoining, or quitting', async () => {
+    const startedHost: JoinedRoom = { ...room, status: 'STARTED' };
+    const { result, navigate, rerender } = manager('Ada', '/game');
+
+    act(() => result.current.joinPublicRoom(startedHost));
+    expect(result.current.rejoinRoom).toEqual(startedHost);
+
+    // Stepping away to menu does NOT call leaveRoom and moves the started room into rejoinRoom so Host/Join stay clean.
+    act(() => result.current.stepAwayToMenu());
+    rerender({ pathname: '/main-menu' });
+    expect(leaveRoom).not.toHaveBeenCalled();
+    expect(result.current.hostRoom).toBeNull();
+    expect(result.current.rejoinRoom).toEqual(startedHost);
+    expect(navigate).toHaveBeenLastCalledWith('/main-menu');
+
+    // Rejoining restores activeRoom and returns to /game.
+    act(() => result.current.rejoinActiveGame());
+    expect(result.current.activeRoom).toEqual(startedHost);
+    expect(navigate).toHaveBeenLastCalledWith('/game');
+
+    // Quitting explicitly leaves the started room and clears state.
+    vi.mocked(leaveRoom).mockResolvedValueOnce(undefined);
+    await act(() => result.current.quitActiveGame());
+    expect(leaveRoom).toHaveBeenCalledWith(startedHost);
+    expect(result.current.activeRoom).toBeNull();
+    expect(result.current.rejoinRoom).toBeNull();
+
+    // Stepping away from a started game still allows creating a new hosted lobby.
+    act(() => result.current.joinPublicRoom(startedHost));
+    act(() => result.current.stepAwayToMenu());
+    vi.mocked(createRoom).mockResolvedValueOnce(created);
+    await act(() => result.current.createHostRoom(6));
+    expect(createRoom).toHaveBeenCalledWith('Ada', false, 6);
+    expect(result.current.hostRoom).toEqual(created);
+  });
+
+  it('discovers an ongoing started game from the server on /main-menu when localStorage is empty', async () => {
+    const startedGuest: JoinedRoom = { ...room, playerId: 'guest', status: 'STARTED' };
+    vi.mocked(fetchActiveRoom).mockResolvedValueOnce(startedGuest);
+
+    const { result, navigate } = manager('Bob', '/main-menu');
+    await waitFor(() => expect(result.current.rejoinRoom).toEqual(startedGuest));
+    expect(navigate).not.toHaveBeenCalled();
+
+    act(() => result.current.rejoinActiveGame());
+    expect(result.current.joinedRoom).toEqual(startedGuest);
+    expect(navigate).toHaveBeenCalledWith('/game');
   });
 });
