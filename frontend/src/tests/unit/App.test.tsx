@@ -176,6 +176,18 @@ beforeEach(() => {
       hostRoom.players[0].startPosition = { x: body.x, y: body.y };
       return createResponse(hostRoom);
     }
+    if (endpoint.endsWith('/games/active')) {
+      return {
+        ok: true,
+        status: 204,
+        clone() {
+          return this;
+        },
+        text: async () => '',
+        headers: new Headers(),
+        json: async () => null,
+      };
+    }
     if (endpoint.endsWith('/games/public')) {
       if (init?.method === 'POST') return createResponse(hostRoom);
       return createResponse(publicRooms);
@@ -469,6 +481,52 @@ describe('room routes after the navigation merge', () => {
     await user.type(await screen.findByLabelText('Room code'), 'ABC234');
     await user.click(screen.getByRole('button', { name: 'Join Private Room' }));
 
+    await expectPath('/game');
+    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'));
+  });
+
+  it('discovers an active match from the server on a fresh browser and lets the player rejoin from Main Menu', async () => {
+    vi.mocked(neon.useSession).mockReturnValue({
+      data: { session: { token: 'mock' }, user: { name: 'guest', email: 'guest@test.com' } },
+      isPending: false,
+      error: null,
+    } as any);
+
+    const startedGuestRoom = {
+      gameId: 'real-room',
+      roomCode: 'ABC234',
+      playerId: 'guest-id',
+      hostPlayerId: 'host-id',
+      status: 'STARTED',
+      maxPlayers: 2,
+      players: [
+        { playerId: 'host-id', playerName: 'pilot', startPosition: { x: 0, y: 1 }, avatarId: 1 },
+        { playerId: 'guest-id', playerName: 'guest', startPosition: { x: 0, y: 2 }, avatarId: 2 },
+      ],
+    };
+    const baseImpl = mockFetch.getMockImplementation()!;
+    mockFetch.mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/games/active') || String(url).includes('/games/real-room?playerId=guest-id')) {
+        return {
+          ok: true,
+          status: 200,
+          clone() {
+            return this;
+          },
+          text: async () => JSON.stringify(startedGuestRoom),
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => startedGuestRoom,
+        };
+      }
+      return baseImpl(url, init);
+    });
+
+    window.history.replaceState(null, '', '/main-menu');
+    const user = userEvent.setup();
+    renderApp();
+
+    const rejoinBtn = await screen.findByRole('button', { name: 'Rejoin Ongoing Game (ABC234)' });
+    await user.click(rejoinBtn);
     await expectPath('/game');
     await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'));
   });

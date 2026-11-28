@@ -146,9 +146,22 @@ class RoomControllerTests {
 
                 mvc.perform(get("/api/games/" + room.gameId()))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WAITING"));
+                mvc.perform(get("/api/games/active"))
+                        .andExpect(status().isNoContent());
 
                 mvc.perform(post("/api/games/" + room.gameId() + "/start"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("STARTED"));
+
+                currentMockSubject = guestId;
+                mvc.perform(get("/api/games/active"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.gameId").value(room.gameId().toString()))
+                        .andExpect(jsonPath("$.playerId").value(guestId))
+                        .andExpect(jsonPath("$.status").value("STARTED"));
+
+                currentMockSubject = "outsider-id";
+                mvc.perform(get("/api/games/active"))
+                        .andExpect(status().isNoContent());
 
                 currentMockSubject = guestId;
                 mvc.perform(post("/api/games/join").contentType(MediaType.APPLICATION_JSON)

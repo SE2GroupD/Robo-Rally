@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type * as RoomApi from '../../features/game/api/roomApi';
 import {
   createRoom,
+  fetchActiveRoom,
   leaveRoom,
   RoomRequestError,
   selectRobot,
@@ -19,6 +20,7 @@ import type { useRoomSession } from '../../features/game/hooks/useRoomSession';
 vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   createRoom: vi.fn(),
+  fetchActiveRoom: vi.fn(),
   leaveRoom: vi.fn(),
   selectRobot: vi.fn(),
   setRoomVisibility: vi.fn(),
@@ -46,6 +48,7 @@ const room: JoinedRoom = {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  vi.mocked(fetchActiveRoom).mockResolvedValue(null);
   vi.mocked(fetchMyProfile).mockResolvedValue({ favouriteRobot: null, avatarId: null, bio: null });
 });
 
@@ -363,5 +366,18 @@ describe('useRoomManager', () => {
     await act(() => result.current.createHostRoom(6));
     expect(createRoom).toHaveBeenCalledWith('Ada', false, 6);
     expect(result.current.hostRoom).toEqual(created);
+  });
+
+  it('discovers an ongoing started game from the server on /main-menu when localStorage is empty', async () => {
+    const startedGuest: JoinedRoom = { ...room, playerId: 'guest', status: 'STARTED' };
+    vi.mocked(fetchActiveRoom).mockResolvedValueOnce(startedGuest);
+
+    const { result, navigate } = manager('Bob', '/main-menu');
+    await waitFor(() => expect(result.current.rejoinRoom).toEqual(startedGuest));
+    expect(navigate).not.toHaveBeenCalled();
+
+    act(() => result.current.rejoinActiveGame());
+    expect(result.current.joinedRoom).toEqual(startedGuest);
+    expect(navigate).toHaveBeenCalledWith('/game');
   });
 });

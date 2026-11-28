@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { fetchMyProfile } from '../api/profileApi';
-import { createRoom, leaveRoom, selectRobot, startRoom, type CreatedRoom, type JoinedRoom } from '../api/roomApi';
+import {
+  createRoom,
+  fetchActiveRoom,
+  leaveRoom,
+  selectRobot,
+  startRoom,
+  type CreatedRoom,
+  type JoinedRoom,
+} from '../api/roomApi';
 
 interface UseRoomManagerOptions {
   username?: string;
@@ -82,6 +90,22 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     setRoomError('');
     setSoloError('');
   }, []);
+
+  // Discover an ongoing match from the server when landing on /main-menu (e.g., signing in on another browser/device).
+  useEffect(() => {
+    if (!username || pathname !== '/main-menu' || rejoinRoom) return;
+    const controller = new AbortController();
+    void fetchActiveRoom(controller.signal)
+      .then((serverRoom) => {
+        if (!controller.signal.aborted && serverRoom) {
+          setResumableRoom(serverRoom);
+        }
+      })
+      .catch(() => {
+        // Ignore transient lookup failures; menu remains usable.
+      });
+    return () => controller.abort();
+  }, [username, pathname, rejoinRoom]);
 
   // Reopen an active started game once when reopening the app at /main-menu after a tab reload/close,
   // unless the player already entered the game or intentionally stepped away to the menu.

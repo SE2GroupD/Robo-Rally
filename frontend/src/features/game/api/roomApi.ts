@@ -236,6 +236,20 @@ async function publicRoomError(response: Response): Promise<Error> {
   return new Error('The public room request could not be completed. Please try again.');
 }
 
+export async function fetchActiveRoom(signal?: AbortSignal): Promise<JoinedRoom | null> {
+  if (!API_BASE_URL) return null;
+
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/games/active`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+  });
+  if (response.status === 204 || !response.ok) return null;
+
+  const room = await response.json();
+  return validateRoom(room, true) && room.status === 'STARTED' ? room : null;
+}
+
 export async function listPublicRooms(signal?: AbortSignal): Promise<PublicRoom[]> {
   if (!API_BASE_URL) throw new Error('Room service is unavailable. Please try again later.');
 

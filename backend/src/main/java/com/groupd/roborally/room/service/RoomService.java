@@ -68,4 +68,9 @@ public interface RoomService {
 
     /** Removes an absent player from a paused game when the game resumes without them. */
     default void kickAbsentPlayer(UUID gameId, String playerId, KickReason reason) {}
+
+    /** Returns the ongoing STARTED room the player belongs to, or null if none. */
+    default GameRoom findActiveRoomForPlayer(String playerId) {
+        return null;
+    }
 }
