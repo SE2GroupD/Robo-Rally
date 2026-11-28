@@ -212,7 +212,7 @@ export function GamePausePanel({
             <p className="m-0 text-sm text-text-muted">
               Choose the date and time when the game should resume, then start a 15-second pause vote.
             </p>
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="grid w-full grid-cols-4 gap-2">
               {[2, 5, 10, 15].map((mins) => (
                 <Button
                   key={mins}
@@ -227,7 +227,7 @@ export function GamePausePanel({
                 </Button>
               ))}
             </div>
-            <label className="flex flex-col items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-metal-light">
+            <label className="flex w-full flex-col items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-metal-light">
               <span>Resume date &amp; time</span>
               <input
                 type="datetime-local"
@@ -238,7 +238,7 @@ export function GamePausePanel({
                   setResumeDateTimeInput(event.target.value);
                   setRequestTimeError('');
                 }}
-                className="rounded-lg border border-white/20 bg-slate-950 px-3 py-1.5 font-mono text-sm text-white focus:border-hazard focus:outline-none"
+                className="w-full rounded-lg border border-white/20 bg-slate-950 px-3 py-2 font-mono text-sm text-white [color-scheme:dark] focus:border-hazard focus:outline-none"
               />
             </label>
             {requestTimeError && (
@@ -356,26 +356,28 @@ export function GamePausePanel({
             <p className="m-0 text-xs font-bold uppercase tracking-wider text-metal-light">
               {readyPlayers.length} / {players.length} players ready · {connectedPlayers.length} connected
             </p>
-            <div className="flex w-full max-w-sm flex-col gap-2">
-              <Button disabled={isReadyToResume} onClick={onResumeReady}>
+            <div className="flex w-full flex-col gap-2.5">
+              <Button className="w-full" disabled={isReadyToResume} onClick={onResumeReady}>
                 {isReadyToResume ? 'Ready — waiting for players…' : 'Ready to Resume'}
               </Button>
               {onLeaveToMenu && (
-                <Button size="small" variant="secondary" onClick={onLeaveToMenu}>
+                <Button className="w-full" size="small" variant="secondary" onClick={onLeaveToMenu}>
                   Back to Menu (Rejoin Later)
                 </Button>
               )}
             </div>
             {isHost && (
-              <div className="mt-2 flex w-full flex-col gap-3 border-t border-white/10 pt-4">
+              <div className="mt-1 flex w-full flex-col gap-3.5 rounded-xl bg-white/[0.03] p-4 ring-1 ring-white/10">
                 <p className="m-0 text-[11px] font-black uppercase tracking-[0.2em] text-metal">Host Controls</p>
-                <div className="flex flex-wrap items-center justify-center gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <Button size="small" variant="secondary" onClick={() => prolongByMinutes(2)}>
                     Prolong +2 min
                   </Button>
                   <Button size="small" variant="secondary" onClick={() => prolongByMinutes(5)}>
                     Prolong +5 min
                   </Button>
+                </div>
+                <div className="flex items-stretch gap-2">
                   <input
                     type="datetime-local"
                     aria-label="New resume date and time"
@@ -385,9 +387,9 @@ export function GamePausePanel({
                       setProlongDateTimeInput(event.target.value);
                       setProlongTimeError('');
                     }}
-                    className="rounded-lg border border-white/20 bg-slate-950 px-2.5 py-1 font-mono text-xs text-white focus:border-hazard focus:outline-none"
+                    className="min-w-0 flex-1 rounded-lg border border-white/20 bg-slate-950 px-3 py-2 font-mono text-xs text-white [color-scheme:dark] focus:border-hazard focus:outline-none"
                   />
-                  <Button size="small" variant="secondary" onClick={submitCustomProlongTime}>
+                  <Button size="small" className="shrink-0 px-4" variant="secondary" onClick={submitCustomProlongTime}>
                     Prolong
                   </Button>
                 </div>
@@ -396,8 +398,8 @@ export function GamePausePanel({
                     {prolongTimeError}
                   </p>
                 )}
-                <div className="flex flex-col items-center gap-1">
-                  <Button size="small" disabled={!canResumeEarly} onClick={onResumeEarly}>
+                <div className="flex flex-col items-center gap-1.5 border-t border-white/10 pt-3">
+                  <Button className="w-full" size="small" disabled={!canResumeEarly} onClick={onResumeEarly}>
                     Resume Early
                   </Button>
                   <span className="text-[11px] text-text-muted">

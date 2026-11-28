@@ -47,6 +47,7 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     return saved && saved.hostPlayerId !== saved.playerId ? (saved as JoinedRoom) : null;
   });
   const [soloRoom, setSoloRoom] = useState<JoinedRoom | null>(null);
+  const [resumableRoom, setResumableRoom] = useState<ActiveRoom | null>(null);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isStartingSolo, setIsStartingSolo] = useState(false);
   const [roomError, setRoomError] = useState('');
@@ -58,21 +59,23 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   const previousPathname = useRef(pathname);
 
   const activeRoom: ActiveRoom | null = soloRoom || hostRoom || joinedRoom;
-  const rejoinRoom: ActiveRoom | null = activeRoom?.status === 'STARTED' ? activeRoom : null;
+  const rejoinRoom: ActiveRoom | null = resumableRoom ?? (activeRoom?.status === 'STARTED' ? activeRoom : null);
 
   // Keep localStorage in sync for started games so a browser refresh/reopen can reconnect.
   useEffect(() => {
-    if (!activeRoom || activeRoom.status !== 'STARTED') return;
+    const startedRoom = activeRoom?.status === 'STARTED' ? activeRoom : resumableRoom;
+    if (!startedRoom || startedRoom.status !== 'STARTED') return;
     try {
-      localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, JSON.stringify(activeRoom));
+      localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, JSON.stringify(startedRoom));
     } catch {
       // Ignore storage quota errors; in-memory state still works.
     }
-  }, [activeRoom]);
+  }, [activeRoom, resumableRoom]);
 
   const clearRooms = useCallback(() => {
     localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
     hasAutoReopened.current = false;
+    setResumableRoom(null);
     setHostRoom(null);
     setJoinedRoom(null);
     setSoloRoom(null);
@@ -150,17 +153,31 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   }
 
   function hostBattle() {
+    if (hostRoom?.status === 'STARTED') {
+      setResumableRoom(hostRoom);
+      setHostRoom(null);
+    }
     navigate('/host-battle');
   }
 
+  function joinBattle() {
+    if (joinedRoom?.status === 'STARTED') {
+      setResumableRoom(joinedRoom);
+      setJoinedRoom(null);
+    }
+    navigate('/join-battle');
+  }
+
   async function createHostRoom(maxPlayers: number) {
-    if (!username || creatingRoom.current || hostRoom) return;
+    if (!username || creatingRoom.current || hostRoom?.status === 'WAITING') return;
 
     creatingRoom.current = true;
     setIsCreatingRoom(true);
     setRoomError('');
     try {
       hasAutoReopened.current = true;
+      setSoloRoom(null);
+      setJoinedRoom(null);
       setHostRoom(await createRoom(username, false, maxPlayers));
     } catch {
       setRoomError('Could not create a room. Please try again.');
@@ -178,13 +195,35 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   /** Leaves the game screen without stopping the match on the server so the player can rejoin later. */
   function stepAwayToMenu() {
     hasAutoReopened.current = true;
+    if (activeRoom?.status === 'STARTED') {
+      setResumableRoom(activeRoom);
+      setHostRoom(null);
+      setJoinedRoom(null);
+      setSoloRoom(null);
+    }
     navigate('/main-menu');
   }
 
   function rejoinActiveGame() {
     if (!rejoinRoom) return;
     hasAutoReopened.current = true;
+    if (!activeRoom || activeRoom.gameId !== rejoinRoom.gameId) {
+      const isHost = rejoinRoom.hostPlayerId === rejoinRoom.playerId;
+      setSoloRoom(null);
+      setHostRoom(isHost ? rejoinRoom : null);
+      setJoinedRoom(isHost ? null : rejoinRoom);
+    }
+    setResumableRoom(null);
     navigate('/game');
+  }
+
+  /** Permanently leaves/ends an ongoing match from the main menu. */
+  async function quitActiveGame() {
+    const target = rejoinRoom ?? activeRoom;
+    if (target) {
+      await leaveRoom(target).catch(() => {});
+    }
+    clearRooms();
   }
 
   async function leaveActiveRoom() {
@@ -197,6 +236,7 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   function joinPublicRoom(room: JoinedRoom) {
     const isHost = room.hostPlayerId === room.playerId;
     hasAutoReopened.current = true;
+    setResumableRoom(null);
     setSoloRoom(null);
     setHostRoom(isHost ? room : null);
     setJoinedRoom(isHost ? null : room);
@@ -216,10 +256,12 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     setJoinedRoom,
     startSoloGame,
     hostBattle,
+    joinBattle,
     createHostRoom,
     returnToMenu,
     stepAwayToMenu,
     rejoinActiveGame,
+    quitActiveGame,
     leaveActiveRoom,
     joinPublicRoom,
   };

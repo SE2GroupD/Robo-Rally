@@ -789,11 +789,12 @@ it('steps away to menu without calling leaveRoom during an ongoing or paused gam
   expect(onStepAway).toHaveBeenCalledTimes(1);
   expect(leaveRoom).not.toHaveBeenCalled();
 
-  const headerLeaveBtn = screen.getByRole('button', { name: 'Leave Room' });
-  expect(headerLeaveBtn).toBeEnabled();
-  await user.click(headerLeaveBtn);
+  const headerBackBtn = screen.getByRole('button', { name: 'Back to Menu' });
+  expect(headerBackBtn).toBeEnabled();
+  await user.click(headerBackBtn);
   expect(onStepAway).toHaveBeenCalledTimes(2);
   expect(leaveRoom).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Leave Room' })).toBeDisabled();
 });
 
 it('hides the interactive ChoiceTimer and pending choice controls while the game is paused', async () => {

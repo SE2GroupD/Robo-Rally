@@ -17,6 +17,7 @@ interface MainMenuPageProps {
   /** Shown when the player stepped away from an ongoing match and can jump back in. */
   rejoinRoomCode?: string;
   onRejoinGame?: () => void;
+  onQuitGame?: () => void;
   /** A visitor who is not logged in cannot have a profile. */
   isGuest?: boolean;
   /** The picture that stands for the player (avatar, else favourite robot), shown in the profile circle. */
@@ -35,6 +36,7 @@ export function MainMenuPage({
   onProfile,
   rejoinRoomCode,
   onRejoinGame,
+  onQuitGame,
   isGuest = false,
   pictureSrc,
   username,
@@ -58,9 +60,16 @@ export function MainMenuPage({
     >
       <div className="flex flex-col gap-3">
         {onRejoinGame && (
-          <Button className="w-full" onClick={onRejoinGame} size="large">
-            {rejoinRoomCode ? `Rejoin Ongoing Game (${rejoinRoomCode})` : 'Rejoin Ongoing Game'}
-          </Button>
+          <div className="flex gap-2">
+            <Button className="flex-1" onClick={onRejoinGame} size="large">
+              {rejoinRoomCode ? `Rejoin Ongoing Game (${rejoinRoomCode})` : 'Rejoin Ongoing Game'}
+            </Button>
+            {onQuitGame && (
+              <Button onClick={onQuitGame} size="large" variant="secondary">
+                Quit
+              </Button>
+            )}
+          </div>
         )}
 
         <Button className="w-full" onClick={onStartGame} size="large" variant={onRejoinGame ? 'secondary' : 'primary'}>

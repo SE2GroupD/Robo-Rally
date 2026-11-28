@@ -146,12 +146,13 @@ function App() {
               <MainMenuPage
                 onStartGame={roomManager.startSoloGame}
                 onHostBattle={roomManager.hostBattle}
-                onJoinBattle={() => navigate('/join-battle')}
+                onJoinBattle={roomManager.joinBattle}
                 onMatchHistory={() => navigate('/history')}
                 onCreateMap={() => navigate('/create-map')}
                 onProfile={() => navigate('/profile')}
                 rejoinRoomCode={roomManager.rejoinRoom?.roomCode}
                 onRejoinGame={roomManager.rejoinRoom ? roomManager.rejoinActiveGame : undefined}
+                onQuitGame={roomManager.rejoinRoom ? () => void roomManager.quitActiveGame() : undefined}
                 pictureSrc={profilePictureSrc}
                 onChangePassword={() => navigate('/change-password')}
                 onLogout={handleLogout}

@@ -240,7 +240,8 @@ describe('application navigation', () => {
     );
     await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('1,1'), { timeout: 3000 });
 
-    await user.click(screen.getByRole('button', { name: 'Leave Room' }));
+    // Back to Menu steps away without stopping the match, then Rejoin returns to the game.
+    await user.click(screen.getByRole('button', { name: 'Back to Menu' }));
     await expectPath('/main-menu');
     expect(mockFetch).not.toHaveBeenCalledWith(
       expect.stringContaining('/games/real-room/leave'),
@@ -248,6 +249,15 @@ describe('application navigation', () => {
     );
     await user.click(await screen.findByRole('button', { name: 'Rejoin Ongoing Game (ABC234)' }));
     await expectPath('/game');
+
+    // Leave Room permanently quits the match.
+    await user.click(await screen.findByRole('button', { name: 'Leave Room' }));
+    await expectPath('/main-menu');
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/games/real-room/leave'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(screen.queryByRole('button', { name: /Rejoin Ongoing Game/ })).not.toBeInTheDocument();
   });
 });
 
@@ -371,13 +381,22 @@ describe('room routes after the navigation merge', () => {
     await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('1,1'), { timeout: 3000 });
 
     expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/game/real-room/snapshot'), expect.anything());
-    await user.click(screen.getByRole('button', { name: 'Leave Room' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Menu' }));
     await expectPath('/main-menu');
     expect(mockFetch).not.toHaveBeenCalledWith(
       expect.stringContaining('/games/real-room/leave'),
       expect.objectContaining({ method: 'POST' }),
     );
     expect(await screen.findByRole('button', { name: 'Rejoin Ongoing Game (ABC234)' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Quit' }));
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/games/real-room/leave'),
+        expect.objectContaining({ method: 'POST' }),
+      ),
+    );
+    expect(screen.queryByRole('button', { name: /Rejoin Ongoing Game/ })).not.toBeInTheDocument();
   }, 15000);
 
   it('joins through the new route and returns to the menu after leaving', async () => {

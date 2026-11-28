@@ -329,23 +329,39 @@ describe('useRoomManager', () => {
     expect(navigate).toHaveBeenLastCalledWith('/host-battle');
   });
 
-  it('keeps an ongoing started game alive when stepping away to menu or navigating back, and allows rejoining', () => {
+  it('keeps an ongoing started game alive when stepping away, allows hosting a new room, rejoining, or quitting', async () => {
     const startedHost: JoinedRoom = { ...room, status: 'STARTED' };
     const { result, navigate, rerender } = manager('Ada', '/game');
 
     act(() => result.current.joinPublicRoom(startedHost));
     expect(result.current.rejoinRoom).toEqual(startedHost);
 
-    // Stepping away to menu does NOT call leaveRoom and keeps rejoinRoom intact.
+    // Stepping away to menu does NOT call leaveRoom and moves the started room into rejoinRoom so Host/Join stay clean.
     act(() => result.current.stepAwayToMenu());
     rerender({ pathname: '/main-menu' });
     expect(leaveRoom).not.toHaveBeenCalled();
-    expect(result.current.activeRoom).toEqual(startedHost);
+    expect(result.current.hostRoom).toBeNull();
     expect(result.current.rejoinRoom).toEqual(startedHost);
     expect(navigate).toHaveBeenLastCalledWith('/main-menu');
 
-    // Rejoining returns to /game.
+    // Rejoining restores activeRoom and returns to /game.
     act(() => result.current.rejoinActiveGame());
+    expect(result.current.activeRoom).toEqual(startedHost);
     expect(navigate).toHaveBeenLastCalledWith('/game');
+
+    // Quitting explicitly leaves the started room and clears state.
+    vi.mocked(leaveRoom).mockResolvedValueOnce(undefined);
+    await act(() => result.current.quitActiveGame());
+    expect(leaveRoom).toHaveBeenCalledWith(startedHost);
+    expect(result.current.activeRoom).toBeNull();
+    expect(result.current.rejoinRoom).toBeNull();
+
+    // Stepping away from a started game still allows creating a new hosted lobby.
+    act(() => result.current.joinPublicRoom(startedHost));
+    act(() => result.current.stepAwayToMenu());
+    vi.mocked(createRoom).mockResolvedValueOnce(created);
+    await act(() => result.current.createHostRoom(6));
+    expect(createRoom).toHaveBeenCalledWith('Ada', false, 6);
+    expect(result.current.hostRoom).toEqual(created);
   });
 });

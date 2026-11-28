@@ -337,22 +337,38 @@ function ActiveGame({
             </Button>
           )}
           {state && !raceOver && !replayOnlyState && (
-            <Button
-              size="small"
-              className="shrink-0"
-              variant="secondary"
+            <button
+              type="button"
+              aria-label="Pause Game"
+              title="Pause Game"
               disabled={busy || !canRequestPause}
               onClick={() => setRequestingPause(true)}
+              className={cn(
+                'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg ring-1 transition-[translate,background-color,color] duration-150 hover:-translate-y-0.5 motion-reduce:transition-none',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
+                'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0',
+                pauseState?.status === 'OPEN' || isGamePaused
+                  ? 'bg-hazard/15 text-hazard ring-hazard/50'
+                  : 'bg-white/[0.04] text-metal ring-white/10 hover:text-metal-light',
+              )}
             >
-              Pause Game
-            </Button>
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+            </button>
           )}
           <SoundToggle />
+          {!replayOnlyState && !raceOver && onStepAway && (
+            <Button size="small" className="shrink-0" disabled={busy} onClick={onStepAway} variant="secondary">
+              Back to Menu
+            </Button>
+          )}
           <Button
             size="small"
             className="shrink-0"
-            disabled={busy || (!onStepAway && isGamePaused)}
-            onClick={replayOnlyState ? onLeft : !raceOver && onStepAway ? onStepAway : leaveWithReplay}
+            disabled={busy || isGamePaused}
+            onClick={replayOnlyState ? onLeft : leaveWithReplay}
             variant="secondary"
           >
             {replayOnlyState ? 'Back to Menu' : 'Leave Room'}
