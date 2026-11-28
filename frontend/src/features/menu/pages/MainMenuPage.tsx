@@ -12,6 +12,7 @@ interface MainMenuPageProps {
   onHostBattle: () => void;
   onJoinBattle: () => void;
   onMatchHistory: () => void;
+  onCreateMap?: () => void;
   onProfile: () => void;
   /** Shown when the player stepped away from an ongoing match and can jump back in. */
   rejoinRoomCode?: string;
@@ -30,6 +31,7 @@ export function MainMenuPage({
   onHostBattle,
   onJoinBattle,
   onMatchHistory,
+  onCreateMap,
   onProfile,
   rejoinRoomCode,
   onRejoinGame,
@@ -75,6 +77,10 @@ export function MainMenuPage({
 
         <Button className="w-full" onClick={onMatchHistory} size="large" variant="secondary">
           Match History
+        </Button>
+
+        <Button className="w-full" onClick={onCreateMap} size="large" variant="secondary">
+          Create Map
         </Button>
       </div>
     </MenuScreen>

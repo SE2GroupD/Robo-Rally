@@ -10,6 +10,7 @@ function renderMenu(
     onProfile?: () => void;
     onLogout?: () => void;
     onChangePassword?: () => void;
+    onCreateMap?: () => void;
     onDeleteAccount?: () => void;
   } = {},
 ) {
@@ -26,6 +27,7 @@ function renderMenu(
       onHostBattle={vi.fn()}
       onJoinBattle={vi.fn()}
       onMatchHistory={vi.fn()}
+      onCreateMap={props.onCreateMap}
       onProfile={onProfile}
     />,
   );
@@ -33,6 +35,13 @@ function renderMenu(
 }
 
 describe('MainMenuPage profile menu', () => {
+  it('opens the personal map creator', async () => {
+    const onCreateMap = vi.fn();
+    renderMenu({ onCreateMap });
+    await userEvent.click(screen.getByRole('button', { name: 'Create Map' }));
+    expect(onCreateMap).toHaveBeenCalledOnce();
+  });
+
   it('opens my profile through Edit Profile in the profile menu', async () => {
     const onProfile = renderMenu();
 

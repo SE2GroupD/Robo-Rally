@@ -102,9 +102,10 @@ export async function fetchBoardState(gameId: string, signal?: AbortSignal): Pro
   return response.json();
 }
 
-export async function fetchMaps(signal?: AbortSignal): Promise<MapLayoutData[]> {
+export async function fetchMaps(signal?: AbortSignal, gameId?: string): Promise<MapLayoutData[]> {
   const token = await getValidToken();
-  const response = await fetch(`${API_BASE_URL?.replace(/\/$/, '')}/maps`, {
+  const path = gameId ? `/games/${encodeURIComponent(gameId)}/maps` : '/maps';
+  const response = await fetch(`${API_BASE_URL?.replace(/\/$/, '')}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
   });

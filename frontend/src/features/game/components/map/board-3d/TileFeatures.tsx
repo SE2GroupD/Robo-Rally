@@ -23,6 +23,9 @@ import {
   beltMaterial,
   box,
   FLOOR_TOP,
+  LASER_HEIGHT,
+  LASER_MUZZLE_Z,
+  laserBarrelOffsets,
   glow,
   HAZARD,
   hazardStripes,
@@ -468,9 +471,6 @@ export function RebootToken({ direction }: NonNullable<TileData['rebootToken']>)
 
 const LENS_RED = '#ff3b30';
 
-/** Barrel positions across the emitter: one, two or three beams. */
-const BARRELS: Record<number, number[]> = { 1: [0], 2: [-0.09, 0.09], 3: [-0.12, 0, 0.12] };
-
 /**
  * A board laser: a housing bolted to the back edge of its tile with one barrel per beam, firing along
  * `direction`. The beam itself (LaserBeamFx) only shows while the replay fires it.
@@ -483,7 +483,7 @@ export function LaserEmitter({ direction, beams }: NonNullable<TileData['laser']
     const material = lens.current?.material as MeshStandardMaterial | undefined;
     if (material) material.emissiveIntensity = still ? 1.6 : 1.4 + Math.sin(clock.elapsedTime * 3) * 0.5;
   });
-  const barrels = BARRELS[Math.min(Math.max(beams, 1), 3)];
+  const barrels = laserBarrelOffsets(beams);
   // Local -z is the way the laser fires, so the housing sits on the +z (back) edge.
   return (
     <group name={`laser ${direction.toLowerCase()} x${beams}`} rotation-y={directionYaw(direction)}>
@@ -501,12 +501,12 @@ export function LaserEmitter({ direction, beams }: NonNullable<TileData['laser']
         castShadow
       />
       {barrels.map((x, index) => (
-        <group key={x} position={[x, FLOOR_TOP + 0.17, 0.3]}>
+        <group key={x} position={[x, LASER_HEIGHT, 0.3]}>
           <mesh rotation-x={Math.PI / 2} castShadow>
             <cylinderGeometry args={[0.045, 0.055, 0.14, 14]} />
             <meshStandardMaterial color="#1f242a" metalness={0.6} roughness={0.35} />
           </mesh>
-          <mesh ref={index === 0 ? lens : undefined} position-z={-0.075} rotation-x={Math.PI / 2}>
+          <mesh ref={index === 0 ? lens : undefined} position-z={LASER_MUZZLE_Z - 0.3} rotation-x={Math.PI / 2}>
             <cylinderGeometry args={[0.032, 0.032, 0.02, 14]} />
             <meshStandardMaterial color={LENS_RED} emissive={LENS_RED} emissiveIntensity={1.6} />
           </mesh>

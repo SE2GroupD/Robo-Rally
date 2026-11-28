@@ -393,6 +393,7 @@ describe('Reboot tokens, lasers and falling robots', () => {
     expect(find<Group>('reboot token east').rotation.y).toBeCloseTo(directionYaw('EAST'));
     const laser = find<Group>('laser south x2');
     expect(laser.rotation.y).toBeCloseTo(directionYaw('SOUTH'));
+    expect(find<Group>('static laser beam south').children.map((ray) => ray.position.x)).toEqual([-0.09, 0.09]);
     expect(
       renderer.scene.findAll((node) => node.type === 'Mesh' && (node.instance as Mesh).geometry.type === 'CylinderGeometry')
         .length,
@@ -403,6 +404,7 @@ describe('Reboot tokens, lasers and falling robots', () => {
   it('shoots a beam out of the laser, flashes where it ends and lets it fade', async () => {
     const { renderer, frames, rerender, find } = await renderScene({ board: course, robots: [], beams: [beam], beamKey: 'r1' });
     const root = find<Group>('laser beam south').children[0];
+    expect(find<Group>('laser beam south').children.map((ray) => ray.position.x)).toEqual([-0.09, 0.09]);
     const core = root.children[0] as Mesh;
 
     await frames(1, 0.03);

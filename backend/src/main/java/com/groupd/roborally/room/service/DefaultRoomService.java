@@ -412,6 +412,10 @@ public class DefaultRoomService implements RoomService {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can choose the map.");
             }
 
+            if (mapId != null && mapId.startsWith("custom-") && !mapLayoutService.canSelect(mapId, playerId)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Map not found.");
+            }
+
             var layout = mapLayoutService.getLayout(mapId);
             if (layout.mapId().equals(room.mapId())) {
                 return room;
