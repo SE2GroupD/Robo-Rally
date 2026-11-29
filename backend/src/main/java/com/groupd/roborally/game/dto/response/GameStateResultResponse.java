@@ -44,7 +44,8 @@ public record GameStateResultResponse(
         Map<String, Integer> registerCounts,
         String timedOutChoicePlayerId,
         CardType timedOutChoiceCard,
-        PauseStateResultResponse pauseState) {
+        PauseStateResultResponse pauseState,
+        java.time.Instant programmingDeadline) {
 
     public GameStateResultResponse {
         readyPlayers = Map.copyOf(readyPlayers);
@@ -84,7 +85,7 @@ public record GameStateResultResponse(
         this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
                 checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
                 pendingChoices, layout, antenna, revision, readyPlayers, registerCounts,
-                timedOutChoicePlayerId, timedOutChoiceCard, null);
+                timedOutChoicePlayerId, timedOutChoiceCard, null, null);
     }
 
     public GameStateResultResponse(
@@ -110,7 +111,7 @@ public record GameStateResultResponse(
             Map<String, Integer> registerCounts) {
         this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
                 checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
-                pendingChoices, layout, antenna, revision, readyPlayers, registerCounts, null, null, null);
+                pendingChoices, layout, antenna, revision, readyPlayers, registerCounts, null, null, null, null);
     }
 
     public GameStateResultResponse(
@@ -135,6 +136,6 @@ public record GameStateResultResponse(
             Map<String, Boolean> readyPlayers) {
         this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
                 checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
-                pendingChoices, layout, antenna, revision, readyPlayers, Map.of(), null, null, null);
+                pendingChoices, layout, antenna, revision, readyPlayers, Map.of(), null, null, null, null);
     }
 }

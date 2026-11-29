@@ -50,6 +50,22 @@ public final class GameEngine {
         if (session.haveAllPlayersSubmitted()) startRound(session);
     }
 
+    /** Completes all unfinished programs before starting activation. */
+    public void completeUnsubmittedPrograms(GameSession session) {
+        for (String playerId : session.getRobots().keySet()) {
+            PlayerMat mat = session.getPlayerMat(playerId);
+            if (mat.isLockedIn()) continue;
+            if (mat.getCurrentHand().isEmpty()) dealHand(session, playerId);
+            List<Card> draft = session.getProgramDraft(playerId);
+            List<Integer> autoIndexes = java.util.stream.IntStream.range(0, draft.size())
+                    .filter(i -> draft.get(i) == null).boxed().toList();
+            List<Card> completed = mat.completeProgramAtTimeout(draft);
+            session.setAutoProgram(playerId, Card.typesOf(completed), autoIndexes);
+            session.submitRegisters(playerId, completed);
+        }
+        if (session.haveAllPlayersSubmitted()) startRound(session);
+    }
+
     /** The player's pick for the Weasel or Sandbox Routine the round is waiting on. */
     public void chooseAction(GameSession session, String playerId, CardType choice) {
         RoundResolution round = session.getActiveRound();

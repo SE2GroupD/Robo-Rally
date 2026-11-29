@@ -152,6 +152,36 @@ public class PlayerMat {
         lockedIn = true;
     }
 
+    /** Locks a partial program at timeout, drawing empty registers from the deck in order. */
+    public List<Card> completeProgramAtTimeout(List<Card> registers) {
+        if (lockedIn || registers.size() != REGISTER_COUNT) {
+            throw new IllegalArgumentException("An unlocked five-register program is required.");
+        }
+        List<Card> unplayed = new ArrayList<>(currentHand);
+        int empty = 0;
+        for (Card card : registers) {
+            if (card == null) {
+                empty++;
+            } else if (!unplayed.remove(card)) {
+                throw new IllegalArgumentException("Selected card is not in the player's hand.");
+            }
+        }
+        if (drawPile.size() + discardPile.size() + unplayed.size() < empty) {
+            throw new IllegalStateException("Not enough cards to complete the program.");
+        }
+        discardPile.addAll(unplayed);
+        currentHand.clear();
+        List<Card> completed = new ArrayList<>(registers);
+        for (int i = 0; i < completed.size(); i++) {
+            if (completed.get(i) == null) completed.set(i, drawTopCard());
+        }
+        lockedRegisters = new ArrayList<>(completed);
+        java.util.Arrays.fill(settledRegisters, false);
+        replacementsPlayed.clear();
+        lockedIn = true;
+        return List.copyOf(completed);
+    }
+
     private void reshuffleDiscardIntoDraw() {
         drawPile.addAll(discardPile);
         discardPile.clear();

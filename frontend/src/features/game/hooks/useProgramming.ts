@@ -31,6 +31,7 @@ export function useProgramming(
 ) {
   const [selection, setSelection] = useState(emptySelection);
   const [isLockedIn, setIsLockedIn] = useState(false);
+  const [installedKey, setInstalledKey] = useState<string | null>(null);
   const operationKey = `${roomId}/${round}`;
   const [submission, setSubmission] = useState({ key: '', pending: false });
   const isSubmitting = submission.key === operationKey && submission.pending;
@@ -48,13 +49,18 @@ export function useProgramming(
       if (!active) return;
       setError('');
       setIsLockedIn(data.isLockedIn);
-      const newHand = Array.from({ length: 9 }, (_, index) => data.cards[index] ?? null);
+      const newHand: (CardType | null)[] = Array.from({ length: 9 }, (_, index) => data.cards[index] ?? null);
       const newRegisters = Array.from({ length: 5 }, (_, index) => {
-        const card = data.lockedRegisters[index];
-        // handIndex -1: locked cards can't be returned to the hand anyway
-        return card ? { card, handIndex: -1 } : null;
+        const card = data.isLockedIn ? data.lockedRegisters[index] : data.draftRegisters?.[index];
+        if (!card) return null;
+        if (data.isLockedIn) return { card, handIndex: -1 };
+        const handIndex = newHand.indexOf(card);
+        if (handIndex < 0) return null;
+        newHand[handIndex] = null;
+        return { card, handIndex };
       });
       setSelection({ hand: newHand, registers: newRegisters });
+      setInstalledKey(operationKey);
       setDrawPileCount(data.drawPileCount);
       setDiscardPileCount(data.discardPileCount);
     }
@@ -74,7 +80,7 @@ export function useProgramming(
     return () => {
       active = false;
     };
-  }, [roomId, round, recoveredKey]);
+  }, [roomId, round, recoveredKey, operationKey]);
 
   useEffect(() => {
     generation.current = operationKey;
@@ -86,8 +92,13 @@ export function useProgramming(
 
   const locked = isLockedIn || round === null || !enabled || (recovered !== undefined && recovered?.round !== round);
 
-  // The other players see how many registers are filled, never which cards.
-  useRegisterProgressReport(roomId, round, selection.registers.filter(Boolean).length, !locked);
+  // Draft cards are sent privately; other players only receive their count.
+  useRegisterProgressReport(
+    roomId,
+    round,
+    selection.registers.map((slot) => slot?.card ?? null),
+    !locked && installedKey === operationKey,
+  );
 
   const placeCardInRegister = (handIndex: number, targetIndex?: number) => {
     if (locked || submissionPending.current) return;
@@ -173,7 +184,8 @@ export function useProgramming(
     error,
     hand: selection.hand,
     registers: selection.registers.map((slot) => slot?.card ?? null),
-    isLockedIn: locked,
+    isLockedIn: isLockedIn && installedKey === operationKey,
+    isUnavailable: locked && !(isLockedIn && installedKey === operationKey),
     isSubmitting,
     drawPileCount,
     discardPileCount,

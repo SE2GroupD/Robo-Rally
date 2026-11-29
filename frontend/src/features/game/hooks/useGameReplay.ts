@@ -62,6 +62,7 @@ export function useGameReplay(state: BoardStateDto | null) {
   const animatedRound = useRef<number | null>(null);
   const animatedSteps = useRef(0);
   const replaying = useRef(false);
+  const skipReplay = useRef(false);
   const mounted = useRef(true);
   const latestState = useRef<BoardStateDto | null>(null);
 
@@ -74,7 +75,13 @@ export function useGameReplay(state: BoardStateDto | null) {
 
   useEffect(() => {
     latestState.current = state;
-    if (!state || replaying.current) return;
+    if (!state) return;
+    // Another player may have finished the animation and submitted the next
+    // program already. Do not keep this player watching while their time runs.
+    if (replaying.current) {
+      if (state.programmingDeadline) skipReplay.current = true;
+      return;
+    }
     const resolution = state.lastResolution;
 
     // First load (or page refresh): show the current state, don't replay history.
@@ -88,14 +95,16 @@ export function useGameReplay(state: BoardStateDto | null) {
 
     // A round stopped for a choice comes back with the same number and more steps.
     const resumed = resolution?.round === animatedRound.current && resolution.steps.length > animatedSteps.current;
-    if (resolution && (resolution.round > animatedRound.current || resumed)) {
+    if (resolution && (resolution.round > animatedRound.current || resumed) && !state.programmingDeadline) {
       const fromStep = resumed ? animatedSteps.current : 0;
       animatedRound.current = resolution.round;
       animatedSteps.current = resolution.steps.length;
       replaying.current = true;
+      skipReplay.current = false;
       setIsReplaying(true);
       void playUpdates(resolution, fromStep).finally(() => {
         replaying.current = false;
+        skipReplay.current = false;
         if (!mounted.current) return;
         setRobots(latestState.current?.robots ?? []); // settle on the server's final state
         setProgressState(latestState.current);
@@ -107,12 +116,18 @@ export function useGameReplay(state: BoardStateDto | null) {
       return;
     }
 
+    if (resolution && state.programmingDeadline) {
+      animatedRound.current = resolution.round;
+      animatedSteps.current = resolution.steps.length;
+    }
+
     setRobots(state.robots);
     setProgressState(state);
 
     // A choice can be answered on another client while this one is still animating.
     async function playUpdates(played: TurnResolutionDto, fromStep: number) {
       await replay(played, fromStep);
+      if (skipReplay.current) return;
       const next = latestState.current?.lastResolution;
       if (!mounted.current || !next) return;
       const sameRound = next.round === played.round;
@@ -133,7 +148,7 @@ export function useGameReplay(state: BoardStateDto | null) {
       await sleep(STEP_DELAY_MS);
 
       for (let index = fromStep; index < played.steps.length; index++) {
-        if (!mounted.current) return;
+        if (!mounted.current || skipReplay.current) return;
         const step = played.steps[index];
         if (step.registerNumber !== register && played.revealedRegisters) {
           register = step.registerNumber;
@@ -148,7 +163,7 @@ export function useGameReplay(state: BoardStateDto | null) {
           const damage = Object.fromEntries(phase.robots.flatMap((s) => (s.damageTaken ? [[s.playerId, s.damageTaken]] : [])));
           const rebooted = phase.robots.filter((s) => s.rebooted).map((s) => s.playerId);
           const beams = phase.beams ?? [];
-          if (!mounted.current) return;
+          if (!mounted.current || skipReplay.current) return;
           if (phase.phase === 'CARD') setCursor({ replay: played, register, stepsPlayed: index + 1 });
           setPlayback({
             registerNumber: step.registerNumber,
@@ -171,6 +186,7 @@ export function useGameReplay(state: BoardStateDto | null) {
           });
           const frames = Math.max(1, ...paths.map((p) => p.tiles.length));
           for (let frame = 0; frame < frames; frame++) {
+            if (!mounted.current || skipReplay.current) return;
             const moving = paths.some(({ step: s }) => {
               const previous = current.get(s.playerId) ?? s;
               return previous.x !== s.x || previous.y !== s.y || previous.direction !== s.direction;
@@ -180,7 +196,7 @@ export function useGameReplay(state: BoardStateDto | null) {
               const tile = tiles[Math.min(frame, tiles.length - 1)] ?? current.get(s.playerId) ?? { x: s.x, y: s.y };
               current.set(s.playerId, { playerId: s.playerId, x: tile.x, y: tile.y, direction: s.direction });
             }
-            if (!mounted.current) return;
+            if (!mounted.current || skipReplay.current) return;
             setRobots([...current.values()].map((r) => ({ ...r })));
             await sleep(STEP_DELAY_MS);
           }
@@ -188,9 +204,10 @@ export function useGameReplay(state: BoardStateDto | null) {
           const fallen = phase.robots.filter((s) => s.rebooted);
           if (fallen.length) {
             // The robot drops out of sight, then falls out of the sky onto its reboot token (or start space).
-            if (!mounted.current) return;
+            if (!mounted.current || skipReplay.current) return;
             setRobotFx(Object.fromEntries(fallen.map((s) => [s.playerId, 'falling' as const])));
             await sleep(FALL_MS);
+            if (!mounted.current || skipReplay.current) return;
             for (const s of fallen) current.set(s.playerId, { playerId: s.playerId, x: s.x, y: s.y, direction: s.direction });
             if (!mounted.current) return;
             setRobots([...current.values()].map((r) => ({ ...r })));

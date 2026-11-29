@@ -32,6 +32,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+it('does not show a locked program while waiting for the game to synchronize', () => {
+  render(<ProgrammingPhase roomId="room" round={1} synchronized={false} recoveredHand={null} />);
+  expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled();
+  expect(screen.getByText('Waiting for game state')).toBeInTheDocument();
+  expect(screen.queryByText('Program locked in')).not.toBeInTheDocument();
+});
+
 it('renders nine empty hand slots before fetching and fills only returned positions', async () => {
   let resolveHand!: (value: Awaited<ReturnType<typeof fetchPlayerHand>>) => void;
   vi.mocked(fetchPlayerHand).mockReturnValue(
@@ -237,7 +244,7 @@ it.each([0, 1, 4])('does not allow locking in %i cards', async (count) => {
 it('stays idle without a round and refetches the hand when the round changes', async () => {
   const { rerender } = render(<ProgrammingPhase roomId="room" round={null} />);
   expect(fetchPlayerHand).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Ready ✓' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled();
   rerender(<ProgrammingPhase roomId="room" round={1} />);
   await handSlot(1).findByRole('button');
   rerender(<ProgrammingPhase roomId="room" round={2} />);

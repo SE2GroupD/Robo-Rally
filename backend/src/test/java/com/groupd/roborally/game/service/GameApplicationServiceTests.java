@@ -173,16 +173,29 @@ class GameApplicationServiceTests {
     }
 
     @Test
-    void aProgramFilledInForAPlayerShowsFiveOfFiveAndSubmitted() {
+    void disconnectedPlayerWaitsForTheSharedProgrammingTimer() {
         startedWith("a", "b");
-        games.updateRegisterProgress(gameId, "a", 1, null);
-
+        games.getPlayerHand(gameId, "a");
+        SafeHands.replaceHand(sessionRepository.find(gameId).getPlayerMat("a"));
+        var draft = java.util.Arrays.asList(null, CardType.TURN_LEFT, null, null, null);
+        games.updateProgramDraft(gameId, "a", draft, 1);
         games.handleDisconnectedPlayerTimeout(gameId, "a");
+        assertTrue(games.getGameState(gameId, "b").lockedInPlayerIds().isEmpty());
+        assertNull(games.getGameState(gameId, "b").programmingDeadline());
+        assertEquals(draft, games.getRecoverySnapshot(gameId, "a").hand().draftRegisters());
 
-        GameStateResultResponse state = games.getGameState(gameId, "b");
-        assertEquals(5, state.registerCounts().get("a"));
-        assertEquals(0, state.registerCounts().get("b"));
-        assertEquals(List.of("a"), state.lockedInPlayerIds());
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+        var session = sessionRepository.find(gameId);
+        var deadline = session.getProgrammingDeadline();
+        games.handleDisconnectedPlayerTimeout(gameId, "a");
+        assertEquals(deadline, session.getProgrammingDeadline());
+        assertFalse(session.getPlayerMat("a").isLockedIn());
+
+        var expired = java.time.Instant.now().minusSeconds(1);
+        session.setProgrammingDeadline(expired);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireProgramming", gameId, session, 1, expired);
+        assertEquals(CardType.TURN_LEFT, games.getRecoverySnapshot(gameId, "a").hand().autoProgram().get(1));
+        assertEquals(List.of(0, 2, 3, 4), games.getRecoverySnapshot(gameId, "a").hand().autoRegisterIndexes());
     }
 
     @Test
@@ -261,6 +274,70 @@ class GameApplicationServiceTests {
         assertTrue(games.getGameState(gameId, "b").pendingChoices().isEmpty());
         assertThrows(IllegalStateException.class,
                 () -> games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, deadline.expiresAt()));
+    }
+
+    @Test
+    void programmingTimerStartsOnceAndEndsWhenEveryoneSubmits() {
+        startedWith("a", "b", "c");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        var deadline = games.getGameState(gameId, "b").programmingDeadline();
+        assertNotNull(deadline);
+        assertEquals(deadline, games.getRecoverySnapshot(gameId, "c").state().programmingDeadline());
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+        assertEquals(deadline, games.getGameState(gameId, "a").programmingDeadline());
+        games.submitPlayerRegisters(gameId, "c", programFromHand("c"));
+        assertNull(games.getGameState(gameId, "a").programmingDeadline());
+        assertEquals(2, games.getGameState(gameId, "a").round());
+    }
+
+    @Test
+    void programmingTimeoutKeepsPrivateDraftAndShowsAutomaticallyFilledSlots() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "b");
+        var mat = sessionRepository.find(gameId).getPlayerMat("b");
+        SafeHands.replaceHand(mat);
+        games.updateProgramDraft(gameId, "b", java.util.Arrays.asList(null, CardType.TURN_LEFT, null, CardType.TURN_RIGHT, null), 1);
+        assertEquals(2, games.getGameState(gameId, "a").registerCounts().get("b"));
+        assertEquals(java.util.Arrays.asList(null, CardType.TURN_LEFT, null, CardType.TURN_RIGHT, null),
+                games.getRecoverySnapshot(gameId, "b").hand().draftRegisters());
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        var session = sessionRepository.find(gameId);
+        var expired = java.time.Instant.now().minusSeconds(1);
+        session.setProgrammingDeadline(expired);
+        assertThrows(IllegalStateException.class, () -> games.updateProgramDraft(gameId, "b", java.util.Arrays.asList(null, null, null, null, null), 1));
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireProgramming", gameId, session, 1, expired);
+        var privateHand = games.getRecoverySnapshot(gameId, "b").hand();
+        assertEquals(List.of(0, 2, 4), privateHand.autoRegisterIndexes());
+        assertEquals(CardType.TURN_LEFT, privateHand.autoProgram().get(1));
+        assertEquals(CardType.TURN_RIGHT, privateHand.autoProgram().get(3));
+        assertTrue(games.getRecoverySnapshot(gameId, "a").hand().autoProgram().isEmpty());
+        assertNull(games.getGameState(gameId, "a").programmingDeadline());
+    }
+
+    @Test
+    void programmingTimeoutFillsAllFiveRegistersWhenPlayerPlacedNoCards() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "b");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        var session = sessionRepository.find(gameId);
+        var expired = java.time.Instant.now().minusSeconds(1);
+        session.setProgrammingDeadline(expired);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireProgramming", gameId, session, 1, expired);
+        var result = games.getRecoverySnapshot(gameId, "b").hand();
+        assertEquals(List.of(0, 1, 2, 3, 4), result.autoRegisterIndexes());
+        assertEquals(5, result.autoProgram().size());
+        assertNull(session.getProgrammingDeadline());
+    }
+
+    @Test
+    void privateDraftRejectsCardsNotInTheHandAndTooManyCopies() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "a");
+        SafeHands.replaceHand(sessionRepository.find(gameId).getPlayerMat("a"));
+        assertThrows(IllegalArgumentException.class, () -> games.updateProgramDraft(gameId, "a",
+                java.util.Arrays.asList(CardType.MOVE_3, null, null, null, null), 1));
+        assertThrows(IllegalArgumentException.class, () -> games.updateProgramDraft(gameId, "a",
+                java.util.Arrays.asList(CardType.U_TURN, CardType.U_TURN, null, null, null), 1));
     }
 
     @BeforeEach
