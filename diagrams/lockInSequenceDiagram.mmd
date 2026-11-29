@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant UI as Browser
+    participant Sec as SecurityConfig + GameController
+    participant App as GameApplicationService
+    participant Coord as RoomCoordinator (Lock)
+    participant Eng as GameEngine
+    participant Pub as StompGameEventPublisher
+
+    UI->>Sec: POST /api/game/{roomId}/registers (5 card types + expectedRound + JWT)
+    Sec->>App: submitPlayerRegisters(roomId, jwt.sub, submission)
+    App->>Coord: execute(gameId, ...) — acquire per-room ReentrantLock
+    Coord->>Eng: submitRegisters(session, playerId, cards)
+    Note over Eng: Verify cards in hand, lock in.<br/>If last player → resolve round!
+    App->>App: Save snapshot (if round ended) & advance revision
+    App->>Coord: publishAfterSuccess(...) — queued until lock release
+    Note over Coord: Per-room lock released
+    Coord->>Pub: publishGameState(snapshot)
+    Pub-->>UI: Broadcast /topic/game/{roomId}/state-update
+    Sec-->>UI: 200 OK ("Registers locked in successfully.")
