@@ -291,8 +291,8 @@ class GameSnapshotAndPresenceTests {
 
         assertEquals(List.of("p2"), presence.getDisconnectedPlayers(gameId));
         assertTrue(service.getGameState(gameId, "p1").disconnectedPlayerIds().contains("p2"));
-        assertTrue(service.getGameState(gameId, "p1").lockedInPlayerIds().contains("p2"),
-                "Disconnected player's registers must be auto-filled from top of deck on timeout");
+        assertFalse(service.getGameState(gameId, "p1").lockedInPlayerIds().contains("p2"),
+                "Disconnecting must not submit a program before the shared timer starts");
 
         // When p2 contacts the server again, the disconnected mark disappears.
         presence.recordActivity(gameId, "p2");

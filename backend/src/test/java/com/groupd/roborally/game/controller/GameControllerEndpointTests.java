@@ -98,7 +98,7 @@ class GameControllerEndpointTests {
                                 roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), List.of(), 2, null,
                                 false, null, List.of(), List.of(), null,
                                 new AntennaResultResponse(0, 4, Direction.EAST), 1L, java.util.Map.of(),
-                                java.util.Map.of("player-1", 3), null, null));
+                                java.util.Map.of("player-1", 3), null, null, null, null));
 
                 mvc.perform(get("/api/game/" + roomId + "/state"))
                                 .andExpect(status().isOk())
@@ -108,6 +108,16 @@ class GameControllerEndpointTests {
                                 .andExpect(jsonPath("$.antenna.y").value(4))
                                 .andExpect(jsonPath("$.antenna.facing").value("EAST"))
                                 .andExpect(jsonPath("$.registerCounts['player-1']").value(3));
+        }
+
+        @Test
+        void savesDraftOnlyForTheAuthenticatedPlayer() throws Exception {
+                mvc.perform(put("/api/game/" + roomId + "/program-draft")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"registers\":[null,\"MOVE_1\",null,null,\"TURN_LEFT\"],\"expectedRound\":2}"))
+                                .andExpect(status().isNoContent());
+                verify(service).updateProgramDraft(roomId, "player-1",
+                                java.util.Arrays.asList(null, CardType.MOVE_1, null, null, CardType.TURN_LEFT), 2);
         }
 
         @Test

@@ -26,6 +26,8 @@ public interface GameService {
      */
     void updateRegisterProgress(UUID gameId, String playerId, int filledRegisters, Integer expectedRound);
 
+    void updateProgramDraft(UUID gameId, String playerId, java.util.List<CardType> registers, Integer expectedRound);
+
     /** The player's pick for the interactive card the round is waiting on. */
     void chooseAction(UUID gameId, String playerId, CardType choice);
 

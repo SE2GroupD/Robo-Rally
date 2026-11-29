@@ -32,10 +32,14 @@ public class GameSession {
     private final Map<String, Boolean> readyPlayers = new HashMap<>();
     /** How many registers each player has filled while programming. Only the number is kept, never the cards. */
     private final Map<String, Integer> registerProgress = new HashMap<>();
+    private final Map<String, List<Card>> programDrafts = new HashMap<>();
     private int round = 1;
     private long revision = 1;
     private RoundReplay lastResolution;
     private final List<RoundReplay> replayHistory = new java.util.ArrayList<>();
+    private final Map<String, List<CardType>> autoPrograms = new HashMap<>();
+    private final Map<String, List<Integer>> autoRegisterIndexes = new HashMap<>();
+    private final Map<String, Integer> autoProgramRounds = new HashMap<>();
     private InteractiveChoiceDeadline choiceDeadline;
     private String timedOutChoicePlayerId;
     private CardType timedOutChoiceCard;
@@ -86,6 +90,24 @@ public class GameSession {
     public Map<String, Boolean> getReadyPlayers() { return Map.copyOf(readyPlayers); }
     public RoundReplay getLastResolution() { return lastResolution; }
     public List<RoundReplay> getReplayHistory() { return List.copyOf(replayHistory); }
+    public java.time.Instant getProgrammingDeadline() { return programmingTimerDeadline; }
+    public void setProgrammingDeadline(java.time.Instant deadline) {
+        programmingTimerDeadline = deadline;
+        frozenProgrammingTimerRemainingMs = null;
+    }
+    public void setAutoProgram(String playerId, List<CardType> registers, List<Integer> indexes) {
+        autoPrograms.put(playerId, List.copyOf(registers));
+        autoRegisterIndexes.put(playerId, List.copyOf(indexes));
+        autoProgramRounds.put(playerId, round);
+    }
+    public List<CardType> getAutoProgram(String playerId) { return autoPrograms.getOrDefault(playerId, List.of()); }
+    public List<Integer> getAutoRegisterIndexes(String playerId) { return autoRegisterIndexes.getOrDefault(playerId, List.of()); }
+    public Integer getAutoProgramRound(String playerId) { return autoProgramRounds.get(playerId); }
+    public void clearAutoProgram(String playerId) {
+        autoPrograms.remove(playerId);
+        autoRegisterIndexes.remove(playerId);
+        autoProgramRounds.remove(playerId);
+    }
     public InteractiveChoiceDeadline getChoiceDeadline() { return choiceDeadline; }
     public void setChoiceDeadline(InteractiveChoiceDeadline deadline) { choiceDeadline = deadline; }
     public String getTimedOutChoicePlayerId() { return timedOutChoicePlayerId; }
@@ -112,6 +134,7 @@ public class GameSession {
     /** Ends the race without a winner because fewer than 2 players are left. */
     public void stop() {
         stopped = true;
+        setProgrammingDeadline(null);
         activeRound = null;
     }
 
@@ -184,7 +207,32 @@ public class GameSession {
             throw new IllegalStateException("Player " + playerId + " has no robot in this session.");
         }
         submittedRegisters.put(playerId, List.copyOf(registers));
+        programDrafts.remove(playerId);
         registerProgress.remove(playerId);
+    }
+
+    /** Stores a player's private, validated five-slot programming draft. */
+    public void setProgramDraft(String playerId, List<Card> registers) {
+        PlayerMat mat = getPlayerMat(playerId);
+        if (mat.isLockedIn() || activeRound != null || isOver()) {
+            throw new IllegalStateException("Programming is closed right now.");
+        }
+        if (registers == null || registers.size() != PlayerMat.REGISTER_COUNT) {
+            throw new IllegalArgumentException("A draft must have exactly five slots.");
+        }
+        List<Card> available = new java.util.ArrayList<>(mat.getCurrentHand());
+        for (Card card : registers) {
+            if (card != null && !available.remove(card)) {
+                throw new IllegalArgumentException("A selected card is not in the player's hand.");
+            }
+        }
+        programDrafts.put(playerId, Collections.unmodifiableList(new java.util.ArrayList<>(registers)));
+        setRegisterProgress(playerId, (int) registers.stream().filter(java.util.Objects::nonNull).count());
+    }
+
+    public List<Card> getProgramDraft(String playerId) {
+        getPlayerMat(playerId);
+        return programDrafts.getOrDefault(playerId, Collections.nCopies(PlayerMat.REGISTER_COUNT, null));
     }
 
     /**
@@ -287,6 +335,7 @@ public class GameSession {
      * Registers start resolving; the replay so far is shown until the round ends.
      */
     public void startResolution(RoundResolution round, RoundReplay resolutionSoFar) {
+        setProgrammingDeadline(null);
         activeRound = round;
         lastResolution = resolutionSoFar;
     }
@@ -297,6 +346,7 @@ public class GameSession {
     }
 
     public void finishRound(RoundReplay resolution) {
+        setProgrammingDeadline(null);
         activeRound = null;
         readyPlayers.clear();
         lastResolution = resolution;
@@ -304,6 +354,7 @@ public class GameSession {
         submittedRegisters.clear();
         registerProgress.clear();
         pauseState = null;
+        programDrafts.clear();
         round++;
     }
 

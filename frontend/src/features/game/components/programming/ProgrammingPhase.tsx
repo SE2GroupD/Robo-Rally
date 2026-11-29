@@ -47,6 +47,7 @@ export function ProgrammingPhase({
     drawPileCount,
     discardPileCount,
     isLockedIn,
+    isUnavailable,
     isSubmitting,
     placeCardInRegister,
     returnCardToHand,
@@ -56,7 +57,7 @@ export function ProgrammingPhase({
     error,
   } = useProgramming(roomId, completed ? null : round, recoveredHand, synchronized, onSettled);
 
-  const isDisabled = completed || isLockedIn || isSubmitting;
+  const isDisabled = completed || isLockedIn || isUnavailable || isSubmitting;
   const selectedCount = registers.filter(Boolean).length;
   const canMove = !isDisabled && !pendingAction && selectedCount > 0;
   const canReplace = canMove && hand.some(Boolean);
@@ -243,6 +244,7 @@ export function ProgrammingPhase({
               selectedCount={selectedCount}
               isSubmitting={isSubmitting}
               isLockedIn={isLockedIn}
+              isUnavailable={isUnavailable}
             />
           </section>
           {pendingAction ?? (

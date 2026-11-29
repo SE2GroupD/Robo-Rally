@@ -4,10 +4,11 @@ import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
 import { useState } from 'react';
 import type * as GameApi from '../../features/game/api/gameApi';
 import type * as RoomApi from '../../features/game/api/roomApi';
-import { act, render, screen, waitFor, cleanup, within } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomSession } from '../../features/game/components/room/RoomSession';
+import { useRoomSession } from '../../features/game/hooks/useRoomSession';
 import { fetchBoardState } from '../../features/game/api/gameApi';
 import {
   fetchRoom,
@@ -109,7 +110,22 @@ afterEach(() => {
 });
 
 describe('room lifecycle', () => {
-  it('refreshes only when the server announces a change, even if a parent returns fresh room objects', async () => {
+  it('updates a guest start tile after a missed room notification', async () => {
+    vi.useFakeTimers();
+    const waiting = {
+      ...readyRoom,
+      players: readyRoom.players.map((player) => (player.playerId === 'guest-1' ? { ...player, startPosition: null } : player)),
+    };
+    vi.mocked(fetchRoom).mockResolvedValueOnce(waiting).mockResolvedValue(readyRoom);
+    const { result } = renderHook(() => useRoomSession({ initialRoom: waiting, onLeft: vi.fn() }));
+    await act(async () => {});
+    expect(result.current.room.players[1].startPosition).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(result.current.room.players[1].startPosition).toEqual({ x: 0, y: 2 });
+  });
+  it('periodically reconciles the room and responds to updates without starting duplicate polling', async () => {
     vi.useFakeTimers();
 
     vi.mocked(fetchRoom).mockImplementation(async () => {
@@ -133,17 +149,17 @@ describe('room lifecycle', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10000);
     });
-    expect(fetchRoom).toHaveBeenCalledTimes(1);
+    expect(fetchRoom).toHaveBeenCalledTimes(3);
 
     await act(async () => roomSocket.announceRoomUpdate());
-    expect(fetchRoom).toHaveBeenCalledTimes(2);
+    expect(fetchRoom).toHaveBeenCalledTimes(4);
 
-    const signal = vi.mocked(fetchRoom).mock.calls[1][1];
+    const signal = vi.mocked(fetchRoom).mock.calls[3][1];
     unmount();
     expect(signal?.aborted).toBe(true);
 
     await act(async () => roomSocket.announceRoomUpdate());
-    expect(fetchRoom).toHaveBeenCalledTimes(2);
+    expect(fetchRoom).toHaveBeenCalledTimes(4);
   });
 
   it('gives the host a Game settings panel to turn the Worm and Trojan Horse on, both off by default', async () => {

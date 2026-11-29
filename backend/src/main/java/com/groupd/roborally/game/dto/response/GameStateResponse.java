@@ -44,7 +44,8 @@ public record GameStateResponse(
                 Map<String, Integer> registerCounts,
                 String timedOutChoicePlayerId,
                 CardType timedOutChoiceCard,
-                @JsonInclude(JsonInclude.Include.NON_NULL) PauseStateResponse pauseState) {
+                @JsonInclude(JsonInclude.Include.NON_NULL) PauseStateResponse pauseState,
+                java.time.Instant programmingDeadline) {
 
         public GameStateResponse(
                         UUID gameId,
@@ -72,7 +73,7 @@ public record GameStateResponse(
                 this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
                                 checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
                                 pendingChoices, layout, antenna, revision, readyPlayers, registerCounts,
-                                timedOutChoicePlayerId, timedOutChoiceCard, null);
+                                timedOutChoicePlayerId, timedOutChoiceCard, null, null);
         }
 
         public GameStateResponse(
@@ -99,7 +100,7 @@ public record GameStateResponse(
                 this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
                                 checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
                                 pendingChoices, layout, antenna, revision, readyPlayers, registerCounts, null, null,
-                                null);
+                                null, null);
         }
 
         public GameStateResponse(
@@ -124,6 +125,6 @@ public record GameStateResponse(
                         Map<String, Boolean> readyPlayers) {
                 this(gameId, width, height, robots, tiles, round, lockedInPlayerIds, disconnectedPlayerIds,
                                 checkpointProgress, totalCheckpoints, winner, stopped, lastResolution, matchReplay,
-                                pendingChoices, layout, antenna, revision, readyPlayers, Map.of(), null, null, null);
+                                pendingChoices, layout, antenna, revision, readyPlayers, Map.of(), null, null, null, null);
         }
 }
