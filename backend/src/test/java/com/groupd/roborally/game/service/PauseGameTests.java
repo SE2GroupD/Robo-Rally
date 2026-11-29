@@ -184,13 +184,14 @@ class PauseGameTests {
 
         Instant t0 = Instant.now();
         Instant scheduled = t0.plus(Duration.ofMinutes(5));
-        session.startProgrammingTimer(Duration.ofSeconds(30), t0);
+        session.setProgrammingDeadline(t0.plusSeconds(30));
         session.startChoiceTimer(Duration.ofSeconds(20), t0);
 
         Instant t10 = t0.plusSeconds(10);
         session.requestPause("p1", Set.of(), t10, scheduled);
         session.castPauseVote("p2", true, Set.of(), t10);
         assertTrue(session.isPaused());
+        assertNull(session.getProgrammingDeadline());
 
         // Timers remain frozen during pause.
         assertEquals(20_000L, session.getProgrammingTimerRemainingMs(t10.plusSeconds(90)));
@@ -203,6 +204,7 @@ class PauseGameTests {
         verify(roomService).kickAbsentPlayer(gameId, "p3", KickReason.INACTIVE);
         verify(roomService, never()).deleteRoom(gameId);
         assertFalse(session.isPaused());
+        assertEquals(scheduled.plusSeconds(20), session.getProgrammingDeadline());
         assertEquals(PauseVoteStatus.RESUMED, session.getPauseState().getStatus());
         assertEquals(Set.of("p1", "p2"), session.getRobots().keySet());
 

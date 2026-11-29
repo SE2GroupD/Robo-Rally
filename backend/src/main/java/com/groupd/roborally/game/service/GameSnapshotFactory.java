@@ -26,10 +26,12 @@ public final class GameSnapshotFactory {
         }
 
         public static PlayerHandResultResponse createPlayerHandResult(String playerId, PlayerMat playerMat,
-                        List<Card> hand) {
+                        List<Card> hand, GameSession session) {
                 return new PlayerHandResultResponse(playerId, Card.typesOf(hand), playerMat.getDrawPileSize(),
                                 playerMat.getDiscardPileSize(),
-                                Card.typesOf(playerMat.getLockedRegisters()), playerMat.isLockedIn());
+                                Card.typesOf(playerMat.getLockedRegisters()), playerMat.isLockedIn(),
+                                session.getProgramDraft(playerId).stream().map(card -> card == null ? null : card.type()).toList(),
+                                session.getAutoProgram(playerId), session.getAutoRegisterIndexes(playerId), session.getAutoProgramRound(playerId));
         }
 
         public static GameStateResultResponse createGameStateResult(UUID gameId, GameSession session) {
@@ -70,7 +72,7 @@ public final class GameSnapshotFactory {
                                 session.getRegisterCounts(),
                                 session.getTimedOutChoicePlayerId(),
                                 session.getTimedOutChoiceCard(),
-                                getPauseStateResult(session));
+                                getPauseStateResult(session), session.getProgrammingDeadline());
         }
 
         private static PauseStateResultResponse getPauseStateResult(GameSession session) {

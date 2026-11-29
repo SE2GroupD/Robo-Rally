@@ -8,6 +8,7 @@ export function GameStoppedDialog({
   canReplay,
   onWatchReplay,
   onLeave,
+  onLeaveAnyway,
   variant = 'stopped',
   description,
 }: {
@@ -16,6 +17,7 @@ export function GameStoppedDialog({
   canReplay: boolean;
   onWatchReplay: () => void;
   onLeave: () => void;
+  onLeaveAnyway?: () => void;
   variant?: 'stopped' | 'replay-available';
   description?: string;
 }) {
@@ -74,6 +76,11 @@ export function GameStoppedDialog({
             Back to Menu
           </Button>
         </div>
+        {error && onLeaveAnyway && (
+          <Button variant="secondary" disabled={busy} onClick={onLeaveAnyway}>
+            Return to menu anyway
+          </Button>
+        )}
       </div>
     </dialog>
   );

@@ -152,6 +152,7 @@ export interface BoardStateDto {
   matchReplay?: TurnResolutionDto[];
   pendingChoices: PendingChoiceDto[];
   pauseState?: PauseStateDto | null;
+  programmingDeadline?: string | null;
   timedOutChoicePlayerId?: string | null;
   timedOutChoiceCard?: CardType | null;
 }

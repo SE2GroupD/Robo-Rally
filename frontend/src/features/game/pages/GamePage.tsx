@@ -11,6 +11,7 @@ import { prolongGamePause, requestGamePause, resumeGameEarly, submitPauseResumeR
 import { toTileData } from '../data/serverTiles';
 import { Map } from '../components/map/Map';
 import { ProgrammingPhase } from '../components/programming/ProgrammingPhase';
+import { AutoProgramNotice } from '../components/programming/AutoProgramNotice';
 import { RaceProgress } from '../components/gameplay/race-progress/RaceProgress';
 import { RoundStatus } from '../components/gameplay/RoundStatus';
 import { RoutineChoice } from '../components/gameplay/RoutineChoice';
@@ -19,7 +20,7 @@ import { GameHeading } from '../components/gameplay/GameHeading';
 import { GamePausePanel } from '../components/gameplay/GamePausePanel';
 import { PhaseTrack } from '../components/gameplay/PhaseTrack';
 import { SoundToggle } from '../components/gameplay/SoundToggle';
-import { ChoiceTimer } from '../components/gameplay/ChoiceTimer';
+import { ChoiceTimer, ChoiceTimeoutNotice } from '../components/gameplay/ChoiceTimer';
 import { useCheckpointBursts } from '../hooks/useCheckpointBursts';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
@@ -256,6 +257,7 @@ function ActiveGame({
             canReplay={matchReplay.frameCount > 0}
             onWatchReplay={matchReplay.start}
             onLeave={leave}
+            onLeaveAnyway={onLeft}
           />
         )}
         {replayOnlyState && !matchReplay.active && (
@@ -428,7 +430,6 @@ function ActiveGame({
             }}
           />
         )}
-        {state && !matchReplay.active && !isGamePaused && <ChoiceTimer state={state} />}
         <div
           className={cn(
             'grid min-h-0 min-w-0 flex-1 grid-cols-[184px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]',
@@ -512,20 +513,37 @@ function ActiveGame({
                 ))
               }
               board={
-                <Map
-                  layout={state.layout}
-                  width={state.width}
-                  height={state.height}
-                  tiles={state.tiles.map(toTileData)}
-                  robots={mapRobots}
-                  currentPlayerId={room.playerId}
-                  phase={displayPlayback?.phase}
-                  laserBeams={displayPlayback?.beams}
-                  beamKey={`${state.round}/${displayPlayback?.registerNumber}/${displayPlayback?.phase}/${matchReplay.active ? matchReplay.frameIndex : 'live'}`}
-                  onShown={onBoardShown}
-                  revealed={revealed}
-                  nextCheckpoint={displayProgress.find((entry) => entry.playerId === room.playerId)?.nextCheckpoint}
-                />
+                <>
+                  <Map
+                    layout={state.layout}
+                    width={state.width}
+                    height={state.height}
+                    tiles={state.tiles.map(toTileData)}
+                    robots={mapRobots}
+                    currentPlayerId={room.playerId}
+                    phase={displayPlayback?.phase}
+                    laserBeams={displayPlayback?.beams}
+                    beamKey={`${state.round}/${displayPlayback?.registerNumber}/${displayPlayback?.phase}/${matchReplay.active ? matchReplay.frameIndex : 'live'}`}
+                    onShown={onBoardShown}
+                    revealed={revealed}
+                    nextCheckpoint={displayProgress.find((entry) => entry.playerId === room.playerId)?.nextCheckpoint}
+                  />
+                  {!matchReplay.active && (
+                    <>
+                      {!isGamePaused && <ChoiceTimer state={state} programmingAvailable={!isReplaying} />}
+                      <div
+                        aria-label="Game notifications"
+                        className="absolute left-4 top-14 z-40 flex max-h-[calc(100%-4rem)] max-w-[calc(100%-2rem)] flex-col gap-3 overflow-y-auto"
+                      >
+                        <AutoProgramNotice hand={hand?.hand} />
+                        <ChoiceTimeoutNotice
+                          state={state}
+                          playerNames={Object.fromEntries(room.players.map((player) => [player.playerId, player.playerName]))}
+                        />
+                      </div>
+                    </>
+                  )}
+                </>
               }
             />
           ) : (

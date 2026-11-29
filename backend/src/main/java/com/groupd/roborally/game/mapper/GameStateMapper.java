@@ -19,11 +19,11 @@ public final class GameStateMapper {
     private GameStateMapper() {
     }
 
-    public static PlayerHandResponse mapToPlayerHandResponse(PlayerHandResultResponse view) {
-        return new PlayerHandResponse(view.playerId(), view.cards(), view.drawPileCount(),
-                view.discardPileCount(),
-                view.lockedRegisters(), view.isLockedIn());
-    }
+        public static PlayerHandResponse mapToPlayerHandResponse(PlayerHandResultResponse view) {
+                return new PlayerHandResponse(view.playerId(), view.cards(), view.drawPileCount(),
+                                view.discardPileCount(),
+                                view.lockedRegisters(), view.isLockedIn(), view.draftRegisters(), view.autoProgram(), view.autoRegisterIndexes(), view.autoProgramRound());
+        }
 
     public static GameStateResponse mapToGameStateResponse(GameStateResultResponse view) {
         return new GameStateResponse(view.gameId(), view.width(), view.height(),
@@ -40,7 +40,7 @@ public final class GameStateMapper {
                 view.layout(), view.antenna() == null ? null : new AntennaResponse(view.antenna().x(),
                         view.antenna().y(), view.antenna().facing()), view.revision(), view.readyPlayers(),
                 view.registerCounts(), view.timedOutChoicePlayerId(), view.timedOutChoiceCard(),
-                mapToPauseStateResponse(view.pauseState()));
+                mapToPauseStateResponse(view.pauseState()), view.programmingDeadline());
     }
 
     private static PauseStateResponse mapToPauseStateResponse(PauseStateResultResponse pause) {

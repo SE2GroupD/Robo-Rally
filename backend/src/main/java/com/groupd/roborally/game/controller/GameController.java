@@ -12,6 +12,7 @@ import com.groupd.roborally.game.dto.request.PauseProlongRequest;
 import com.groupd.roborally.game.dto.request.PauseReadyRequest;
 import com.groupd.roborally.game.dto.request.PauseRequest;
 import com.groupd.roborally.game.dto.request.PauseVoteRequest;
+import com.groupd.roborally.game.dto.request.ProgramDraftRequest;
 import com.groupd.roborally.game.dto.request.SubmitProgramRequest;
 import com.groupd.roborally.game.dto.response.PlayerHandResponse;
 import com.groupd.roborally.game.service.GameService;
@@ -76,6 +77,13 @@ public class GameController {
         }
         gameService.updateRegisterProgress(roomId, jwt.getSubject(), request.filledRegisters(),
                 request.expectedRound());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{roomId}/program-draft")
+    public ResponseEntity<Void> updateProgramDraft(@PathVariable UUID roomId,
+            @RequestBody ProgramDraftRequest request, @AuthenticationPrincipal Jwt jwt) {
+        gameService.updateProgramDraft(roomId, jwt.getSubject(), request.registers(), request.expectedRound());
         return ResponseEntity.noContent().build();
     }
 

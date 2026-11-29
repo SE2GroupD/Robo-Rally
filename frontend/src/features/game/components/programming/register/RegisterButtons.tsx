@@ -7,6 +7,7 @@ interface RegisterButtonsProps {
   selectedCount: number;
   isSubmitting: boolean;
   isLockedIn: boolean;
+  isUnavailable?: boolean;
 }
 
 export function RegisterButtons({
@@ -16,9 +17,10 @@ export function RegisterButtons({
   selectedCount,
   isSubmitting,
   isLockedIn,
+  isUnavailable = false,
 }: RegisterButtonsProps) {
-  const isSubmitDisabled = completed || isSubmitting || isLockedIn || selectedCount < 5;
-  const isClearDisabled = completed || isSubmitting || isLockedIn || selectedCount === 0;
+  const isSubmitDisabled = completed || isSubmitting || isLockedIn || isUnavailable || selectedCount < 5;
+  const isClearDisabled = completed || isSubmitting || isLockedIn || isUnavailable || selectedCount === 0;
 
   return (
     <fieldset
@@ -57,7 +59,9 @@ export function RegisterButtons({
             ? 'Submitting program'
             : isLockedIn
               ? 'Program locked in'
-              : 'Runs left → right'}
+              : isUnavailable
+                ? 'Waiting for game state'
+                : 'Runs left → right'}
       </span>
     </fieldset>
   );

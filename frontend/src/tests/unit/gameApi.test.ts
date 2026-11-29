@@ -106,6 +106,18 @@ describe('game requests', () => {
     await expect(api.fetchMaps()).rejects.toThrow('Could not load maps.');
   });
 
+  it('sends a private five-slot draft and round', async () => {
+    const api = await loadApi('https://api.test/api');
+    reply(204);
+    await api.saveProgramDraft('g1', [null, 'MOVE_1', null, null, null], 2);
+    expect(lastCall().url).toBe('https://api.test/api/game/g1/program-draft');
+    expect(lastCall().init.headers.Authorization).toBe('Bearer jwt');
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({
+      registers: [null, 'MOVE_1', null, null, null],
+      expectedRound: 2,
+    });
+  });
+
   it('reports only the number of filled registers', async () => {
     const api = await loadApi('https://api.test/api');
     reply(204);

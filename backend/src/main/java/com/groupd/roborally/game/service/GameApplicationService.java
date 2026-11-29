@@ -183,8 +183,11 @@ public class GameApplicationService implements GameService {
             GameSession session = getOrCreateSession(gameId, playerId);
             requireNotPaused(session);
             requireCurrentRound(session, request.expectedRound());
+            requireProgrammingOpen(session);
             int roundBefore = session.getRound();
             gameEngine.submitRegisters(session, playerId, request.registers());
+            session.clearAutoProgram(playerId);
+            updateProgrammingDeadline(gameId, session, roundBefore);
             session.setTimedOutChoicePlayerId(null);
             persistRoundTransition(gameId, session, roundBefore);
             publishChangedState(gameId, session);
@@ -207,6 +210,19 @@ public class GameApplicationService implements GameService {
             if (session.getRegisterProgress(playerId) != before) {
                 publishChangedState(gameId, session);
             }
+        });
+    }
+
+    @Override
+    public void updateProgramDraft(UUID gameId, String playerId, List<CardType> registers, Integer expectedRound) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            requireCurrentRound(session, expectedRound);
+            requireProgrammingOpen(session);
+            if (registers == null) throw new IllegalArgumentException("A draft is required.");
+            List<Card> draft = registers.stream().map(type -> type == null ? null : Card.of(type)).toList();
+            session.setProgramDraft(playerId, draft);
+            publishChangedState(gameId, session);
         });
     }
 
@@ -333,7 +349,7 @@ public class GameApplicationService implements GameService {
                 saveDealtHandSnapshot(gameId, session);
                 publishChangedState(gameId, session);
             }
-            return GameSnapshotFactory.createPlayerHandResult(playerId, session.getPlayerMat(playerId), hand);
+            return GameSnapshotFactory.createPlayerHandResult(playerId, session.getPlayerMat(playerId), hand, session);
         });
     }
 
@@ -389,7 +405,7 @@ public class GameApplicationService implements GameService {
                 publishChangedState(gameId, session);
             }
             var hand = GameSnapshotFactory.createPlayerHandResult(playerId, playerMat,
-                    playerMat.isLockedIn() ? List.of() : playerMat.getCurrentHand());
+                    playerMat.isLockedIn() ? List.of() : playerMat.getCurrentHand(), session);
             return new GameRecoveryResultResponse(
                     GameSnapshotFactory.createGameStateResult(gameId, session, disconnectedPlayers(gameId)),
                     hand);
@@ -437,6 +453,50 @@ public class GameApplicationService implements GameService {
         }
         var snapshot = GameSnapshotFactory.createGameStateResult(gameId, session, disconnectedPlayers(gameId));
         coordinator.publishAfterSuccess(() -> eventPublisher.publishGameState(snapshot));
+    }
+
+    private void requireProgrammingOpen(GameSession session) {
+        requireNotPaused(session);
+        Instant deadline = session.getProgrammingDeadline();
+        if (deadline != null && !Instant.now().isBefore(deadline)) {
+            throw new IllegalStateException("Programming time has expired.");
+        }
+    }
+
+    private void rescheduleProgrammingAfterResume(UUID gameId, GameSession session) {
+        Instant deadline = session.getProgrammingDeadline();
+        if (deadline == null || session.isPaused()) return;
+        int round = session.getRound();
+        long delay = Math.max(0, Duration.between(Instant.now(), deadline).toMillis());
+        choiceScheduler.schedule(() -> expireProgramming(gameId, session, round, deadline), delay, TimeUnit.MILLISECONDS);
+    }
+
+    private void updateProgrammingDeadline(UUID gameId, GameSession session, int submittedRound) {
+        if (session.getRound() != submittedRound || session.getActiveRound() != null || session.isOver()) {
+            session.setProgrammingDeadline(null);
+            return;
+        }
+        if (session.getProgrammingDeadline() != null) return;
+        Instant deadline = Instant.now().plusSeconds(30);
+        session.setProgrammingDeadline(deadline);
+        choiceScheduler.schedule(() -> expireProgramming(gameId, session, submittedRound, deadline), 30, TimeUnit.SECONDS);
+    }
+
+    private void expireProgramming(UUID gameId, GameSession expectedSession, int expectedRound, Instant deadline) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = sessionRepository.find(gameId);
+            if (session != expectedSession || session.getRound() != expectedRound || session.isOver()
+                    || session.getActiveRound() != null || !deadline.equals(session.getProgrammingDeadline())) return;
+            if (Instant.now().isBefore(deadline)) {
+                long delay = Math.max(1, Duration.between(Instant.now(), deadline).toMillis());
+                choiceScheduler.schedule(() -> expireProgramming(gameId, expectedSession, expectedRound, deadline), delay, TimeUnit.MILLISECONDS);
+                return;
+            }
+            session.setProgrammingDeadline(null);
+            gameEngine.completeUnsubmittedPrograms(session);
+            persistRoundTransition(gameId, session, expectedRound);
+            publishChangedState(gameId, session);
+        });
     }
 
     private void updateChoiceDeadline(UUID gameId, GameSession session) {
@@ -530,6 +590,7 @@ public class GameApplicationService implements GameService {
         coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
             session.setResumeReady(playerId, ready, disconnectedPlayers(gameId), Instant.now());
+            rescheduleProgrammingAfterResume(gameId, session);
             publishChangedState(gameId, session);
         });
     }
@@ -585,6 +646,7 @@ public class GameApplicationService implements GameService {
                 gameEngine.removePlayer(session, absentId);
             }
             session.resumeFromPause(Instant.now());
+            rescheduleProgrammingAfterResume(gameId, session);
             persistRoundTransition(gameId, session, roundBefore);
             publishChangedState(gameId, session);
         });
@@ -624,11 +686,13 @@ public class GameApplicationService implements GameService {
                     gameEngine.removePlayer(session, absentId);
                 }
                 session.resumeFromPause(now);
+                rescheduleProgrammingAfterResume(gameId, session);
                 persistRoundTransition(gameId, session, roundBefore);
                 publishChangedState(gameId, session);
                 return;
             }
             if (session.tickPauseTimers(disconnected, now)) {
+                rescheduleProgrammingAfterResume(gameId, session);
                 publishChangedState(gameId, session);
             }
         });
@@ -642,6 +706,7 @@ public class GameApplicationService implements GameService {
                 return;
             }
             boolean pauseChanged = session.tickPauseTimers(disconnectedPlayers(gameId), Instant.now());
+            if (pauseChanged) rescheduleProgrammingAfterResume(gameId, session);
             if (session.isPaused()) {
                 if (pauseChanged) {
                     publishChangedState(gameId, session);
@@ -652,20 +717,7 @@ public class GameApplicationService implements GameService {
             boolean changed = pauseChanged;
 
             RoundResolution activeRound = session.getActiveRound();
-            if (activeRound == null) {
-                PlayerMat mat = session.getPlayerMat(playerId);
-                if (!mat.isLockedIn()) {
-                    List<Card> hand = gameEngine.dealHand(session, playerId);
-                    List<CardType> autoRegisters = hand.stream()
-                            .limit(PlayerMat.REGISTER_COUNT)
-                            .map(Card::type)
-                            .toList();
-                    if (autoRegisters.size() == PlayerMat.REGISTER_COUNT) {
-                        gameEngine.submitRegisters(session, playerId, autoRegisters);
-                        changed = true;
-                    }
-                }
-            } else {
+            if (activeRound != null) {
                 var robot = session.getRobots().get(playerId);
                 if (robot != null && activeRound.isWaitingForRebootDirection(robot)) {
                     gameEngine.chooseRebootDirection(session, playerId, Direction.NORTH);

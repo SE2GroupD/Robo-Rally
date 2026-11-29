@@ -55,6 +55,17 @@ export async function reportRegisterProgress(roomId: string, filledRegisters: nu
   if (!response.ok) throw new Error('Failed to report register progress');
 }
 
+/** Save the current player's private five-slot draft on the server. */
+export async function saveProgramDraft(roomId: string, registers: (CardType | null)[], expectedRound: number): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${roomId}/program-draft`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ registers, expectedRound }),
+  });
+  if (!response.ok) throw new Error('Failed to save program draft');
+}
+
 export async function submitChoice(
   roomId: string,
   choice: CardType,

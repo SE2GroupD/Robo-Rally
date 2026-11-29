@@ -74,6 +74,25 @@ it('does not replay a resolution that was already there on first load', () => {
   expect(result.current.robots).toEqual(after.robots);
 });
 
+it('finishes the animation early when another player starts the next programming timer', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: after });
+  expect(result.current.isReplaying).toBe(true);
+  rerender({ s: { ...after, programmingDeadline: '2026-01-01T00:00:30Z' } });
+  await tick();
+  expect(result.current.isReplaying).toBe(false);
+  expect(result.current.programmingRound).toBe(2);
+  expect(result.current.robots).toEqual(after.robots);
+});
+
+it('does not start a past animation when the next programming timer is already running', () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: { ...after, programmingDeadline: '2026-01-01T00:00:30Z' } });
+  expect(result.current.isReplaying).toBe(false);
+  expect(result.current.programmingRound).toBe(2);
+  expect(result.current.robots).toEqual(after.robots);
+});
+
 it('stops animating quietly when the game view closes mid-replay', async () => {
   const { result, rerender, unmount } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
   rerender({ s: after });
