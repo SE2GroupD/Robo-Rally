@@ -1,9 +1,10 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef, useState } from 'react';
-import { ExtrudeGeometry, Shape, type Group, type Mesh, type MeshStandardMaterial } from 'three';
+import type { Group, Mesh, MeshStandardMaterial } from 'three';
 import type { AvatarId, Direction } from '../../../types/Board';
-import { approach, directionYaw, nearestAngle, ROBOT_COLORS } from '../../../data/board3d';
+import { approach, directionYaw, nearestAngle } from '../../../data/board3d';
 import { FLOOR_TOP, HAZARD, useSceneSettings } from './sceneKit';
+import { RobotAppearance } from './RobotAppearance';
 
 interface RobotModelProps {
   avatarId: AvatarId;
@@ -29,35 +30,9 @@ const DROP_HEIGHT = 7;
 const DROP_SECONDS = 0.85;
 const LANDING = 0.72; // the share of the drop spent in the air
 
-/** A rounded slab for the robot's body. */
-function chassisGeometry() {
-  const [width, depth, radius] = [0.4, 0.5, 0.08];
-  const shape = new Shape();
-  shape.moveTo(-width / 2 + radius, -depth / 2);
-  shape.lineTo(width / 2 - radius, -depth / 2);
-  shape.quadraticCurveTo(width / 2, -depth / 2, width / 2, -depth / 2 + radius);
-  shape.lineTo(width / 2, depth / 2 - radius);
-  shape.quadraticCurveTo(width / 2, depth / 2, width / 2 - radius, depth / 2);
-  shape.lineTo(-width / 2 + radius, depth / 2);
-  shape.quadraticCurveTo(-width / 2, depth / 2, -width / 2, depth / 2 - radius);
-  shape.lineTo(-width / 2, -depth / 2 + radius);
-  shape.quadraticCurveTo(-width / 2, -depth / 2, -width / 2 + radius, -depth / 2);
-  const geometry = new ExtrudeGeometry(shape, {
-    depth: 0.12,
-    bevelEnabled: true,
-    bevelThickness: 0.03,
-    bevelSize: 0.03,
-    bevelSegments: 3,
-  });
-  return geometry.rotateX(Math.PI / 2).translate(0, 0.12, 0);
-}
-
-const CHASSIS = chassisGeometry();
-
-/** A small tracked robot in its avatar's colours, facing north before it turns. */
+/** Animated robot with the appearance selected in the lobby. */
 export function RobotModel({ avatarId, direction, position, isCurrentPlayer, celebrating, fx, onMount }: RobotModelProps) {
   const { still } = useSceneSettings();
-  const colors = ROBOT_COLORS[avatarId] ?? ROBOT_COLORS[1];
   const body = useRef<Group>(null);
   const burst = useRef<Mesh>(null);
   const halo = useRef<MeshStandardMaterial>(null);
@@ -174,56 +149,7 @@ export function RobotModel({ avatarId, direction, position, isCurrentPlayer, cel
         <ringGeometry args={[0.42, 0.52, 48]} />
         <meshStandardMaterial color={HAZARD} emissive={HAZARD} emissiveIntensity={2} transparent depthWrite={false} />
       </mesh>
-      {/* Tracks, rounded at both ends */}
-      {[-0.25, 0.25].map((x) => (
-        <group key={x} position={[x, 0.08, 0]}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.13, 0.16, 0.42]} />
-            <meshStandardMaterial color="#1a1d22" metalness={0.4} roughness={0.85} />
-          </mesh>
-          {[-0.21, 0.21].map((z) => (
-            <mesh key={z} position-z={z} rotation-z={Math.PI / 2} castShadow>
-              <cylinderGeometry args={[0.08, 0.08, 0.13, 16]} />
-              <meshStandardMaterial color="#1a1d22" metalness={0.4} roughness={0.85} />
-            </mesh>
-          ))}
-          <mesh position={[x > 0 ? 0.067 : -0.067, 0, 0]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.05, 0.05, 0.01, 12]} />
-            <meshStandardMaterial color={colors.trim} metalness={0.45} roughness={0.3} />
-          </mesh>
-        </group>
-      ))}
-      {/* Chassis */}
-      <mesh geometry={CHASSIS} position-y={0.15} castShadow receiveShadow>
-        <meshStandardMaterial color={colors.body} metalness={0.3} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.24, -0.255]} castShadow>
-        <boxGeometry args={[0.28, 0.07, 0.03]} />
-        <meshStandardMaterial color={colors.trim} metalness={0.45} roughness={0.3} />
-      </mesh>
-      {/* Domed head; its eyes look the way the robot faces */}
-      <mesh position-y={0.34} castShadow>
-        <cylinderGeometry args={[0.17, 0.18, 0.06, 24]} />
-        <meshStandardMaterial color="#2a3038" metalness={0.45} roughness={0.3} />
-      </mesh>
-      <mesh position-y={0.37} castShadow>
-        <sphereGeometry args={[0.16, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color={colors.trim} metalness={0.35} roughness={0.25} />
-      </mesh>
-      {[-0.06, 0.06].map((x) => (
-        <mesh key={x} position={[x, 0.43, -0.135]}>
-          <sphereGeometry args={[0.032, 12, 8]} />
-          <meshStandardMaterial color="#7df9ff" emissive="#7df9ff" emissiveIntensity={3} />
-        </mesh>
-      ))}
-      <mesh position={[0.07, 0.58, 0.04]} castShadow>
-        <cylinderGeometry args={[0.012, 0.012, 0.16, 6]} />
-        <meshStandardMaterial color="#c0c7ce" metalness={0.45} roughness={0.2} />
-      </mesh>
-      <mesh position={[0.07, 0.67, 0.04]}>
-        <sphereGeometry args={[0.035, 12, 8]} />
-        <meshStandardMaterial color={colors.body} emissive={colors.body} emissiveIntensity={1.5} />
-      </mesh>
+      <RobotAppearance avatarId={avatarId} />
     </group>
   );
 }

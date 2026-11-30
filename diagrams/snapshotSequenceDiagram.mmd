@@ -1,0 +1,32 @@
+sequenceDiagram
+    participant App as GameApplicationService
+    participant Snap as DefaultGameSnapshotService
+    participant Repo as DefaultJpaGameSnapshotRepository
+    participant DB as PostgreSQL (game_snapshots)
+    participant Init as RoomRecoveryInitializer
+    participant Mem as InMemoryRoom / SessionRepo
+
+    Note over App,DB: 1. Saving Snapshots (Game Start, Deal Hand, Round End)
+    App->>Snap: saveSnapshot(room, session)
+    Note over Snap: Build GameSnapshotResponse (version=1)<br/>robots, checkpoints, draw/discard/hand<br/>Serialize to JSON via ObjectMapper
+    Snap->>Repo: save(GameSnapshotEntity)
+    Repo->>DB: UPSERT game_snapshots (game_id, version, snapshot_json)
+
+    Note over App,DB: 2. Cleanup When Match Ends
+    App->>Snap: deleteSnapshot(gameId)
+    Snap->>Repo: deleteByGameId(gameId)
+    Repo->>DB: DELETE FROM game_snapshots WHERE game_id = ?
+
+    Note over App,Mem: 3. Crash Recovery After Backend Restart (US55)
+    Init->>Repo: findAll() on ApplicationReadyEvent
+    Repo->>DB: SELECT * FROM game_snapshots
+    DB-->>Init: Saved snapshot rows
+    Init->>Mem: Rehydrate STARTED GameRoom into InMemoryRoomRepository
+    Note over App,Mem: First player request / reconnect arrives
+    App->>Snap: loadSnapshot(gameId)
+    Snap->>Repo: findByGameId(gameId)
+    Repo-->>Snap: GameSnapshotEntity
+    Snap-->>App: GameSnapshotResponse (validated version)
+    App->>Snap: restoreSession(dto, gameMap)
+    Snap-->>App: Restored GameSession (robots, checkpoints, mats)
+    App->>Mem: Save into InMemoryGameSessionRepository

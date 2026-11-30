@@ -250,11 +250,42 @@ class GameApplicationServiceTests {
         beginInteractiveChoice();
         var first = games.getGameState(gameId, "a").pendingChoices().getFirst();
         var second = games.getRecoverySnapshot(gameId, "b").state().pendingChoices().getFirst();
+        assertNull(first.deadline());
+        assertNotNull(first.presentationId());
+        assertEquals(first.presentationId(), second.presentationId());
+        var choiceId = first.presentationId();
+        assertThrows(IllegalStateException.class, () -> games.startChoiceTimer(gameId, "b", choiceId));
+        assertThrows(IllegalStateException.class, () -> games.startChoiceTimer(gameId, "a", UUID.randomUUID()));
+        games.startChoiceTimer(gameId, "a", first.presentationId());
+        first = games.getGameState(gameId, "a").pendingChoices().getFirst();
+        second = games.getRecoverySnapshot(gameId, "b").state().pendingChoices().getFirst();
         assertNotNull(first.deadline());
         assertEquals(first.deadline(), second.deadline());
-        games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, first.deadline());
+        games.startChoiceTimer(gameId, "a", first.presentationId());
+        assertEquals(first.deadline(), games.getGameState(gameId, "a").pendingChoices().getFirst().deadline());
+        var deadline = first.deadline();
+        games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, deadline);
         assertThrows(IllegalStateException.class,
-                () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT, 1, first.deadline()));
+                () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT, 1, deadline));
+        assertThrows(IllegalStateException.class, () -> games.startChoiceTimer(gameId, "a", choiceId));
+    }
+
+    @Test
+    void choiceTimerWaitsForPresentationAndFallbackStartsOnlyOnce() {
+        beginInteractiveChoice();
+        var session = sessionRepository.find(gameId);
+        var id = session.getChoicePresentationId();
+        assertNotNull(id);
+        assertNull(session.getChoiceDeadline());
+        assertThrows(IllegalStateException.class, () -> games.chooseAction(gameId, "a", CardType.TURN_RIGHT));
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "fallbackChoiceTimer", gameId, session, id);
+        var deadline = session.getChoiceDeadline();
+        assertNotNull(deadline);
+        assertTrue(java.time.Duration.between(java.time.Instant.now(), deadline.expiresAt()).toMillis() > 13_000);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "fallbackChoiceTimer", gameId, session, id);
+        assertEquals(deadline, session.getChoiceDeadline());
+        games.startChoiceTimer(gameId, "a", id);
+        assertEquals(deadline, session.getChoiceDeadline());
     }
 
     @Test

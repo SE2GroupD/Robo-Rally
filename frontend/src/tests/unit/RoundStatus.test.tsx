@@ -83,6 +83,23 @@ it('tells the others who the round waits on after a reboot', () => {
   expect(screen.getByText('to pick a facing after a reboot')).toBeInTheDocument();
 });
 
+it.each([
+  ['WEASEL_ROUTINE', 'to choose a Weasel Routine turn'],
+  ['SANDBOX_ROUTINE', 'to choose a Sandbox Routine action'],
+] as const)('tells the other players who is choosing for %s', (card, message) => {
+  render(
+    <RoundStatus
+      state={{ ...state, pendingChoices: [{ playerId: 'you', registerNumber: 5, card, options: [] }] }}
+      players={players}
+      currentPlayerId="me"
+      isReplaying={false}
+    />,
+  );
+  expect(screen.getByText('Waiting for')).toBeInTheDocument();
+  expect(screen.getByText('You')).toBeInTheDocument();
+  expect(screen.getByText(message)).toBeInTheDocument();
+});
+
 it('shows a player their own prompt when the round waits on several players', () => {
   render(
     <RoundStatus

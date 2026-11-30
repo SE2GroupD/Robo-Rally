@@ -1,0 +1,16 @@
+%%{init: {'flowchart': {'htmlLabels': false}, 'themeVariables': {'edgeLabelBackground': '#ffffff'}, 'themeCSS': '.edgeLabel rect { fill: #ffffff !important; opacity: 1 !important; }'}}%%
+flowchart LR
+    Browser["React 19 + Three.js<br/>(Browser SPA)"]
+    Nginx["Nginx<br/>(HTTPS / Reverse Proxy)"]
+    Backend["Spring Boot (Java 21)<br/>REST · STOMP · RoomCoordinator · GameEngine"]
+    Neon["Neon Auth & DB<br/>(Users · Ed25519 JWKS)"]
+    GameDB[("DTU VM PostgreSQL<br/>Snapshots · History · Maps · Profiles")]
+    Maps[("Classpath JSON<br/>10 Built-in Maps")]
+
+    Browser -->|"HTTPS REST (commands)"| Nginx
+    Browser <-->|"WSS STOMP (live updates)"| Nginx
+    Nginx --> Backend
+    Browser -.->|"Sign in / JWT"| Neon
+    Backend -.->|"Verify JWKS"| Neon
+    Backend --> GameDB
+    Backend --> Maps

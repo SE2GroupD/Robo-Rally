@@ -66,6 +66,20 @@ export async function saveProgramDraft(roomId: string, registers: (CardType | nu
   if (!response.ok) throw new Error('Failed to save program draft');
 }
 
+/** Start the server-owned deadline only when the choosing player can see the prompt. */
+export async function startChoiceTimer(roomId: string, presentationId: string): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(
+    `${API_BASE_URL}/game/${encodeURIComponent(roomId)}/choice/${encodeURIComponent(presentationId)}/ready`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!response.ok) throw new Error('Could not start the choice timer');
+}
+
 export async function submitChoice(
   roomId: string,
   choice: CardType,

@@ -7,7 +7,14 @@ import { useGameState } from '../hooks/useGameState';
 import { useGameReplay } from '../hooks/useGameReplay';
 import { RevealedRegisters } from '../components/gameplay/RevealedRegisters';
 import { useInGameSocket } from '../hooks/useInGameSocket';
-import { prolongGamePause, requestGamePause, resumeGameEarly, submitPauseResumeReady, submitPauseVote } from '../api/gameApi';
+import {
+  prolongGamePause,
+  requestGamePause,
+  resumeGameEarly,
+  startChoiceTimer,
+  submitPauseResumeReady,
+  submitPauseVote,
+} from '../api/gameApi';
 import { toTileData } from '../data/serverTiles';
 import { Map } from '../components/map/Map';
 import { ProgrammingPhase } from '../components/programming/ProgrammingPhase';
@@ -20,7 +27,7 @@ import { GameHeading } from '../components/gameplay/GameHeading';
 import { GamePausePanel } from '../components/gameplay/GamePausePanel';
 import { PhaseTrack } from '../components/gameplay/PhaseTrack';
 import { SoundToggle } from '../components/gameplay/SoundToggle';
-import { ChoiceTimer, ChoiceTimeoutNotice } from '../components/gameplay/ChoiceTimer';
+import { ChoiceTimer, ChoiceTimeoutNotice, ChoiceWaitingNotice } from '../components/gameplay/ChoiceTimer';
 import { useCheckpointBursts } from '../hooks/useCheckpointBursts';
 import { MatchResultsDialog } from '../components/gameplay/match-results/MatchResultsDialog';
 import { useMatchResults } from '../hooks/useMatchResults';
@@ -182,9 +189,39 @@ function ActiveGame({
     return () => clearTimeout(timer);
   }, [revealed]);
 
-  // Timed choices must be available while preceding moves are replaying, unless the game is paused.
-  const myChoice =
+  // Show the choice only after the player has seen the preceding moves.
+  const pendingChoice =
     replayOnlyState || isGamePaused ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
+  const myChoice =
+    pendingChoice?.kind !== 'REBOOT_DIRECTION' && (isReplaying || !progressState || progressState !== state)
+      ? undefined
+      : pendingChoice;
+  const otherPlayerChoice =
+    !replayOnlyState && !isGamePaused && !isReplaying && progressState === state
+      ? state?.pendingChoices.find((choice) => choice.playerId !== room.playerId && choice.kind !== 'REBOOT_DIRECTION')
+      : undefined;
+
+  const choiceToStart =
+    synchronized && myChoice?.kind !== 'REBOOT_DIRECTION' && !myChoice?.deadline ? myChoice?.presentationId : null;
+  useEffect(() => {
+    if (!choiceToStart) return;
+    let active = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const begin = () => {
+      void startChoiceTimer(room.gameId, choiceToStart)
+        .then(() => {
+          if (active) refresh();
+        })
+        .catch(() => {
+          if (active) retry = setTimeout(begin, 1000);
+        });
+    };
+    begin();
+    return () => {
+      active = false;
+      clearTimeout(retry);
+    };
+  }, [choiceToStart, room.gameId, refresh]);
 
   const mapRobots = displayRobots.map((robot) => {
     const index = Math.max(
@@ -507,7 +544,7 @@ function ActiveGame({
                     roomId={room.gameId}
                     choice={myChoice}
                     expectedRound={state.round}
-                    disabled={!synchronized}
+                    disabled={!synchronized || Boolean(myChoice.presentationId && !myChoice.deadline)}
                     onSettled={refresh}
                   />
                 ))
@@ -535,6 +572,15 @@ function ActiveGame({
                         aria-label="Game notifications"
                         className="absolute left-4 top-14 z-40 flex max-h-[calc(100%-4rem)] max-w-[calc(100%-2rem)] flex-col gap-3 overflow-y-auto"
                       >
+                        {otherPlayerChoice && (
+                          <ChoiceWaitingNotice
+                            choice={otherPlayerChoice}
+                            playerName={
+                              room.players.find((player) => player.playerId === otherPlayerChoice.playerId)?.playerName ??
+                              'A player'
+                            }
+                          />
+                        )}
                         <AutoProgramNotice hand={hand?.hand} />
                         <ChoiceTimeoutNotice
                           state={state}

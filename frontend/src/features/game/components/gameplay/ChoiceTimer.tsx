@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../../../utils/cn';
 import { playSound } from '../../hooks/useSound';
 import { CARD_LABELS } from '../../data/cardLabels';
-import type { BoardStateDto } from '../../types/GameStateDto';
+import type { BoardStateDto, PendingChoiceDto } from '../../types/GameStateDto';
 
 interface ChoiceTimerProps {
   state: BoardStateDto;
@@ -71,6 +71,26 @@ export function ChoiceTimer({ state, programmingAvailable = true }: ChoiceTimerP
           </div>
         </div>
       )}
+    </aside>
+  );
+}
+
+/** Keeps the waiting players informed without covering the board or the countdown. */
+export function ChoiceWaitingNotice({ choice, playerName }: { choice: PendingChoiceDto; playerName: string }) {
+  return (
+    <aside
+      aria-label="Waiting for a special card choice"
+      aria-live="polite"
+      className="w-72 max-w-full rounded-2xl border border-cyan-400/60 bg-slate-950/95 p-4 text-slate-100 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+    >
+      <p className="m-0 flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-cyan-300">
+        <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(103,232,249,0.8)]" aria-hidden="true" />
+        Waiting for a player
+      </p>
+      <p className="mb-0 mt-3 text-base leading-snug text-slate-200">
+        <strong className="text-white">{playerName}</strong> is choosing an action for{' '}
+        <strong className="text-cyan-200">{choice.card ? CARD_LABELS[choice.card] : 'a special card'}</strong>.
+      </p>
     </aside>
   );
 }

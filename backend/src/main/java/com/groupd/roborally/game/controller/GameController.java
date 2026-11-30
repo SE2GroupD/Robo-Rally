@@ -93,6 +93,13 @@ public class GameController {
      * ({@code choice}), or the facing of a rebooted robot ({@code direction}). The
      * round carries on once nobody is left choosing.
      */
+    @PostMapping("/{roomId}/choice/{presentationId}/ready")
+    public ResponseEntity<Void> choiceReady(@PathVariable UUID roomId, @PathVariable UUID presentationId,
+            @AuthenticationPrincipal Jwt jwt) {
+        gameService.startChoiceTimer(roomId, jwt.getSubject(), presentationId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{roomId}/choice")
     public ResponseEntity<Void> choose(
             @PathVariable UUID roomId,

@@ -45,6 +45,7 @@ export function createGameApiMock(original: Partial<typeof GameApi>) {
     submitPauseResumeReady: vi.fn<typeof GameApi.submitPauseResumeReady>().mockResolvedValue(undefined),
     prolongGamePause: vi.fn<typeof GameApi.prolongGamePause>().mockResolvedValue(undefined),
     resumeGameEarly: vi.fn<typeof GameApi.resumeGameEarly>().mockResolvedValue(undefined),
+    startChoiceTimer: vi.fn<typeof GameApi.startChoiceTimer>().mockResolvedValue(undefined),
     fetchGameSnapshot: vi.fn(async (gameId: string, signal?: AbortSignal) =>
       recoverySnapshot(await fetchBoardState(gameId, signal), gameId, fetchBoardState.mock.calls.length),
     ),
@@ -88,4 +89,4 @@ export function createTestSocket(autoReceipt = true) {
 }
 
 /** Lets a test announce a room change through whichever socket its `useGlobalSocket` mock created. */
-export const roomSocket = { announceRoomUpdate: () => {} };
+export const roomSocket = { announceRoomUpdate: () => {}, announceGameUpdate: (_state: unknown) => {} };

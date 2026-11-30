@@ -16,8 +16,8 @@ const PHASE_LABELS: Record<ResolutionPhase, string> = {
 
 // What the round asks of a player holding each interactive card.
 const CHOICE_PROMPTS: Record<string, { yours: string; theirs: string }> = {
-  WEASEL_ROUTINE: { yours: 'Choose your Weasel Routine turn', theirs: 'to pick a turn' },
-  SANDBOX_ROUTINE: { yours: 'Choose your Sandbox Routine action', theirs: 'to pick an action' },
+  WEASEL_ROUTINE: { yours: 'Choose your Weasel Routine turn', theirs: 'to choose a Weasel Routine turn' },
+  SANDBOX_ROUTINE: { yours: 'Choose your Sandbox Routine action', theirs: 'to choose a Sandbox Routine action' },
 };
 const REBOOT_PROMPT = { yours: 'Choose which way your robot faces', theirs: 'to pick a facing after a reboot' };
 const GENERIC_PROMPT = { yours: 'Make your choice', theirs: 'to choose' };
@@ -116,7 +116,7 @@ export function RoundStatus({
           <>
             <span className="text-slate-300">Waiting for</span>
             <span className="min-w-0 truncate font-medium text-white">
-              {choosing.map((player) => player.playerName).join(', ')}
+              {choosing.map((player) => player.playerName).join(', ') || 'a player'}
             </span>
             <span className="text-slate-300">{prompt.theirs}</span>
           </>
