@@ -1,0 +1,22 @@
+sequenceDiagram
+    participant UI as Browser (useGameState)
+    participant WS as STOMP Broker + ReceiptInterceptor
+    participant API as GameController (REST)
+
+    Note over UI,API: 1. Subscribe FIRST, then fetch Snapshot (closes refresh gap)
+    UI->>WS: SUBSCRIBE /topic/game/{id}/state-update (receipt: uuid)
+    WS-->>UI: RECEIPT (subscription active — now listening)
+    UI->>API: GET /api/game/{id}/snapshot (Bearer JWT)
+    WS-->>UI: Live broadcast: rev 6 (buffered while snapshot in flight)
+    API-->>UI: 200 OK: public state (rev 5) + private 9-card hand
+    Note over UI: Apply rev 5 + private hand,<br/>then apply buffered rev 6 → fully in sync!
+
+    Note over UI,API: 2. Monotonic Revision Rules on Live Updates
+    WS-->>UI: Live broadcast: rev 4 (stale / duplicate)
+    Note over UI: 4 <= 6 → IGNORE (never jump backwards)
+    WS-->>UI: Live broadcast: rev 7
+    Note over UI: 7 == 6 + 1 → APPLY normally
+    WS-->>UI: Live broadcast: rev 9 (rev 8 missed!)
+    Note over UI: 9 > 7 + 1 (gap detected!) → auto-fetch GET /snapshot
+    UI->>API: GET /api/game/{id}/snapshot (Bearer JWT)
+    API-->>UI: 200 OK: full state (rev 9) + private hand
