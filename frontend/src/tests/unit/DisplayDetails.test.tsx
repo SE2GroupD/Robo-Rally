@@ -108,14 +108,14 @@ describe('round status', () => {
 
     rerender(<RoundStatus state={waiting} players={players} currentPlayerId="b" isReplaying={false} />);
     expect(screen.getByText('Ada')).toBeInTheDocument();
-    expect(screen.getByText('to pick an action')).toBeInTheDocument();
+    expect(screen.getByText('to choose a Sandbox Routine action')).toBeInTheDocument();
   });
 
   it('tells everyone else who the round is waiting on', () => {
     const waiting = { ...state, pendingChoices: [weasel('b'), weasel('c')] } as BoardStateDto;
     render(<RoundStatus state={waiting} players={players} currentPlayerId="me" isReplaying={false} />);
     expect(screen.getByText('Bob, Cy')).toBeInTheDocument();
-    expect(screen.getByText('to pick a turn')).toBeInTheDocument();
+    expect(screen.getByText('to choose a Weasel Routine turn')).toBeInTheDocument();
   });
 });
 

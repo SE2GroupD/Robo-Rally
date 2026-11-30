@@ -141,6 +141,9 @@ export function RoutineChoice({ roomId, choice, expectedRound, disabled = false,
           <p className={cn('m-0 text-sm text-text-light', isCompact ? 'mt-1' : 'mt-2')}>
             It's your robot's turn. Check the board, then pick the action it performs this register.
           </p>
+          {choice.presentationId && !choice.deadline && (
+            <output className="m-0 mt-2 block text-sm text-text-muted">Preparing your choice…</output>
+          )}
           {isCompact && <div className="mt-2">{actions}</div>}
           {picked && (
             <output className="mt-2 flex items-center gap-2 text-sm text-text-muted">

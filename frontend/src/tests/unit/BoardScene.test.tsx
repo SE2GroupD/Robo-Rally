@@ -83,6 +83,28 @@ beforeEach(() => stubCanvas2d());
 afterEach(() => vi.restoreAllMocks());
 
 describe('BoardScene', () => {
+  it('renders the distinct appearance selected for each robot', async () => {
+    const robots: SceneRobot[] = ([1, 2, 3, 4, 5, 6] as const).map((avatarId, index) => ({
+      ...me,
+      playerId: `player-${avatarId}`,
+      avatarId,
+      x: index,
+      isCurrentPlayer: false,
+    }));
+    const { renderer } = await renderScene({ robots });
+    for (const name of [
+      'red tracked robot',
+      'purple hammer robot',
+      'orange screen robot',
+      'green racer robot',
+      'yellow boxing robot',
+      'blue saucer robot',
+    ]) {
+      expect(renderer.scene.findByProps({ name })).toBeDefined();
+    }
+    await renderer.unmount();
+  });
+
   it('builds every kind of board element', async () => {
     const { renderer, find } = await renderScene();
 

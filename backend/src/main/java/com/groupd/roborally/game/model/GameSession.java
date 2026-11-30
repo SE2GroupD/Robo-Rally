@@ -41,6 +41,7 @@ public class GameSession {
     private final Map<String, List<Integer>> autoRegisterIndexes = new HashMap<>();
     private final Map<String, Integer> autoProgramRounds = new HashMap<>();
     private InteractiveChoiceDeadline choiceDeadline;
+    private java.util.UUID choicePresentationId;
     private String timedOutChoicePlayerId;
     private CardType timedOutChoiceCard;
     private RoundResolution activeRound; // set while registers are being resolved
@@ -108,6 +109,8 @@ public class GameSession {
         autoRegisterIndexes.remove(playerId);
         autoProgramRounds.remove(playerId);
     }
+    public java.util.UUID getChoicePresentationId() { return choicePresentationId; }
+    public void setChoicePresentationId(java.util.UUID id) { choicePresentationId = id; }
     public InteractiveChoiceDeadline getChoiceDeadline() { return choiceDeadline; }
     public void setChoiceDeadline(InteractiveChoiceDeadline deadline) { choiceDeadline = deadline; }
     public String getTimedOutChoicePlayerId() { return timedOutChoicePlayerId; }
