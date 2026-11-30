@@ -28,6 +28,7 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
       webSocketFactory: () =>
         new SockJS(socketUrl, undefined, {
           transports: ['websocket', 'xhr-streaming', 'xhr-polling'],
+          timeout: 5000,
         }),
       connectHeaders: {
         Authorization: `Bearer ${token}`,
