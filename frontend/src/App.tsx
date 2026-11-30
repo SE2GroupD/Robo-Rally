@@ -52,9 +52,10 @@ function App() {
   const signedIn = Boolean(user);
   // The profile circle on the main menu shows the picture the pilot chose, loaded each time they arrive there.
   const profilePictureSrc = useProfilePicture(signedIn && location.pathname === '/main-menu');
+  const on3DRoute = location.pathname === '/game' || location.pathname.endsWith('/replay');
   useEffect(() => {
-    if (signedIn) preloadBoard3D();
-  }, [signedIn]);
+    if (signedIn && !on3DRoute) preloadBoard3D();
+  }, [signedIn, on3DRoute]);
 
   if (isPending) {
     return <div className="flex min-h-screen items-center justify-center bg-slate-950 text-white">Loading...</div>;
