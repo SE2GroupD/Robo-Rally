@@ -69,7 +69,29 @@ describe('WebSocketProvider', () => {
     expect(client.activate).toHaveBeenCalled();
 
     client.webSocketFactory();
-    expect(SockJS).toHaveBeenCalledWith('https://game.example/api/ws-roborally');
+    expect(SockJS).toHaveBeenCalledWith('https://game.example/api/ws-roborally', undefined, {
+      transports: ['websocket', 'xhr-streaming', 'xhr-polling'],
+    });
+  });
+
+  it('uses the current token immediately on initial connect and refreshes via getSession on reconnect', async () => {
+    const getSession = vi.fn().mockResolvedValue({ data: { session: { token: 'jwt-refreshed' } } });
+    (neon as unknown as { getSession?: typeof getSession }).getSession = getSession;
+    try {
+      signedIn('jwt-initial');
+      render(<WebSocketProvider>{<SocketState />}</WebSocketProvider>);
+
+      const client = lastClient() as FakeClient & { beforeConnect: () => Promise<void> };
+      await client.beforeConnect();
+      expect(getSession).not.toHaveBeenCalled();
+      expect(client.connectHeaders).toEqual({ Authorization: 'Bearer jwt-initial' });
+
+      await client.beforeConnect();
+      expect(getSession).toHaveBeenCalledTimes(1);
+      expect(client.connectHeaders).toEqual({ Authorization: 'Bearer jwt-refreshed' });
+    } finally {
+      delete (neon as unknown as { getSession?: typeof getSession }).getSession;
+    }
   });
 
   it('shares the client only while it is connected, and closes it on unmount', () => {

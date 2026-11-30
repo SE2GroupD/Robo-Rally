@@ -18,17 +18,25 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
     const socketUrl = `${apiBaseUrl.replace(/\/$/, '')}/ws-roborally`;
 
     let active = true;
+    let firstConnect = true;
     const disconnected = () => {
       if (active) setConnection(null);
     };
     const client = new Client({
       reconnectDelay: 1000,
       connectionTimeout: 10000,
-      webSocketFactory: () => new SockJS(socketUrl),
+      webSocketFactory: () =>
+        new SockJS(socketUrl, undefined, {
+          transports: ['websocket', 'xhr-streaming', 'xhr-polling'],
+        }),
       connectHeaders: {
         Authorization: `Bearer ${token}`,
       },
       beforeConnect: async () => {
+        if (firstConnect) {
+          firstConnect = false;
+          return;
+        }
         if (typeof neon.getSession !== 'function') return;
         try {
           const fresh = await neon.getSession();
