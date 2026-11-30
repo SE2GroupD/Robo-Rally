@@ -59,6 +59,9 @@ interface BoardSceneProps {
   onFirstFrame?: () => void;
   /** False holds the opening camera further out until the board is revealed. */
   settle?: boolean;
+  cameraTilt?: number;
+  cameraAzimuth?: number;
+  interactive?: boolean;
 }
 
 const tileGeometry = () =>
@@ -92,6 +95,9 @@ export function BoardScene({
   nextCheckpoint,
   onFirstFrame,
   settle,
+  cameraTilt,
+  cameraAzimuth,
+  interactive,
 }: BoardSceneProps) {
   const settings = useMemo(() => ({ still, phase }), [still, phase]);
   const staticBeams = useMemo(() => staticLaserPaths(board), [board]);
@@ -137,7 +143,16 @@ export function BoardScene({
         />
       ))}
       <BeltDriver />
-      <CameraRig board={board} handle={camera} keyTarget={keyTarget} onZoomRange={onZoomRange} settle={settle} />
+      <CameraRig
+        board={board}
+        handle={camera}
+        keyTarget={keyTarget}
+        onZoomRange={onZoomRange}
+        settle={settle}
+        tilt={cameraTilt}
+        azimuth={cameraAzimuth}
+        interactive={interactive}
+      />
       {labels && <LabelTracker robots={robotGroups} labels={labels} />}
       {onReady && <Warmup onReady={onReady} />}
       {onFirstFrame && <FirstFrame onFirstFrame={onFirstFrame} />}
