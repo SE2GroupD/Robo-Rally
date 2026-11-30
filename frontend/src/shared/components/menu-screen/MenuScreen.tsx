@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '../../../utils/cn';
 import { Background } from '../background/Background';
+import { BrandLogo } from './BrandLogo';
 
 interface MenuScreenProps {
   children: ReactNode;
@@ -12,6 +13,9 @@ interface MenuScreenProps {
   variant?: 'default' | 'task';
   /** Something small pinned to the top-right corner of the screen, for example a profile button. */
   topRight?: ReactNode;
+  /** Optional decorative scene behind the menu controls. */
+  backgroundScene?: ReactNode;
+  showLogo?: boolean;
 }
 
 export function MenuScreen({
@@ -23,6 +27,8 @@ export function MenuScreen({
   title,
   variant = 'default',
   topRight,
+  backgroundScene,
+  showLogo = false,
 }: MenuScreenProps) {
   const isTaskScreen = variant === 'task';
   const screenClassNames = cn(
@@ -40,6 +46,8 @@ export function MenuScreen({
 
   return (
     <Background className={screenClassNames} img={img}>
+      {backgroundScene}
+      {showLogo && <BrandLogo className="absolute left-4 top-3 z-10 w-44 lg:left-[7vw] lg:w-56" />}
       {topRight ? <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6">{topRight}</div> : null}
       <section className={panelClassNames}>
         {title ? (

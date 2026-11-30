@@ -21,7 +21,17 @@ import { neon } from './features/auth/lib/neon';
 import { useProfilePicture } from './features/game/hooks/useProfilePicture';
 import { useRoomManager } from './features/game/hooks/useRoomManager';
 import { preloadBoard3D } from './features/game/components/map/board-3d/preload';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+
+const MenuAttractScene = lazy(() => import('./features/game/components/map/board-3d/MenuAttractScene'));
+
+function MenuBackdrop() {
+  return (
+    <Suspense fallback={null}>
+      <MenuAttractScene />
+    </Suspense>
+  );
+}
 
 function App() {
   const { navigate } = useAppNavigation();
@@ -66,7 +76,15 @@ function App() {
           playerInfo ? (
             menuRedirect
           ) : (
-            <MenuScreen img={roboRallyImage} subtitle="Authenticate" title="Pilot Login" panelClassName="max-w-md w-full">
+            <MenuScreen
+              img={roboRallyImage}
+              showLogo
+              backgroundScene={<MenuBackdrop />}
+              className="lg:justify-start lg:px-[7vw]"
+              subtitle="Authenticate"
+              title="Pilot Login"
+              panelClassName="max-w-md w-full"
+            >
               <LoginPage />
             </MenuScreen>
           )
@@ -144,6 +162,7 @@ function App() {
           playerInfo ? (
             <>
               <MainMenuPage
+                backgroundScene={<MenuBackdrop />}
                 onStartGame={roomManager.startSoloGame}
                 onHostBattle={roomManager.hostBattle}
                 onJoinBattle={roomManager.joinBattle}

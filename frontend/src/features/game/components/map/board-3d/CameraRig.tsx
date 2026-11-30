@@ -23,6 +23,9 @@ interface CameraRigProps {
   onZoomRange?: (range: ZoomRange) => void;
   /** False holds the opening view further out; true lets it settle slowly onto the board. */
   settle?: boolean;
+  tilt?: number;
+  azimuth?: number;
+  interactive?: boolean;
 }
 
 /** The camera's angle from straight down when the board is first shown. */
@@ -35,7 +38,16 @@ const SWOOP_FROM = 1.5;
 const SWOOP_RATE = 2.6;
 
 /** Drag to pan, wheel or pinch to zoom, right-drag to turn; the board is fitted to the view until the player moves it. */
-export function CameraRig({ board, handle, keyTarget, onZoomRange, settle = true }: CameraRigProps) {
+export function CameraRig({
+  board,
+  handle,
+  keyTarget,
+  onZoomRange,
+  settle = true,
+  tilt = CAMERA_TILT,
+  azimuth = 0,
+  interactive = true,
+}: CameraRigProps) {
   const get = useThree((state) => state.get);
   const size = useThree((state) => state.size);
   const { still } = useSceneSettings();
@@ -51,6 +63,7 @@ export function CameraRig({ board, handle, keyTarget, onZoomRange, settle = true
   useLayoutEffect(() => {
     const { camera, gl } = get();
     const created = new MapControls(camera, gl.domElement);
+    created.enabled = interactive;
     created.dampingFactor = 0.12;
     created.zoomToCursor = true;
     created.minPolarAngle = 0.12;
@@ -68,7 +81,7 @@ export function CameraRig({ board, handle, keyTarget, onZoomRange, settle = true
       created.removeEventListener('start', onStart);
       created.dispose();
     };
-  }, [get]);
+  }, [get, interactive]);
 
   useEffect(() => {
     controls.current.enableDamping = !still;
@@ -85,7 +98,7 @@ export function CameraRig({ board, handle, keyTarget, onZoomRange, settle = true
   useEffect(() => {
     const camera = get().camera as PerspectiveCamera;
     const current = controls.current;
-    const fit = fitDistance({ width, height }, size, camera.fov, CAMERA_TILT);
+    const fit = fitDistance({ width, height }, size, camera.fov, tilt);
     current.minDistance = fit * CLOSEST;
     current.maxDistance = fit * FARTHEST;
     if (moved.current) return;
@@ -93,12 +106,13 @@ export function CameraRig({ board, handle, keyTarget, onZoomRange, settle = true
     const swoop = !still && !shown.current;
     const distance = swoop ? fit * SWOOP_FROM : fit;
     current.target.set(0, 0, 0);
-    camera.position.set(0, Math.cos(CAMERA_TILT) * distance, Math.sin(CAMERA_TILT) * distance);
+    const horizontal = Math.sin(tilt) * distance;
+    camera.position.set(Math.sin(azimuth) * horizontal, Math.cos(tilt) * distance, Math.cos(azimuth) * horizontal);
     camera.lookAt(0, 0, 0);
     current.update();
     zoomGoal.current = swoop ? fit : null;
     swooping.current = swoop;
-  }, [width, height, size, get, still]);
+  }, [width, height, size, get, still, tilt, azimuth]);
 
   useImperativeHandle(
     handle,
