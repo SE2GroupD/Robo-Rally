@@ -1,0 +1,14 @@
+%%{init: {'flowchart': {'htmlLabels': false}, 'themeVariables': {'edgeLabelBackground': '#ffffff'}, 'themeCSS': '.edgeLabel rect { fill: #ffffff !important; opacity: 1 !important; }'}}%%
+flowchart TD
+    Entry(["All players locked in"]) --> Start["MovementResolver.advance()<br/>Loop: registers 1..5, steps 1..7"]
+    Start --> Card["Play cards in priority order<br/>(nextRobot cursor)"]
+    Card --> Check{"Needs choice?<br/>Weasel · Sandbox · Reboot"}
+
+    Check -->|"No"| Board["Finish register:<br/>Belts → Pushers → Gears → Lasers"]
+    Board --> Next(["Next register / End round"])
+
+    Check -->|"Yes"| Pause["Return immediately!<br/>Save cursor in RoundResolution<br/>(nextRegister, nextStep, nextRobot)"]
+    Pause --> Emit["Publish partial RoundReplay<br/>+ pendingChoices + 15s deadline"]
+    Emit --> Input["POST /choice (player pick)<br/>OR 15s timeout → default pick"]
+    Input --> Resume["GameEngine.continueRound()"]
+    Resume -.->|"re-enter at saved cursor"| Start
