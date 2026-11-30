@@ -7,10 +7,12 @@ export interface Tone {
   volume: number;
 }
 
-export type SoundName = 'snap' | 'step' | 'lockIn' | 'checkpoint' | 'victory';
+export type SoundName = 'snap' | 'step' | 'lockIn' | 'checkpoint' | 'victory' | 'countdown';
 
 // Short, quiet synth sounds, so the game needs no audio files.
 export const SOUNDS: Record<SoundName, Tone[]> = {
+  // A quiet warning during the final seconds of a choice.
+  countdown: [{ frequency: 740, start: 0, duration: 0.08, wave: 'sine', volume: 0.08 }],
   // A card clicking into its register.
   snap: [
     { frequency: 1900, start: 0, duration: 0.025, wave: 'square', volume: 0.05 },

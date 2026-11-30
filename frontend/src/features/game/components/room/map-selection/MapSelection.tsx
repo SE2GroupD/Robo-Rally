@@ -10,15 +10,15 @@ import { LobbyPanel } from '../lobby/LobbyPanel';
 interface MapSelectionProps {
   room: JoinedRoom;
   error: string;
-  onMap: (id: string) => void;
+  onMap: (mapId: string) => void;
   onStart: (position: { x: number; y: number } | null) => void;
 }
 
 export function MapSelection({ room, error, onMap, onStart }: MapSelectionProps) {
-  const catalog = useMapCatalog();
+  const catalog = useMapCatalog(room.gameId);
   const [highlighted, setHighlighted] = useState<number | null>(null);
   const locked = room.status !== 'WAITING';
-  const layout = catalog.maps.find((map) => map.id === room.mapId);
+  const layout = catalog.maps.find((map) => map.mapId === room.mapId);
 
   if (catalog.loading) return <output>Loading maps…</output>;
 
@@ -40,12 +40,12 @@ export function MapSelection({ room, error, onMap, onStart }: MapSelectionProps)
       title="Race map"
       hint={
         room.playerId === room.hostPlayerId
-          ? 'Choose the course. Changing maps clears everyone’s start selection.'
-          : 'The host chooses the course.'
+          ? 'Choose the map. Changing maps clears everyone’s start selection.'
+          : 'The host chooses the map.'
       }
     >
       {/* Remounts for each map so the new name fades in. */}
-      <div key={layout.id} className="lobby-fade-in text-center">
+      <div key={layout.mapId} className="lobby-fade-in text-center">
         <p className="m-0 font-mono text-3xl font-black uppercase tracking-[0.15em] text-hazard drop-shadow-[0_0_10px_rgba(246,201,69,0.4)] sm:text-4xl">
           {layout.name}
         </p>

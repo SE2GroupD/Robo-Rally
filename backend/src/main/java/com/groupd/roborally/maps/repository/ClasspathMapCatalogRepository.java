@@ -6,7 +6,7 @@ import com.groupd.roborally.config.BoardJsonMapperConfigurer;
 import com.groupd.roborally.game.model.Tile;
 import com.groupd.roborally.maps.model.definition.BoardTemplate;
 import com.groupd.roborally.maps.model.definition.CatalogDefinition;
-import com.groupd.roborally.maps.model.definition.CourseDefinition;
+import com.groupd.roborally.maps.model.definition.MapDefinition;
 import org.springframework.core.io.ClassPathResource;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
@@ -46,7 +46,7 @@ public final class ClasspathMapCatalogRepository {
             }
         }
 
-        return new CatalogDefinitions(catalogPath, catalog, templates, readAll(catalog.courses(), CourseDefinition.class));
+        return new CatalogDefinitions(catalogPath, catalog, templates, readAll(catalog.maps(), MapDefinition.class));
     }
 
     private <T> Map<String, T> readAll(List<String> paths, Class<T> type) {

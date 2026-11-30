@@ -30,8 +30,8 @@ public final class RoundReplayMapper {
                                         robot.fellX(), robot.fellY())).toList(),
                                 phase.checkpointEvents().stream().map(event -> new CheckpointEventResponse(
                                         event.playerId(), event.checkpointNumber())).toList(),
-                                phase.beams().stream().map(beam -> new LaserBeamResponse(beam.x(), beam.y(), beam.direction(),
-                                        beam.endX(), beam.endY(), beam.beams(), beam.hitPlayerId())).toList()))
-                                .toList())).toList());
+                                        phase.beams().stream().map(beam -> new LaserBeamResponse(beam.x(), beam.y(), beam.direction(),
+                                                beam.endX(), beam.endY(), beam.beams(), beam.hitPlayerId(), beam.shooterPlayerId())).toList()))
+                                .toList())).toList(), replay.revealedRegisters());
     }
 }

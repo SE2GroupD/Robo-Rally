@@ -118,12 +118,15 @@ describe('the host during the race', () => {
   it('is told when leaving a stopped battle fails', async () => {
     vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, stopped: true });
     vi.mocked(leaveRoom).mockRejectedValue(new Error('offline'));
-    renderGame({ ...hostRoom, players: [players[0]] });
+    const onBack = vi.fn();
+    renderGame({ ...hostRoom, players: [players[0]] }, onBack);
 
     const dialog = await screen.findByRole('dialog', { name: 'Battle stopped' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back to Menu' }));
 
     expect(await within(dialog).findByText('Could not leave. Please try again.')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Return to menu anyway' }));
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it('cannot kick once the race is won', async () => {

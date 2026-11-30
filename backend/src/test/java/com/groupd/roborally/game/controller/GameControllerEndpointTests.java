@@ -36,6 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -96,7 +97,8 @@ class GameControllerEndpointTests {
                 when(service.getGameState(roomId, "player-1")).thenReturn(new GameStateResultResponse(
                                 roomId, 12, 10, List.of(), List.of(), 3, List.of(), List.of(), List.of(), 2, null,
                                 false, null, List.of(), List.of(), null,
-                                new AntennaResultResponse(0, 4, Direction.EAST), 1L, java.util.Map.of()));
+                                new AntennaResultResponse(0, 4, Direction.EAST), 1L, java.util.Map.of(),
+                                java.util.Map.of("player-1", 3), null, null, null, null));
 
                 mvc.perform(get("/api/game/" + roomId + "/state"))
                                 .andExpect(status().isOk())
@@ -104,17 +106,73 @@ class GameControllerEndpointTests {
                                 .andExpect(jsonPath("$.round").value(3))
                                 .andExpect(jsonPath("$.antenna.x").value(0))
                                 .andExpect(jsonPath("$.antenna.y").value(4))
-                                .andExpect(jsonPath("$.antenna.facing").value("EAST"));
+                                .andExpect(jsonPath("$.antenna.facing").value("EAST"))
+                                .andExpect(jsonPath("$.registerCounts['player-1']").value(3));
+        }
+
+        @Test
+        void savesDraftOnlyForTheAuthenticatedPlayer() throws Exception {
+                mvc.perform(put("/api/game/" + roomId + "/program-draft")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"registers\":[null,\"MOVE_1\",null,null,\"TURN_LEFT\"],\"expectedRound\":2}"))
+                                .andExpect(status().isNoContent());
+                verify(service).updateProgramDraft(roomId, "player-1",
+                                java.util.Arrays.asList(null, CardType.MOVE_1, null, null, CardType.TURN_LEFT), 2);
+        }
+
+        @Test
+        void verifyFilledRegistersAreReportedForTheAuthenticatedPlayer() throws Exception {
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"filledRegisters\":3,\"expectedRound\":2}"))
+                                .andExpect(status().isNoContent());
+
+                verify(service).updateRegisterProgress(roomId, "player-1", 3, 2);
+        }
+
+        @Test
+        void verifyTheRoundIsOptionalWhenReportingFilledRegisters() throws Exception {
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"filledRegisters\":0}"))
+                                .andExpect(status().isNoContent());
+
+                verify(service).updateRegisterProgress(roomId, "player-1", 0, null);
+        }
+
+        @Test
+        void verifyReportingFilledRegistersWithoutANumberIsABadRequest() throws Exception {
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                                .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void verifyAnInvalidCountBecomesBadRequestAndAStaleRoundAConflict() throws Exception {
+                doThrow(new IllegalArgumentException("Filled registers must be between 0 and 5."))
+                                .when(service).updateRegisterProgress(roomId, "player-1", 9, null);
+                doThrow(new IllegalStateException("The round changed. Refresh the game snapshot before retrying."))
+                                .when(service).updateRegisterProgress(roomId, "player-1", 2, 1);
+
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"filledRegisters\":9}"))
+                                .andExpect(status().isBadRequest());
+                mvc.perform(put("/api/game/" + roomId + "/register-progress")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"filledRegisters\":2,\"expectedRound\":1}"))
+                                .andExpect(status().isConflict());
         }
 
         @Test
         void verifyAChoiceIsPassedOnForTheAuthenticatedPlayer() throws Exception {
                 mvc.perform(post("/api/game/" + roomId + "/choice")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"choice\":\"U_TURN\"}"))
+                                .content("{\"choice\":\"U_TURN\",\"expectedDeadline\":\"2026-11-26T12:00:00Z\"}"))
                                 .andExpect(status().isNoContent());
 
-                verify(service).chooseAction(roomId, "player-1", CardType.U_TURN);
+                verify(service).chooseAction(roomId, "player-1", CardType.U_TURN, null, java.time.Instant.parse("2026-11-26T12:00:00Z"));
         }
 
         @Test
@@ -153,8 +211,58 @@ class GameControllerEndpointTests {
                                 .andExpect(status().isOk());
                 verify(service).submitPlayerRegisters(roomId, "player-1", new ProgramSubmission(program, 4));
                 mvc.perform(post("/api/game/" + roomId + "/choice").contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"choice\":\"U_TURN\",\"expectedRound\":4}"))
+                                .content("{\"choice\":\"U_TURN\",\"expectedRound\":4,\"expectedDeadline\":\"2026-11-26T12:00:00Z\"}"))
                                 .andExpect(status().isNoContent());
-                verify(service).chooseAction(roomId, "player-1", CardType.U_TURN, 4);
+                verify(service).chooseAction(roomId, "player-1", CardType.U_TURN, 4, java.time.Instant.parse("2026-11-26T12:00:00Z"));
+        }
+
+        @Test
+        void pauseRequestVoteReadyProlongAndResumeEarlyEndpointsDelegateForAuthenticatedPlayer() throws Exception {
+                mvc.perform(post("/api/game/" + roomId + "/pause/request"))
+                                .andExpect(status().isNoContent());
+                verify(service).requestPause(roomId, "player-1");
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/request")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"resumeAtEpochMs\":2000000000000}"))
+                                .andExpect(status().isNoContent());
+                verify(service).requestPause(roomId, "player-1", java.time.Instant.ofEpochMilli(2000000000000L));
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/vote")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"approve\":true}"))
+                                .andExpect(status().isNoContent());
+                verify(service).castPauseVote(roomId, "player-1", true);
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/ready")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"ready\":true}"))
+                                .andExpect(status().isNoContent());
+                verify(service).setResumeReady(roomId, "player-1", true);
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/prolong")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"resumeAtEpochMs\":2000000300000}"))
+                                .andExpect(status().isNoContent());
+                verify(service).prolongPause(roomId, "player-1", java.time.Instant.ofEpochMilli(2000000300000L));
+
+                mvc.perform(post("/api/game/" + roomId + "/pause/resume-early"))
+                                .andExpect(status().isNoContent());
+                verify(service).resumePauseEarly(roomId, "player-1");
+        }
+
+        @Test
+        void pauseEndpointsReturnBadRequestForMissingProlongTimeAndConflictOnIllegalState() throws Exception {
+                mvc.perform(post("/api/game/" + roomId + "/pause/prolong")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(content().string("A new resume time is required."));
+
+                org.mockito.Mockito.doThrow(new IllegalStateException("Only the host can resume the game early."))
+                                .when(service).resumePauseEarly(roomId, "player-1");
+                mvc.perform(post("/api/game/" + roomId + "/pause/resume-early"))
+                                .andExpect(status().isConflict())
+                                .andExpect(content().string("Only the host can resume the game early."));
         }
 }

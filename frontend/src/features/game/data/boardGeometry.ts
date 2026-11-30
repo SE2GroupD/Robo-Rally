@@ -78,12 +78,12 @@ export function validateMapLayout({ boards }: MapLayoutData): string[] {
   const ids = new Set<string>();
 
   for (const board of boards) {
-    if (!board.id.trim() || ids.has(board.id)) errors.push(`Board ID must be nonempty and unique: ${board.id}.`);
-    ids.add(board.id);
+    if (!board.boardId.trim() || ids.has(board.boardId)) errors.push(`Board ID must be nonempty and unique: ${board.boardId}.`);
+    ids.add(board.boardId);
     if (!Number.isSafeInteger(board.x) || !Number.isSafeInteger(board.y))
-      errors.push(`Board ${board.id} must have integer coordinates.`);
+      errors.push(`Board ${board.boardId} must have integer coordinates.`);
     if (!['start', 'game'].includes(board.kind) || ![0, 90, 180, 270].includes(board.rotation))
-      errors.push(`Board ${board.id} has an invalid kind or rotation.`);
+      errors.push(`Board ${board.boardId} has an invalid kind or rotation.`);
 
     const { width, height } = boardDimensions(board.kind);
     const positions = new Set<string>();
@@ -100,7 +100,7 @@ export function validateMapLayout({ boards }: MapLayoutData): string[] {
         tile.y >= height ||
         positions.has(key)
       ) {
-        errors.push(`Board ${board.id} has an invalid or duplicate tile position: ${key}.`);
+        errors.push(`Board ${board.boardId} has an invalid or duplicate tile position: ${key}.`);
       }
       positions.add(key);
     }
@@ -121,14 +121,14 @@ export function validateMapLayout({ boards }: MapLayoutData): string[] {
         Math.min(first.right, second.right) > Math.max(first.left, second.left) &&
         Math.min(first.bottom, second.bottom) > Math.max(first.top, second.top)
       ) {
-        errors.push(`Boards ${a.id} and ${b.id} overlap.`);
+        errors.push(`Boards ${a.boardId} and ${b.boardId} overlap.`);
       }
 
       if (!contactSide(a, b)) continue;
 
       const start = a.kind === 'start' ? a : b.kind === 'start' ? b : undefined;
       if (start && contactSide(start, start === a ? b : a) !== rotateDirection('EAST', start.rotation)) {
-        errors.push(`Board ${start.id} can connect only along its exit edge.`);
+        errors.push(`Board ${start.boardId} can connect only along its exit edge.`);
         continue;
       }
 

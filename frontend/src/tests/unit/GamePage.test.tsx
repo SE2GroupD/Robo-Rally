@@ -5,7 +5,14 @@ import type * as RoomApi from '../../features/game/api/roomApi';
 import { act, render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamePage } from '../../features/game/pages/GamePage';
-import { fetchBoardState } from '../../features/game/api/gameApi';
+import {
+  fetchBoardState,
+  prolongGamePause,
+  requestGamePause,
+  resumeGameEarly,
+  submitPauseResumeReady,
+  submitPauseVote,
+} from '../../features/game/api/gameApi';
 import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
 import { roomSocket } from '../fixtures/gameStream';
@@ -128,15 +135,47 @@ describe('active game', () => {
     const room = { ...host, status: 'STARTED' as const, players: [...host.players, guest] };
     const weasel = { registerNumber: 2, card: 'WEASEL_ROUTINE' as const, options: ['TURN_LEFT' as const] };
     vi.mocked(fetchRoom).mockResolvedValue(room);
-    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'host-1', ...weasel }] });
+    const lastResolution: BoardStateDto['lastResolution'] = {
+      round: boardState.round,
+      startingRobots: [],
+      steps: [],
+      revealedRegisters: [
+        { 'host-1': 'MOVE_1', guest: 'MOVE_2' },
+        { 'host-1': 'SPAM', guest: 'MOVE_3' },
+      ],
+    };
+    vi.mocked(fetchBoardState).mockResolvedValue({
+      ...boardState,
+      lastResolution,
+      pendingChoices: [{ playerId: 'host-1', ...weasel }],
+    });
 
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
     expect(await screen.findByRole('dialog', { name: 'Choose your turn' })).toBeInTheDocument();
+    const panel = within(await screen.findByRole('region', { name: 'Revealed registers' }));
+    expect(panel.getByRole('button', { name: 'SPAM' })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Replaced by Weasel Routine' })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Move 3' })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Move 1' })).toBeVisible();
+    expect(panel.queryByText('R3')).toBeNull();
     cleanup();
 
-    vi.mocked(fetchBoardState).mockResolvedValue({ ...boardState, pendingChoices: [{ playerId: 'guest', ...weasel }] });
+    vi.mocked(fetchBoardState).mockResolvedValue({
+      ...boardState,
+      lastResolution: {
+        ...lastResolution,
+        revealedRegisters: [
+          { 'host-1': 'MOVE_1', guest: 'MOVE_2' },
+          { 'host-1': 'MOVE_3', guest: 'WEASEL_ROUTINE' },
+        ],
+      },
+      pendingChoices: [{ playerId: 'guest', ...weasel }],
+    });
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
     expect(await screen.findByText('to pick a turn')).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole('region', { name: 'Revealed registers' })).getByRole('button', { name: 'Weasel Routine' }),
+    ).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -208,12 +247,41 @@ describe('active game', () => {
           .getAllByRole('button')
           .map((button) => button.getAttribute('aria-label')),
       ).toEqual([
-        'Host (You), place 1, 1 of 4 checkpoints completed, next checkpoint 2, Not ready',
-        'Friend, place 2, 0 of 4 checkpoints completed, next checkpoint 1, Not ready',
+        'Host (You), place 1, 1 of 4 checkpoints completed, next checkpoint 2, 0 of 5 registers filled, not submitted',
+        'Friend, place 2, 0 of 4 checkpoints completed, next checkpoint 1, 0 of 5 registers filled, not submitted',
         // The host can kick everyone else.
         'Kick Friend',
       ]),
     );
+  });
+
+  it('shows how many registers every player has filled and who has submitted', async () => {
+    const room = {
+      ...host,
+      status: 'STARTED' as const,
+      players: [...host.players, { playerId: 'guest-1', playerName: 'Friend', avatarId: null }],
+    };
+    vi.mocked(fetchRoom).mockResolvedValue(room);
+    vi.mocked(fetchBoardState).mockResolvedValue({
+      ...boardState,
+      lockedInPlayerIds: ['guest-1'],
+      registerCounts: { 'host-1': 3, 'guest-1': 5 },
+    });
+
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+
+    const positions = await screen.findByRole('region', { name: 'Race positions' });
+    await waitFor(() => {
+      const labels = within(positions)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'));
+      expect(labels[0]).toContain('3 of 5 registers filled, not submitted');
+      expect(labels[1]).toContain('5 of 5 registers filled, submitted');
+    });
+    expect(within(positions).getByText('3 / 5')).toBeInTheDocument();
+    expect(within(positions).getByText('5 / 5')).toBeInTheDocument();
+    expect(within(positions).getByText('Submitted')).toBeInTheDocument();
+    expect(within(positions).getByText('Programming')).toBeInTheDocument();
   });
 
   it('shows the result while keeping the board and final program visible', async () => {
@@ -578,4 +646,187 @@ it('draws a robot whose player already left with the default artwork', async () 
   render(<GamePage room={{ ...host, status: 'STARTED' }} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
 
   await waitFor(() => expect(screen.getByRole('status', { name: 'Robot avatars' })).toHaveTextContent('departed:1'));
+});
+
+it('handles scheduling a pause, voting, host prolong/early resume, and hiding host controls from guests', async () => {
+  const user = userEvent.setup();
+  const room = {
+    ...host,
+    status: 'STARTED' as const,
+    players: [
+      { playerId: 'host-1', playerName: 'Host', avatarId: 1 },
+      { playerId: 'guest-1', playerName: 'Friend', avatarId: 2 },
+      { playerId: 'guest-2', playerName: 'Absent', avatarId: 3 },
+    ],
+  };
+  vi.mocked(fetchRoom).mockResolvedValue(room);
+  vi.mocked(fetchBoardState).mockResolvedValue(boardState);
+
+  const { unmount } = render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  const pauseBtn = await screen.findByRole('button', { name: 'Pause Game' });
+  await user.click(pauseBtn);
+  const scheduleDialog = await screen.findByRole('dialog', { name: 'Schedule Pause' });
+  await user.click(within(scheduleDialog).getByRole('button', { name: '+5 min' }));
+  expect(requestGamePause).toHaveBeenCalledWith('game-1', expect.any(Number));
+  unmount();
+
+  // Open vote where Friend requested pause with a scheduled resume time and Host can vote Yes or No:
+  const scheduledMs = Date.now() + 5 * 60_000;
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    pauseState: {
+      round: 1,
+      requestedByPlayerId: 'guest-1',
+      status: 'OPEN',
+      votes: { 'guest-1': true },
+      voteEndsAtEpochMs: Date.now() + 15_000,
+      requestedResumeAtEpochMs: scheduledMs,
+      resumeReadyPlayerIds: [],
+      pausedInCurrentRound: false,
+    },
+  });
+  const openView = render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  expect(await screen.findByText('Friend requested a pause')).toBeInTheDocument();
+  expect(screen.getByText(/Resume at /)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Pause Game' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Vote Yes' }));
+  expect(submitPauseVote).toHaveBeenCalledWith('game-1', true);
+  openView.unmount();
+
+  // Failed vote result is shown to all players:
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    pauseState: {
+      round: 1,
+      requestedByPlayerId: 'guest-1',
+      status: 'FAILED',
+      votes: { 'guest-1': true, 'host-1': false },
+      resumeReadyPlayerIds: [],
+      pausedInCurrentRound: false,
+    },
+  });
+  const failedView = render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  expect(await screen.findByText(/Pause vote failed/)).toBeInTheDocument();
+  failedView.unmount();
+
+  // Passed vote shows Host the Game Paused dialog with countdown, Ready to Resume, Prolong, and Resume Early:
+  const pauseEndMs = Date.now() + 5 * 60_000;
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    pauseState: {
+      round: 1,
+      requestedByPlayerId: 'guest-1',
+      status: 'PASSED',
+      votes: { 'guest-1': true, 'host-1': true },
+      requestedResumeAtEpochMs: pauseEndMs,
+      pauseEndsAtEpochMs: pauseEndMs,
+      resumeReadyPlayerIds: ['guest-1'],
+      pausedInCurrentRound: true,
+    },
+  });
+  const hostPausedView = render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  const pausedDialog = await screen.findByRole('dialog', { name: 'Game Paused' });
+  expect(within(pausedDialog).getByRole('status', { name: 'Pause countdown' })).toHaveTextContent('05:00');
+  await user.click(within(pausedDialog).getByRole('button', { name: 'Ready to Resume' }));
+  expect(submitPauseResumeReady).toHaveBeenCalledWith('game-1', true);
+
+  await user.click(within(pausedDialog).getByRole('button', { name: 'Prolong +2 min' }));
+  expect(prolongGamePause).toHaveBeenCalledWith('game-1', pauseEndMs + 2 * 60_000);
+
+  await user.click(within(pausedDialog).getByRole('button', { name: 'Resume Early' }));
+  expect(resumeGameEarly).toHaveBeenCalledWith('game-1');
+  hostPausedView.unmount();
+
+  // Guest does NOT see Host Controls (Prolong / Resume Early):
+  const guestRoom = { ...room, playerId: 'guest-1' };
+  vi.mocked(fetchRoom).mockResolvedValue(guestRoom);
+  render(<GamePage room={guestRoom} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  const guestDialog = await screen.findByRole('dialog', { name: 'Game Paused' });
+  expect(within(guestDialog).queryByRole('button', { name: 'Prolong +2 min' })).not.toBeInTheDocument();
+  expect(within(guestDialog).queryByRole('button', { name: 'Resume Early' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Pause Game' })).toBeDisabled();
+});
+
+it('handles rejected pause API calls gracefully without crashing the game page', async () => {
+  const user = userEvent.setup();
+  const room = { ...host, status: 'STARTED' as const };
+  vi.mocked(fetchRoom).mockResolvedValue(room);
+  vi.mocked(fetchBoardState).mockResolvedValue(boardState);
+  vi.mocked(requestGamePause).mockRejectedValueOnce(new Error('Failed to request pause'));
+
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  await user.click(await screen.findByRole('button', { name: 'Pause Game' }));
+  const scheduleDialog = await screen.findByRole('dialog', { name: 'Schedule Pause' });
+  await user.click(within(scheduleDialog).getByRole('button', { name: '+2 min' }));
+
+  expect(requestGamePause).toHaveBeenCalledWith('game-1', expect.any(Number));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Schedule Pause' })).not.toBeInTheDocument());
+});
+
+it('steps away to menu without calling leaveRoom during an ongoing or paused game when onStepAway is provided', async () => {
+  const user = userEvent.setup();
+  const room = { ...host, status: 'STARTED' as const };
+  const onStepAway = vi.fn();
+  const pauseEndMs = Date.now() + 5 * 60_000;
+  vi.mocked(fetchRoom).mockResolvedValue(room);
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    pauseState: {
+      round: 1,
+      requestedByPlayerId: 'host-1',
+      status: 'PASSED',
+      votes: { 'host-1': true },
+      requestedResumeAtEpochMs: pauseEndMs,
+      pauseEndsAtEpochMs: pauseEndMs,
+      resumeReadyPlayerIds: [],
+      pausedInCurrentRound: true,
+    },
+  });
+
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} onStepAway={onStepAway} />);
+  const pausedDialog = await screen.findByRole('dialog', { name: 'Game Paused' });
+  await user.click(within(pausedDialog).getByRole('button', { name: 'Back to Menu (Rejoin Later)' }));
+  expect(onStepAway).toHaveBeenCalledTimes(1);
+  expect(leaveRoom).not.toHaveBeenCalled();
+
+  const headerBackBtn = screen.getByRole('button', { name: 'Back to Menu' });
+  expect(headerBackBtn).toBeEnabled();
+  await user.click(headerBackBtn);
+  expect(onStepAway).toHaveBeenCalledTimes(2);
+  expect(leaveRoom).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Leave Room' })).toBeDisabled();
+});
+
+it('hides the interactive ChoiceTimer and pending choice controls while the game is paused', async () => {
+  const room = { ...host, status: 'STARTED' as const };
+  const pauseEndMs = Date.now() + 5 * 60_000;
+  vi.mocked(fetchRoom).mockResolvedValue(room);
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    pendingChoices: [
+      {
+        playerId: 'host-1',
+        registerNumber: 1,
+        card: 'WEASEL_ROUTINE',
+        options: ['TURN_LEFT', 'TURN_RIGHT', 'U_TURN'],
+        kind: 'CARD',
+        deadline: new Date(Date.now() + 10_000).toISOString(),
+      },
+    ],
+    pauseState: {
+      round: 1,
+      requestedByPlayerId: 'host-1',
+      status: 'PASSED',
+      votes: { 'host-1': true },
+      requestedResumeAtEpochMs: pauseEndMs,
+      pauseEndsAtEpochMs: pauseEndMs,
+      resumeReadyPlayerIds: [],
+      pausedInCurrentRound: true,
+    },
+  });
+
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  expect(await screen.findByRole('dialog', { name: 'Game Paused' })).toBeInTheDocument();
+  expect(screen.queryByRole('complementary', { name: 'Interactive choice timer' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Turn Left' })).not.toBeInTheDocument();
 });

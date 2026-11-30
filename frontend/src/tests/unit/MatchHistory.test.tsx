@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as historyApi from '../../features/game/api/historyApi';
@@ -22,6 +22,7 @@ const mockMatches: MatchHistoryItem[] = [
     status: 'COMPLETED',
     winnerPlayerId: 'me',
     winnerPlayerName: 'AcePilot',
+    replayAvailable: true,
     myResult: {
       playerId: 'me',
       playerName: 'AcePilot',
@@ -55,6 +56,7 @@ const mockMatches: MatchHistoryItem[] = [
     status: 'COMPLETED',
     winnerPlayerId: 'me',
     winnerPlayerName: 'AcePilot',
+    replayAvailable: false,
     myResult: {
       playerId: 'me',
       playerName: 'AcePilot',
@@ -86,7 +88,7 @@ describe('MatchHistoryPage', () => {
   it('renders pilot statistics and match cards when data is loaded', async () => {
     vi.mocked(historyApi.fetchMatchHistory).mockResolvedValue(mockMatches);
 
-    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} />);
+    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} onWatchReplay={vi.fn()} />);
 
     expect(screen.getByText('Loading pilot match logs…')).toBeInTheDocument();
 
@@ -105,7 +107,7 @@ describe('MatchHistoryPage', () => {
     const user = userEvent.setup();
     vi.mocked(historyApi.fetchMatchHistory).mockResolvedValue(mockMatches);
 
-    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} />);
+    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} onWatchReplay={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByText('Risky Crossing')).toBeInTheDocument();
@@ -125,7 +127,7 @@ describe('MatchHistoryPage', () => {
   it('displays empty state when pilot has no history', async () => {
     vi.mocked(historyApi.fetchMatchHistory).mockResolvedValue([]);
 
-    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} />);
+    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} onWatchReplay={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByText('No matches recorded in this category yet.')).toBeInTheDocument();
@@ -136,7 +138,7 @@ describe('MatchHistoryPage', () => {
     const user = userEvent.setup();
     vi.mocked(historyApi.fetchMatchHistory).mockResolvedValue([mockMatches[0]]);
 
-    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} />);
+    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} onWatchReplay={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByText('Risky Crossing')).toBeInTheDocument();
@@ -148,5 +150,42 @@ describe('MatchHistoryPage', () => {
 
     expect(screen.getByText('Final Race Standings')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /hide details/i })).toBeInTheDocument();
+  });
+
+  it('lists every deleted player in a match, even when they share the same id', async () => {
+    const user = userEvent.setup();
+    const deleted = {
+      playerId: 'deleted-user',
+      playerName: 'Deleted user',
+      avatarId: null,
+      robotName: null,
+      completedCheckpoints: 0,
+      won: false,
+    };
+    const match: MatchHistoryItem = {
+      ...mockMatches[0],
+      standings: [mockMatches[0].standings[0], { ...deleted, rank: 2 }, { ...deleted, rank: 3 }],
+    };
+    vi.mocked(historyApi.fetchMatchHistory).mockResolvedValue([match]);
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} onWatchReplay={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: /view standings/i }));
+
+    expect(within(screen.getByRole('table')).getAllByText('Deleted user')).toHaveLength(2);
+    // React warns about duplicate keys on console.error; the key fix means it never does.
+    expect(consoleError.mock.calls.flat().join(' ')).not.toContain('same key');
+    consoleError.mockRestore();
+  });
+  it('opens a saved replay and disables the action for older matches', async () => {
+    const user = userEvent.setup();
+    const onWatchReplay = vi.fn();
+    vi.mocked(historyApi.fetchMatchHistory).mockResolvedValue(mockMatches);
+
+    render(<MatchHistoryPage username="AcePilot" onBack={vi.fn()} onWatchReplay={onWatchReplay} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Watch Replay' }));
+    expect(onWatchReplay).toHaveBeenCalledWith('m1');
+    expect(screen.getByRole('button', { name: 'Replay Unavailable' })).toBeDisabled();
   });
 });

@@ -24,19 +24,19 @@ controller lives in controller, security configuration in security, and runtime 
 in config. Empty repository/entity scan packages in the existing database
 configuration remain unchanged; no persistent entities were introduced.
 
-| Area | Current implementation |
-| --- | --- |
-| REST transport | RoomController, GameController, MapLayoutController, HealthController |
-| Room lifecycle | DefaultRoomService owns lobby operations; RoomLifecycleService coordinates leave/kick with the active game |
-| Game coordination | GameApplicationService uses GameSessionRepository, creates sessions lazily and invokes GameEngine |
-| Rules and state | GameSession, GameMap, RoundResolution, MovementResolver, PriorityResolver, PlayerMat and Robot |
-| Maps | MapLayoutService / DefaultMapLayoutService plus ClasspathMapCatalogRepository, MapDefinitionValidator, MapLayoutAssembler and MapLayoutValidator |
-| WebSocket transport | WebSocketConfig and GameWebSocketController |
-| Game notifications | GameEventPublisher / StompGameEventPublisher: legacy readiness plus revisioned public state |
-| WebSocket access | StompInboundInterceptor, StompRoomAccessRegistry and RoomAccessRevoker; subscription receipts confirm broker registration |
-| Other notifications | RoomEventPublisher port implemented by StompRoomEventPublisher |
-| Storage | RoomRepository and GameSessionRepository have in-memory adapters; public-listing metadata and name/kick bookkeeping remain transient application state |
-| Queries | GameSnapshotFactory captures immutable application result DTOs; GameStateMapper and RoundReplayMapper own API conversion |
+| Area                | Current implementation                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| REST transport      | RoomController, GameController, MapLayoutController, HealthController                                                                                  |
+| Room lifecycle      | DefaultRoomService owns lobby operations; RoomLifecycleService coordinates leave/kick with the active game                                             |
+| Game coordination   | GameApplicationService uses GameSessionRepository, creates sessions lazily and invokes GameEngine                                                      |
+| Rules and state     | GameSession, GameMap, RoundResolution, MovementResolver, PriorityResolver, PlayerMat and Robot                                                         |
+| Maps                | MapLayoutService / DefaultMapLayoutService plus ClasspathMapCatalogRepository, MapDefinitionValidator, MapLayoutAssembler and MapLayoutValidator       |
+| WebSocket transport | WebSocketConfig and GameWebSocketController                                                                                                            |
+| Game notifications  | GameEventPublisher / StompGameEventPublisher: legacy readiness plus revisioned public state                                                            |
+| WebSocket access    | StompInboundInterceptor, StompRoomAccessRegistry and RoomAccessRevoker; subscription receipts confirm broker registration                              |
+| Other notifications | RoomEventPublisher port implemented by StompRoomEventPublisher                                                                                         |
+| Storage             | RoomRepository and GameSessionRepository have in-memory adapters; public-listing metadata and name/kick bookkeeping remain transient application state |
+| Queries             | GameSnapshotFactory captures immutable application result DTOs; GameStateMapper and RoundReplayMapper own API conversion                               |
 
 RoomCoordinator is the shared per-room boundary for room, public-listing and game
 operations. Membership checks, lazy session creation, engine execution and snapshot
@@ -146,16 +146,16 @@ com.groupd:roborally. Docker continues to run app.jar.
 
 ### 6. Layer suffixes
 
-| Role | Naming rule |
-| --- | --- |
-| Controllers | *Controller |
-| Application services | *Service; use descriptive implementations such as DefaultRoomService |
-| Repository contracts/adapters | *Repository; adapters identify storage, e.g. InMemoryGameSessionRepository |
-| API transfer types | *Request for input; *Response for all output and nested response objects |
-| Application query transfer types | *ResultResponse; no Jackson annotations or dependency on public API representations |
-| Database entities | *Entity, if persistence is introduced |
-| Mappers, factories and event publishers | *Mapper, *Factory and *EventPublisher |
-| Domain values and internal commands | Responsibility-based nouns, e.g. RoundReplay, RobotSnapshot and ProgramSubmission |
+| Role                                    | Naming rule                                                                         |
+| --------------------------------------- | ----------------------------------------------------------------------------------- |
+| Controllers                             | *Controller                                                                         |
+| Application services                    | *Service; use descriptive implementations such as DefaultRoomService                |
+| Repository contracts/adapters           | *Repository; adapters identify storage, e.g. InMemoryGameSessionRepository          |
+| API transfer types                      | *Request for input; *Response for all output and nested response objects            |
+| Application query transfer types        | *ResultResponse; no Jackson annotations or dependency on public API representations |
+| Database entities                       | *Entity, if persistence is introduced                                               |
+| Mappers, factories and event publishers | *Mapper, *Factory and *EventPublisher                                               |
+| Domain values and internal commands     | Responsibility-based nouns, e.g. RoundReplay, RobotSnapshot and ProgramSubmission   |
 
 Pushed notifications use the EventResponse suffix: PlayerReadyEventResponse and
 PlayerKickedEventResponse. Domain objects do not acquire Entity suffixes simply
@@ -166,12 +166,12 @@ because they represent game state.
 Client commands use /app/game/{roomId}/…; server broadcasts use
 /topic/game/{roomId}/…. Keep endpoint suffixes descriptive and kebab-case.
 
-| Purpose | Destination |
-| --- | --- |
-| Ready command | /app/game/{roomId}/player-ready |
-| Ready notification | /topic/game/{roomId}/ready-status |
-| Kick notification | /topic/game/{roomId}/kicked |
-| Reserved robot names | /topic/game/{roomId}/robot-names |
+| Purpose              | Destination                       |
+| -------------------- | --------------------------------- |
+| Ready command        | /app/game/{roomId}/player-ready   |
+| Ready notification   | /topic/game/{roomId}/ready-status |
+| Kick notification    | /topic/game/{roomId}/kicked       |
+| Reserved robot names | /topic/game/{roomId}/robot-names  |
 
 The roomId placeholder denotes the existing shared room/game UUID. Existing
 REST paths and JSON gameId fields retain their names. The SockJS endpoint and
@@ -184,21 +184,21 @@ topics. Deploy the corresponding frontend and backend together.
 SRP means one reason to change, not one method per class. Extract behavior when
 its rules or dependencies change independently.
 
-| Role | Owns | Must not own |
-| --- | --- | --- |
-| REST/WebSocket controller | Input binding, authenticated identity, transport validation and error translation | Game rules, state storage or broadcast orchestration |
-| GameApplicationService | Use-case authorization, coordination, engine invocation, snapshot creation and publication | Movement or card rules |
-| DefaultRoomService | Membership, host, lobby configuration and room lifecycle | Round resolution or messaging |
-| GameEngine | Rule execution through focused rule components and domain results | Spring, HTTP, STOMP, repositories or DTOs |
-| GameSession | Live game state and its invariants | Transport representations |
-| Repository adapters | Lookup, insertion and removal of rooms/sessions | Gameplay or authorization |
-| Event publisher adapter | Destination selection and message serialization | Deciding whether a command is legal |
-| DTO mappers | Public and player-specific representations | State mutation |
-| Map catalog | Resource loading, validation and immutable course definitions | Live session mutation |
+| Role                      | Owns                                                                                       | Must not own                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| REST/WebSocket controller | Input binding, authenticated identity, transport validation and error translation          | Game rules, state storage or broadcast orchestration |
+| GameApplicationService    | Use-case authorization, coordination, engine invocation, snapshot creation and publication | Movement or card rules                               |
+| DefaultRoomService        | Membership, host, lobby configuration and room lifecycle                                   | Round resolution or messaging                        |
+| GameEngine                | Rule execution through focused rule components and domain results                          | Spring, HTTP, STOMP, repositories or DTOs            |
+| GameSession               | Live game state and its invariants                                                         | Transport representations                            |
+| Repository adapters       | Lookup, insertion and removal of rooms/sessions                                            | Gameplay or authorization                            |
+| Event publisher adapter   | Destination selection and message serialization                                            | Deciding whether a command is legal                  |
+| DTO mappers               | Public and player-specific representations                                                 | State mutation                                       |
+| Map catalog               | Resource loading, validation and immutable course definitions                              | Live session mutation                                |
 
 GameEngine is a target orchestration role, not a replacement giant class.
 Reuse MovementResolver, PriorityResolver and other focused rule components.
-Structural work does not add mechanics. SPAM damage cards, rebooting and board lasers
+Structural work does not add mechanics. SPAM, Worm and Trojan Horse damage cards, rebooting and board lasers
 (described under "Damage, rebooting and board lasers") are the exception and are
 specified by their own user stories.
 
@@ -211,7 +211,7 @@ The domain must be plain Java with no Spring, HTTP, STOMP, persistence or
 transport-DTO imports. Application services depend on domain types and ports.
 Infrastructure implements these ports; configuration wires implementations.
 
-~~~mermaid
+```mermaid
 flowchart LR
     Client --> API["REST / STOMP controllers"]
     API --> App["Application services"]
@@ -220,7 +220,7 @@ flowchart LR
     Infra["In-memory / STOMP adapters"] -. implements .-> Ports
     Config["Spring configuration"] -. wires .-> App
     Config -. wires .-> Infra
-~~~
+```
 
 ## Package structure and remaining responsibilities
 
@@ -228,7 +228,7 @@ Use the product root package com.groupd.roborally and the RoboRallyApplication
 launcher. The naming pass migrated the scaffold package and Maven coordinates
 to com.groupd:roborally. Create only packages with actual responsibilities.
 
-~~~text
+```text
 com.groupd.roborally
 ├── controller              # HealthController
 ├── game
@@ -263,7 +263,7 @@ com.groupd.roborally
 ├── security
 │   └── messaging           # STOMP identity, access revocation and subscription receipts
 └── config
-~~~
+```
 
 The server is the entire Spring Boot application, not an additional layer.
 Repository interfaces and implementations share their feature's repository
@@ -303,15 +303,15 @@ rule-execution names; they are not storage repositories or transport controllers
 MapLayoutAssembler composes definitions and therefore lives in mapper.
 No empty package is created solely to satisfy the tree.
 
-| Responsibility | Current classes / package |
-| --- | --- |
-| Room operations | DefaultRoomService, DefaultPublicRoomService, RoomLifecycleService and RoomCoordinator in room.service |
-| Game use cases | GameApplicationService and GameSnapshotFactory in game.service |
-| Game rules | GameEngine, MovementResolver, PriorityResolver in game.service.engine |
-| Game state | GameSession, RoundResolution, Robot, PlayerMat in game.model |
-| Catalog reading | ClasspathMapCatalogRepository in maps.repository |
-| Map validation/composition | maps.validation and maps.mapper |
-| Serialization and wiring | config; security remains separate |
+| Responsibility             | Current classes / package                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Room operations            | DefaultRoomService, DefaultPublicRoomService, RoomLifecycleService and RoomCoordinator in room.service |
+| Game use cases             | GameApplicationService and GameSnapshotFactory in game.service                                         |
+| Game rules                 | GameEngine, MovementResolver, PriorityResolver in game.service.engine                                  |
+| Game state                 | GameSession, RoundResolution, Robot, PlayerMat in game.model                                           |
+| Catalog reading            | ClasspathMapCatalogRepository in maps.repository                                                       |
+| Map validation/composition | maps.validation and maps.mapper                                                                        |
+| Serialization and wiring   | config; security remains separate                                                                      |
 
 GameEngine, DefaultRoomService and the room/session repository adapters are now
 implemented. Domain-to-API DTO references were removed in step 3. GameMap currently
@@ -329,18 +329,18 @@ loaders or catalog services. Avoid a generic shared/util package.
 concepts where they share state and invariants; it does not require one Java
 class for every diagram box.
 
-| Model concept | Current representation and ownership |
-| --- | --- |
-| User / Lobby | JWT subject identifies the user; GameRoom is the lobby, managed by DefaultRoomService |
-| Lobby has zero or one Game | RoomRepository stores the lobby independently; GameSessionRepository creates its active game lazily after start, keyed by the same ID |
-| Game / Player / Robot | GameSession owns robots and player-specific state keyed by authenticated player ID; RoomPlayer stores lobby identity and selection |
-| PlayerMat / Hand / DrawPile / DiscardPile / five RegisterSlots | Each player's PlayerMat owns these collections and lock-in state; GameSession retains submitted programs for activation |
-| Round / ProgrammingPhase / ActivationPhase | GameEngine accepts programming and begins RoundResolution when all required players submit; interactive cards pause activation |
-| Phase / ActivationStep | The diagram's two phases are round stages; ActivationStep enumerates activation substeps, not the diagram's ProgrammingPhase/ActivationPhase types |
-| Map / StartBoard / GameBoard | MapLayout contains placed board definitions; the Java GameMap is the compiled playable map, not one 10×10 physical board |
-| Tile / active objects / checkpoints | Existing domain tile values and resolvers implement available mechanics; GameSession tracks each player's checkpoint progress |
-| Card hierarchy | Card is a sealed interface: ProgrammingCard (Move, BackUp, Turn, Again, plus PowerUp, an existing card the diagram does not show), SpecialProgrammingCard (WeaselRoutine, SandboxRoutine) and DamageCard (Spam). CardType is only the API identifier of a card; domain code uses Card |
-| Laser / PriorityAntenna / Pit | Tile.laser (Laser: direction and beams) fires in the board laser step; reboot tokens (Tile.rebootToken) belong to game boards |
+| Model concept                                                  | Current representation and ownership                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| User / Lobby                                                   | JWT subject identifies the user; GameRoom is the lobby, managed by DefaultRoomService                                                                                                                                                                                                                    |
+| Lobby has zero or one Game                                     | RoomRepository stores the lobby independently; GameSessionRepository creates its active game lazily after start, keyed by the same ID                                                                                                                                                                    |
+| Game / Player / Robot                                          | GameSession owns robots and player-specific state keyed by authenticated player ID; RoomPlayer stores lobby identity and selection                                                                                                                                                                       |
+| PlayerMat / Hand / DrawPile / DiscardPile / five RegisterSlots | Each player's PlayerMat owns these collections and lock-in state; GameSession retains submitted programs for activation                                                                                                                                                                                  |
+| Round / ProgrammingPhase / ActivationPhase                     | GameEngine accepts programming and begins RoundResolution when all required players submit; interactive cards pause activation                                                                                                                                                                           |
+| Phase / ActivationStep                                         | The diagram's two phases are round stages; ActivationStep enumerates activation substeps, not the diagram's ProgrammingPhase/ActivationPhase types                                                                                                                                                       |
+| Map / StartBoard / GameBoard                                   | MapLayout contains placed board definitions; the Java GameMap is the compiled playable map, not one 10×10 physical board                                                                                                                                                                                 |
+| Tile / active objects / checkpoints                            | Existing domain tile values and resolvers implement available mechanics; GameSession tracks each player's checkpoint progress                                                                                                                                                                            |
+| Card hierarchy                                                 | Card is a sealed interface: ProgrammingCard (Move, BackUp, Turn, Again, plus PowerUp, an existing card the diagram does not show), SpecialProgrammingCard (WeaselRoutine, SandboxRoutine) and DamageCard (Spam, Worm, TrojanHorse). CardType is only the API identifier of a card; domain code uses Card |
+| Laser / PriorityAntenna / Pit                                  | Tile.laser (Laser: direction and beams) fires in the board laser step; reboot tokens (Tile.rebootToken) belong to game boards                                                                                                                                                                            |
 
 The diagram specifies 2–6 players for multiplayer. Solo training is an existing
 product exception and remains supported. Board-size definitions and the
@@ -377,6 +377,7 @@ under coordination, then release it before network publication. Do not expose
 mutable live entities to transport code.
 
 Lifecycle:
+
 1. Create/join a waiting room and configure map, robots and start positions.
 2. Start after validating host permissions, player count and spawn availability.
 3. Deal cards server-side and accept valid player programs.
@@ -388,7 +389,7 @@ Lifecycle:
 A network disconnect is not an explicit leave. Reconnect retrieves authoritative
 state. Preserve existing solo-training and multiplayer rules.
 
-~~~mermaid
+```mermaid
 sequenceDiagram
     participant C as Client
     participant T as Transport
@@ -406,26 +407,27 @@ sequenceDiagram
     P-->>C: Live update
     A-->>T: Command result
     T-->>C: Response
-~~~
+```
 
 ## Transport contracts and security
 
 Keep these existing routes and messages during structural refactoring:
 
-| Surface | Existing contract |
-| --- | --- |
-| Room creation/join | POST /api/games, POST /api/games/join |
-| Room query/start/leave/kick | GET /api/games/{gameId}; POST suffixes /start, /leave, /kick |
-| Public rooms | GET /api/games/public; POST /api/games/public/{gameId}/join |
-| Lobby configuration | PUT suffixes /visibility, /max-players, /robot-name; POST suffixes /robot, /robot-name/suggestion, /map, /start-tile |
-| Gameplay queries | GET /api/game/{roomId}/hand and /state; additive /snapshot for reconnect recovery |
-| Gameplay commands | POST /api/game/{roomId}/registers and /choice (interactive card `choice`, or reboot `direction`) |
-| Map catalog | GET /api/maps |
-| SockJS/STOMP connection | /api/ws-roborally |
-| Ready command | /app/game/{roomId}/player-ready |
-| Ready broadcast | /topic/game/{roomId}/ready-status with playerId and isReady |
-| Public game state | /topic/game/{roomId}/state-update with GameStateResponse, revision and readyPlayers |
-| Room broadcasts | /topic/game/{roomId}/kicked and /robot-names |
+| Surface                     | Existing contract                                                                                                                   |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Room creation/join          | POST /api/games (optional `training`, `maxPlayers`, `wormInStartingDecks`, `trojanHorseInStartingDecks`), POST /api/games/join      |
+| Room query/start/leave/kick | GET /api/games/{gameId}; POST suffixes /start, /leave, /kick                                                                        |
+| Public rooms                | GET /api/games/public; POST /api/games/public/{gameId}/join                                                                         |
+| Lobby configuration         | PUT suffixes /visibility, /max-players, /deck-options, /robot-name; POST suffixes /robot, /robot-name/suggestion, /map, /start-tile |
+| Gameplay queries            | GET /api/game/{roomId}/hand and /state; additive /snapshot for reconnect recovery                                                   |
+| Gameplay commands           | POST /api/game/{roomId}/registers and /choice (interactive card `choice`, or reboot `direction`)                                    |
+| Programming progress        | PUT /api/game/{roomId}/register-progress with `filledRegisters` (0 to 5) and optional `expectedRound`: only the number is sent     |
+| Map catalog                 | GET /api/maps                                                                                                                       |
+| SockJS/STOMP connection     | /api/ws-roborally                                                                                                                   |
+| Ready command               | /app/game/{roomId}/player-ready                                                                                                     |
+| Ready broadcast             | /topic/game/{roomId}/ready-status with playerId and isReady                                                                         |
+| Public game state           | /topic/game/{roomId}/state-update with GameStateResponse, revision, readyPlayers and registerCounts (filled registers per player)  |
+| Room broadcasts             | /topic/game/{roomId}/kicked and /robot-names                                                                                        |
 
 The singular /api/game and plural /api/games are intentional existing contracts.
 Do not normalize them during package moves.
@@ -483,6 +485,7 @@ compatibility. The current frontend supplies expectedRound for these commands.
 This is not general command deduplication or same-round optimistic concurrency.
 
 Implemented frontend reconnect protocol:
+
 1. Connect with a valid token; subscribe to state-update with a unique STOMP receipt
    header and buffer received state messages.
 2. Wait for the matching RECEIPT. StompSubscriptionReceiptInterceptor emits it only
@@ -507,25 +510,52 @@ and [message ordering guidance](https://docs.spring.io/spring-framework/referenc
 ## Damage, rebooting and board lasers
 
 Cards follow domainModel.md: `Card` permits `ProgrammingCard`, `SpecialProgrammingCard` and
-`DamageCard`; `Spam` is the only damage card and its supply is unlimited. Domain code (PlayerMat,
+`DamageCard`; `Spam`, `Worm` and `TrojanHorse` are the damage cards (there is no VIRUS). The supply of SPAM is
+unlimited; a Worm or Trojan Horse only exists in a starting deck when the host turned that option on. Domain code (PlayerMat,
 RoundResolution, MovementResolver, GameEngine) works on `Card`; `CardType` is the identifier that
-travels over the API, so JSON card names are unchanged and WORM, VIRUS and TROJAN_HORSE no longer exist.
+travels over the API (`WORM` and `TROJAN_HORSE` joined `SPAM`; other JSON card names are unchanged).
 
 - Damage: `PlayerMat.takeDamage` puts SPAM cards in the discard pile; they are shuffled into the draw
   pile with it and can be drawn, programmed in any register and are discarded unplayed like other cards.
 - A SPAM card in an activating register is removed from the deck. The top card of the draw pile (the
   discard pile is reshuffled in if it is empty) is played in its place; replacement SPAM cards are removed
-  the same way until a non-damage card is played. `RobotActionSnapshot.replacement` and
+  the same way until a card that is not damage is played (a Trojan Horse drawn this way gives 2 SPAM, a Worm reboots
+  the robot, see below). One chain, `PlayerMat.playReplacement`, serves SPAM, Trojan Horse and the Again rule below.
+  `RobotActionSnapshot.replacement` and
   `RobotStepResponse.replacement` tell all players which card was played. A replacement that needs a choice
   (Weasel/Sandbox Routine) pauses the round like a programmed one, and AGAIN repeats what the replacement did.
   The replacement is discarded with the round's other played cards.
+- Worm (optional): `CreateRoomRequest.wormInStartingDecks` (default false; the host can change it in the waiting room
+  with `PUT /deck-options` / `RoomService.setDeckOptions`, host only, locked once the game starts; returned in
+  `RoomResponse` and kept in the game snapshot) puts one `Worm` in each player's starting deck in addition to the
+  default cards, in training rooms as well. It is a damage card like SPAM: it can be drawn, programmed in any register
+  and is discarded unplayed at the end of the round. When its register activates (`MovementResolver.activateWorm`)
+  it is removed from the deck for good (`PlayerMat.activateWorm`), nothing is played in its place, and the robot
+  reboots at once from where it stands, exactly like a fall: 2 SPAM, the registers that have not activated are
+  discarded, the robot goes to the reboot token of its board or its start space, and the player picks the facing when no
+  token fixes it. A Worm that is drawn as the replacement for a SPAM does the same. In the replay the step has
+  `card` WORM (or SPAM with `replacement` WORM), `rebooted` true and `damageTaken` 2; `fellX`/`fellY` are null
+  because the robot did not fall.
+- Trojan Horse (optional): `trojanHorseInStartingDecks` works like `wormInStartingDecks` (off by default, set at creation or
+  with `PUT /deck-options`, in `RoomResponse` and the game snapshot) and the two options are independent. It is a damage card
+  like SPAM: drawn, programmed in any register, discarded unplayed. When its register activates
+  (`PlayerMat.activateTrojanHorse`): the player takes 2 SPAM into the discard pile, the Trojan Horse is removed from the
+  deck, and the top card of the deck is played in the register. The SPAM goes to the discard pile first, so an empty
+  deck is rebuilt from the discard pile including them. A damage card drawn as the replacement is handled the same way
+  until a non-damage card is played: SPAM is removed, a further Trojan Horse gives 2 more SPAM, a Worm reboots.
+  `RobotStepResponse` shows `card` TROJAN_HORSE, `replacement` the card played, and `damageTaken` with the SPAM
+  (`RoundResolution.recordDamage`), so every player sees both. Special rule: an AGAIN in the register right after a
+  Trojan Horse does not repeat anything but plays the top card of the deck (`RoundResolution.followsTrojanHorse`,
+  `PlayerMat.playTopCard`; the Again stays in its register and is discarded normally). Its `replacement` is the card
+  drawn; a later Again repeats that card as usual. Only a programmed Trojan Horse starts this rule, not one that was
+  merely drawn as the replacement for another damage card.
 - Falling: moving (by card, push, belt or push panel) off the map or onto a pit is not blocked; the robot stops
   and reboots. `GameMap.isBlocked` (walls, antenna) and `GameMap.isFallPosition` (off the map, pit) replace the old
   "the edge is a wall" rule; `canMove` keeps its meaning for tile-to-tile steps.
 - Reboot: the player gets 2 SPAM cards in the discard pile and discards the registers that have not activated.
   The robot goes to a reboot token of the board it fell from (the nearest one if the board has several), or to its
   own start space if that board has no token. Tokens belong to the course, like checkpoints: `rebootTokens` in the
-  course file (`boardId`, `x`, `y`, `direction`) on start boards and game boards alike. Board templates cannot carry
+  map file (`boardId`, `x`, `y`, `direction`) on start boards and game boards alike. Board templates cannot carry
   tokens. Special rule "reboot token on the start board": a course with a token on its start board (at most one) sends
   every rebooting robot to it, whichever board it fell from. A robot that lands on any token faces the way its arrow
   points, so no facing is chosen and the round does not pause; the arrow also pushes an occupant. Only a robot that
@@ -552,20 +582,21 @@ travels over the API, so JSON card names are unchanged and WORM, VIRUS and TROJA
 
 ## Ordered implementation checklist
 
-| Step | Work | Completion criteria |
-| --- | --- | --- |
-| 1 | Record existing contracts and baseline tests | Endpoints, payloads and rules have regression coverage |
-| 2 — complete | Move code into feature packages | Imports, scanning and clean-build tests work; no behavior or wire changes |
-| 3 — complete | Remove domain transport dependencies | Domain results replace RoundReplayResponse; mappers preserve JSON; domain has no transport imports |
-| 4 — complete | Extract use cases, storage and publication | Controllers delegate; engine is testable without Spring; room messaging uses ports |
-| 5 — complete | Introduce shared per-room coordination | Start/leave/kick/submit and lazy-creation/close races tested; no publication under locks; publisher failures cannot interrupt cleanup; public metadata removed on close |
-| 6 — complete (backend) | Add authorized revisioned live updates | Destination authorization, revocation/expiry, delayed revisions, private snapshots and receipt-confirmed reconnect tested |
-| 7 — complete (game state) | Consume revisioned game updates | Receipt-confirmed recovery, stale-update rejection and private-hand restoration tested; game polling removed; room polling retained |
+| Step                      | Work                                         | Completion criteria                                                                                                                                                     |
+| ------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1                         | Record existing contracts and baseline tests | Endpoints, payloads and rules have regression coverage                                                                                                                  |
+| 2 — complete              | Move code into feature packages              | Imports, scanning and clean-build tests work; no behavior or wire changes                                                                                               |
+| 3 — complete              | Remove domain transport dependencies         | Domain results replace RoundReplayResponse; mappers preserve JSON; domain has no transport imports                                                                      |
+| 4 — complete              | Extract use cases, storage and publication   | Controllers delegate; engine is testable without Spring; room messaging uses ports                                                                                      |
+| 5 — complete              | Introduce shared per-room coordination       | Start/leave/kick/submit and lazy-creation/close races tested; no publication under locks; publisher failures cannot interrupt cleanup; public metadata removed on close |
+| 6 — complete (backend)    | Add authorized revisioned live updates       | Destination authorization, revocation/expiry, delayed revisions, private snapshots and receipt-confirmed reconnect tested                                               |
+| 7 — complete (game state) | Consume revisioned game updates              | Receipt-confirmed recovery, stale-update rejection and private-hand restoration tested; game polling removed; room polling retained                                     |
 
 The initial fixes, steps 2–7 and the naming standardization pass are delivered. The Spring layer package organization is also complete. Keep each later step independently reviewable and
 preserve compatibility until an explicitly coordinated contract migration.
 
 Additional follow-up criteria from the backend audit:
+
 - Replace HTTP-specific service exceptions with application exceptions mapped at
   REST/STOMP boundaries, preserving public error contracts.
 - Resolve the game/map definition dependency cycle through a focused domain
@@ -577,9 +608,9 @@ Additional follow-up criteria from the backend audit:
 
 Run from the repository root:
 
-~~~sh
+```sh
 mvn -q -f backend/pom.xml test
-~~~
+```
 
 Current targeted regression coverage checks authenticated ready delegation,
 ready/not-ready publication, no publication after rejection, publication outside

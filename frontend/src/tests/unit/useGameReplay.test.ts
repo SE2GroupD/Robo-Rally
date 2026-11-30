@@ -74,6 +74,25 @@ it('does not replay a resolution that was already there on first load', () => {
   expect(result.current.robots).toEqual(after.robots);
 });
 
+it('finishes the animation early when another player starts the next programming timer', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: after });
+  expect(result.current.isReplaying).toBe(true);
+  rerender({ s: { ...after, programmingDeadline: '2026-01-01T00:00:30Z' } });
+  await tick();
+  expect(result.current.isReplaying).toBe(false);
+  expect(result.current.programmingRound).toBe(2);
+  expect(result.current.robots).toEqual(after.robots);
+});
+
+it('does not start a past animation when the next programming timer is already running', () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: { ...after, programmingDeadline: '2026-01-01T00:00:30Z' } });
+  expect(result.current.isReplaying).toBe(false);
+  expect(result.current.programmingRound).toBe(2);
+  expect(result.current.robots).toEqual(after.robots);
+});
+
 it('stops animating quietly when the game view closes mid-replay', async () => {
   const { result, rerender, unmount } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
   rerender({ s: after });
@@ -102,6 +121,82 @@ it('settles on no robots if the state disappears during a replay, and places rob
   await tick();
   expect(result.current.isReplaying).toBe(false);
   expect(result.current.robots).toEqual([]);
+});
+
+it('reveals all cards before movement, keeps prior registers and clears after the last animation', async () => {
+  const first = { A: 'MOVE_2', B: 'MOVE_1' } as const;
+  const second = { A: 'SPAM', B: 'TURN_RIGHT' } as const;
+  const state = {
+    ...after,
+    lastResolution: {
+      ...resolution,
+      revealedRegisters: [first, second],
+      steps: [
+        ...resolution.steps,
+        {
+          registerNumber: 2,
+          phases: [
+            {
+              phase: 'CARD' as const,
+              robots: [{ ...start, card: 'SPAM' as const, replacement: 'POWER_UP' as const, x: 3, y: 2 }],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: state });
+  expect(result.current.revealed).toEqual([first]);
+  expect(result.current.robots).toEqual([start]);
+  await act(async () => vi.advanceTimersByTimeAsync(4 * 350));
+  expect(result.current.revealed).toEqual([first, second]);
+  expect(result.current.replacements[1]).toEqual({});
+  await tick();
+  expect(result.current.replacements[1]).toEqual({ A: 'POWER_UP' });
+  await tick();
+  expect(result.current.revealed).toBeUndefined();
+});
+
+it('continues an updated replay without duplicating a register when another player answers mid-animation', async () => {
+  const reveals = [{ A: 'MOVE_2', B: 'WEASEL_ROUTINE' }] as const;
+  const partial = { ...resolution, revealedRegisters: [...reveals] };
+  const paused = {
+    ...before,
+    lastResolution: partial,
+    pendingChoices: [
+      {
+        playerId: 'B',
+        registerNumber: 1,
+        card: 'WEASEL_ROUTINE' as const,
+        options: ['TURN_LEFT' as const],
+      },
+    ],
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: paused });
+  await tick();
+  const turn = { ...start, playerId: 'B', direction: 'WEST' as const, card: 'WEASEL_ROUTINE' as const };
+  rerender({
+    s: {
+      ...after,
+      lastResolution: {
+        ...partial,
+        steps: [
+          ...partial.steps,
+          {
+            registerNumber: 1,
+            phases: [{ phase: 'CARD', robots: [turn] }],
+          },
+        ],
+      },
+    },
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(4 * 350));
+  expect(result.current.robots.find((robot) => robot.playerId === 'B')?.direction).toBe('WEST');
+  expect(result.current.revealed).toEqual(reveals);
+  await tick();
+  expect(result.current.revealed).toBeUndefined();
 });
 
 it('replays a round up to where it stopped for a choice, then the rest once it carries on', async () => {
@@ -259,5 +354,215 @@ it('reports the card played in place of a SPAM and the damage a board laser deal
   expect(result.current.playback).toMatchObject({ phase: 'BOARD_LASER', damage: { A: 1 } });
   await tick();
 
+  expect(result.current.isReplaying).toBe(false);
+});
+
+it('keeps who shot whom while the robot lasers fire', async () => {
+  const beam = { x: 1, y: 1, direction: 'EAST' as const, endX: 4, endY: 1, beams: 1, hitPlayerId: 'B', shooterPlayerId: 'A' };
+  const fired: TurnResolutionDto = {
+    round: 1,
+    startingRobots: [start],
+    steps: [
+      {
+        registerNumber: 1,
+        phases: [
+          {
+            phase: 'ROBOT_LASER',
+            robots: [
+              { card: null, ...start },
+              { playerId: 'B', card: null, x: 4, y: 1, direction: 'WEST', damageTaken: 1 },
+            ],
+            beams: [beam],
+          },
+        ],
+      },
+    ],
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({ s: { ...before, round: 2, lastResolution: fired } });
+
+  await tick();
+  expect(result.current.playback).toMatchObject({ phase: 'ROBOT_LASER', beams: [beam], damage: { B: 1 } });
+  expect(result.current.playback?.beams?.[0]).toMatchObject({ shooterPlayerId: 'A', hitPlayerId: 'B' });
+  await tick();
+  await advance(300);
+  expect(result.current.isReplaying).toBe(false);
+});
+
+it('shows the card that replaced a Trojan Horse, and the SPAM it gave, while it replays', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({
+    s: {
+      ...before,
+      round: 2,
+      robots: [{ playerId: 'A', x: 3, y: 1, direction: 'EAST' }],
+      lastResolution: cardResolution({ card: 'TROJAN_HORSE', replacement: 'MOVE_2', damageTaken: 2 }),
+    },
+  });
+
+  await tick();
+  expect(result.current.playback).toMatchObject({
+    cards: { A: 'TROJAN_HORSE' },
+    replacements: { A: 'MOVE_2' },
+    damage: { A: 2 },
+    rebooted: [],
+  });
+  expect(result.current.robots[0]).toMatchObject({ x: 2, y: 1 }); // the replacement card moves the robot
+});
+
+it('shows a Worm as a reboot even though the robot did not fall', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({
+    s: {
+      ...before,
+      round: 2,
+      robots: [{ playerId: 'A', x: 1, y: 1, direction: 'NORTH' }],
+      lastResolution: cardResolution({ card: 'WORM', x: 1, y: 1, direction: 'NORTH', damageTaken: 2, rebooted: true }),
+    },
+  });
+
+  await tick();
+  expect(result.current.playback).toMatchObject({ cards: { A: 'WORM' }, damage: { A: 2 }, rebooted: ['A'] });
+  await tick();
+  expect(result.current.robotFx).toEqual({ A: 'falling' });
+  await advance(700);
+  expect(result.current.robotFx).toEqual({ A: 'dropping' });
+  await advance(950);
+  expect(result.current.isReplaying).toBe(false);
+});
+
+it('shows the card an Again played instead of repeating a Trojan Horse', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({
+    s: {
+      ...before,
+      round: 2,
+      robots: [{ playerId: 'A', x: 3, y: 1, direction: 'EAST' }],
+      lastResolution: cardResolution({ card: 'AGAIN', replacement: 'MOVE_2' }),
+    },
+  });
+
+  await tick();
+  expect(result.current.playback).toMatchObject({ cards: { A: 'AGAIN' }, replacements: { A: 'MOVE_2' } });
+});
+
+const cardResolution = (robot: Record<string, unknown>): TurnResolutionDto => ({
+  round: 1,
+  startingRobots: [start],
+  steps: [
+    {
+      registerNumber: 1,
+      phases: [{ phase: 'CARD', robots: [{ playerId: 'A', x: 3, y: 1, direction: 'EAST', ...robot } as never] }],
+    },
+  ],
+});
+
+it('shows the card that replaced a Trojan Horse, and the SPAM it gave, while it replays', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({
+    s: {
+      ...before,
+      round: 2,
+      robots: [{ playerId: 'A', x: 3, y: 1, direction: 'EAST' }],
+      lastResolution: cardResolution({ card: 'TROJAN_HORSE', replacement: 'MOVE_2', damageTaken: 2 }),
+    },
+  });
+
+  await tick();
+  expect(result.current.playback).toMatchObject({
+    cards: { A: 'TROJAN_HORSE' },
+    replacements: { A: 'MOVE_2' },
+    damage: { A: 2 },
+    rebooted: [],
+  });
+  expect(result.current.robots[0]).toMatchObject({ x: 2, y: 1 }); // the replacement card moves the robot
+});
+
+it('shows a Worm as a reboot even though the robot did not fall', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({
+    s: {
+      ...before,
+      round: 2,
+      robots: [{ playerId: 'A', x: 1, y: 1, direction: 'NORTH' }],
+      lastResolution: cardResolution({ card: 'WORM', x: 1, y: 1, direction: 'NORTH', damageTaken: 2, rebooted: true }),
+    },
+  });
+
+  await tick();
+  expect(result.current.playback).toMatchObject({ cards: { A: 'WORM' }, damage: { A: 2 }, rebooted: ['A'] });
+  await tick();
+  expect(result.current.robotFx).toEqual({ A: 'falling' });
+  await advance(700);
+  expect(result.current.robotFx).toEqual({ A: 'dropping' });
+  await advance(950);
+  expect(result.current.isReplaying).toBe(false);
+});
+
+it('shows the card an Again played instead of repeating a Trojan Horse', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+  rerender({
+    s: {
+      ...before,
+      round: 2,
+      robots: [{ playerId: 'A', x: 3, y: 1, direction: 'EAST' }],
+      lastResolution: cardResolution({ card: 'AGAIN', replacement: 'MOVE_2' }),
+    },
+  });
+
+  await tick();
+  expect(result.current.playback).toMatchObject({ cards: { A: 'AGAIN' }, replacements: { A: 'MOVE_2' } });
+});
+
+it('finishes the currently acting robot action before pausing activation, then continues on resume', async () => {
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
+
+  rerender({ s: after });
+  await tick();
+  expect(result.current.robots[0]).toMatchObject({ x: 2, y: 1 }); // step 1 of MOVE_2
+
+  // Pause vote passes while MOVE_2 is halfway through its action:
+  const pausedAfter: BoardStateDto = {
+    ...after,
+    pauseState: {
+      round: 1,
+      requestedByPlayerId: 'A',
+      status: 'PASSED',
+      votes: { A: true },
+      pauseEndsAtEpochMs: Date.now() + 120_000,
+      resumeReadyPlayerIds: [],
+      pausedInCurrentRound: true,
+    },
+  };
+  rerender({ s: pausedAfter });
+  expect(result.current.isReplayPaused).toBe(false);
+
+  // Robot finishes the rest of its MOVE_2 action to (3, 1), then pauses before the BELT phase:
+  await tick();
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1 });
+  await tick();
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1, direction: 'EAST' });
+  expect(result.current.isReplayPaused).toBe(true);
+  expect(result.current.isReplaying).toBe(true);
+
+  // While paused, activation does not continue to the BELT phase:
+  await advance(1000);
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1, direction: 'EAST' });
+  expect(result.current.isReplayPaused).toBe(true);
+
+  // Resume game -> BELT phase executes and replay finishes:
+  rerender({
+    s: {
+      ...after,
+      pauseState: {
+        ...pausedAfter.pauseState!,
+        status: 'RESUMED',
+      },
+    },
+  });
+  await advance(100);
+  expect(result.current.isReplayPaused).toBe(false);
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 2, direction: 'SOUTH' });
+  await tick();
   expect(result.current.isReplaying).toBe(false);
 });

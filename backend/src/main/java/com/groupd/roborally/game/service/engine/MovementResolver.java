@@ -1,6 +1,7 @@
 package com.groupd.roborally.game.service.engine;
 
 import com.groupd.roborally.game.model.ActivationStep;
+import com.groupd.roborally.game.model.Again;
 import com.groupd.roborally.game.model.BackUp;
 import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.Conveyor;
@@ -16,7 +17,9 @@ import com.groupd.roborally.game.model.Position;
 import com.groupd.roborally.game.model.PushPanel;
 import com.groupd.roborally.game.model.Robot;
 import com.groupd.roborally.game.model.RoundResolution;
+import com.groupd.roborally.game.model.TrojanHorse;
 import com.groupd.roborally.game.model.Turn;
+import com.groupd.roborally.game.model.Worm;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -97,6 +100,7 @@ public class MovementResolver {
 
             switch (round.getNextStep()) {
                 case CARD -> {
+                    round.revealCurrentRegister();
                     //making sure that order isnt recalculated during special interaction cards, calculating order according to antenna here
                     if (round.isAtRegisterStart()) {
                         gameMap.getAntenna().ifPresent(antenna ->
@@ -129,8 +133,10 @@ public class MovementResolver {
                 case BOARD_LASER -> {
                     fireBoardLasers(context);
                     notify(callback, registerNumber, ActivationStep.BOARD_LASER, Map.of());
-                    // doRobotLasers(gameMap, robots);    // TODO: robot laser activation
-                    // doEnergySpaces(gameMap, robots);   // TODO: energy space activation
+                }
+                case ROBOT_LASER -> {
+                    fireRobotLasers(context);
+                    notify(callback, registerNumber, ActivationStep.ROBOT_LASER, Map.of());
                 }
             }
             round.completeStep(shouldContinue);
@@ -149,8 +155,12 @@ public class MovementResolver {
         Map<Robot, Card> played = new LinkedHashMap<>();
         for (Robot robot = round.getCurrentRobot(); robot != null; robot = round.getCurrentRobot()) {
             Card card = round.hasRebooted(robot) ? null : round.getCardAt(robot, registerNumber);
-            if (card != null && card.isDamage()) {
-                resolveDamageCard(context, robot, registerNumber);
+            if (card instanceof Worm) {
+                activateWorm(context, robot, registerNumber);
+            } else if (card != null && card.isDamage()) {
+                resolveDamageCard(context, robot, registerNumber, card);
+            } else if (card instanceof Again && round.followsTrojanHorse(robot)) {
+                playTopCardInsteadOfAgain(context, robot);
             }
             if (round.isWaitingForCardChoice(robot)) break;
             if (card != null) {
@@ -165,12 +175,57 @@ public class MovementResolver {
         return played;
     }
 
-    /** The damage card in the register is removed and the top card of the deck takes its place (once per register). */
-    private void resolveDamageCard(Context context, Robot robot, int registerNumber) {
+    /**
+     * The SPAM or Trojan Horse in the register is removed from the deck and the top card of the deck takes its place
+     * (once per register). A Trojan Horse also gives its player 2 SPAM first. Damage cards drawn as the replacement are
+     * handled the same way, until a card that is not damage is played; a Worm drawn that way reboots the robot.
+     */
+    private void resolveDamageCard(Context context, Robot robot, int registerNumber, Card card) {
         RoundResolution round = context.round();
         if (round.hasResolvedDamageCard(robot)) return;
-        PlayerMat.DamageReplacement result = context.decks().activateDamageCard(robot, registerNumber);
+        PlayerMat.DamageReplacement result;
+        if (card instanceof TrojanHorse) {
+            round.markTrojanHorse(robot);
+            result = context.decks().activateTrojanHorse(robot, registerNumber);
+        } else {
+            result = context.decks().activateDamageCard(robot, registerNumber);
+        }
+        settleReplacement(context, robot, result);
+    }
+
+    /** An Again right after a Trojan Horse does not repeat it: the top card of the deck is played instead (once per register). */
+    private void playTopCardInsteadOfAgain(Context context, Robot robot) {
+        RoundResolution round = context.round();
+        if (round.hasResolvedDamageCard(robot)) return;
+        round.markDeckCardInstead(robot);
+        settleReplacement(context, robot, context.decks().playTopCard(robot));
+    }
+
+    /**
+     * Records what replaced the card, and the SPAM taken on the way. A replacement Again that also follows a Trojan
+     * Horse plays the top card of the deck in its turn, and a Worm reboots the robot.
+     */
+    private void settleReplacement(Context context, Robot robot, PlayerMat.DamageReplacement result) {
+        RoundResolution round = context.round();
+        int spamTaken = result.spamTaken();
+        while (result.played() instanceof Again && round.followsTrojanHorse(robot)) {
+            result = context.decks().playTopCard(robot);
+            spamTaken += result.spamTaken();
+        }
+        if (spamTaken > 0) round.recordDamage(robot, spamTaken);
         round.setReplacement(robot, result.played());
+        if (result.played() instanceof Worm) {
+            reboot(context, robot, robot.getPosition(), null);
+        }
+    }
+
+    /**
+     * The Worm in the register is removed from the deck and the robot reboots at once, where it stands. Nothing
+     * replaces the Worm: the reboot discards the registers that have not activated.
+     */
+    private void activateWorm(Context context, Robot robot, int registerNumber) {
+        context.decks().activateWorm(robot, registerNumber);
+        reboot(context, robot, robot.getPosition(), null);
     }
 
     private void applyCard(Context context, Robot robot, Card card) {
@@ -221,10 +276,11 @@ public class MovementResolver {
     // rebooting
 
     /**
-     * The robot fell from {@code fellFrom}: its player takes 2 SPAM cards and discards the registers that
-     * have not activated, the robot goes to the reboot token of the board it fell from (or its start space
-     * if that was the start board), and takes no further turns this round. Its player then chooses its facing, unless it
-     * reboots onto the course's own token (on the start board), which sets the facing.
+     * The robot reboots from {@code fellFrom}: its player takes 2 SPAM cards and discards the registers that
+     * have not activated, the robot goes to the reboot token of the board it came from (or its start space
+     * if there is none), and takes no further turns this round. A reboot token fixes the facing; otherwise its
+     * player chooses it. {@code fellInto} is the pit or off-map space the robot fell into, or null when it did not
+     * fall (a Worm reboots it where it stands, so {@code fellFrom} is its own position).
      */
     private void reboot(Context context, Robot robot, Position fellFrom, Position fellInto) {
         RoundResolution round = context.round();
@@ -312,6 +368,43 @@ public class MovementResolver {
             context.decks().takeDamage(robot, cards);
             context.round().recordDamage(robot, cards);
         });
+    }
+
+    /**
+     * Every robot that has not rebooted this round fires a laser in the direction it faces, all at the same time.
+     * The beam starts at the edge of the shooter's own tile (so a wall on that side blocks it) and has no range limit.
+     * It hits the first robot in its way, an adjacent one included, and is stopped by walls, the antenna and the map
+     * edge. Each hit gives that robot's player one SPAM card. A robot that rebooted does not fire but can be hit.
+     */
+    private void fireRobotLasers(Context context) {
+        Map<Robot, Integer> damage = new LinkedHashMap<>();
+        for (Robot shooter : context.robots()) {
+            if (context.round().hasRebooted(shooter)) continue;
+            Position start = shooter.getPosition();
+            Direction direction = shooter.getDirection();
+            BeamEnd end = followRobotBeam(context, shooter, direction);
+            Robot hit = end.robot();
+            context.round().recordBeam(new LaserBeam(start.x(), start.y(), direction, end.position().x(), end.position().y(),
+                    1, hit == null ? null : hit.getPlayerId(), shooter.getPlayerId()));
+            if (hit != null) damage.merge(hit, 1, Integer::sum);
+        }
+        damage.forEach((robot, cards) -> {
+            context.decks().takeDamage(robot, cards);
+            context.round().recordDamage(robot, cards);
+        });
+    }
+
+    /** Leaves the shooter's own tile (unless a wall is in the way) and follows the beam until something stops it. */
+    private BeamEnd followRobotBeam(Context context, Robot shooter, Direction direction) {
+        Position position = shooter.getPosition();
+        while (true) {
+            if (context.map().isBlocked(position, direction)) return new BeamEnd(position, null);
+            Position next = position.moveIn(direction, 1);
+            if (!context.map().isOnMap(next)) return new BeamEnd(position, null);
+            Robot robot = context.findRobotAt(next, shooter);
+            if (robot != null) return new BeamEnd(next, robot);
+            position = next;
+        }
     }
 
     /** Where a beam stopped, and the robot it hit there (null if a wall, the antenna or the map edge stopped it). */

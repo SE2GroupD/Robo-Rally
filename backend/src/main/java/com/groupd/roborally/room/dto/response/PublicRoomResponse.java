@@ -1,6 +1,7 @@
 package com.groupd.roborally.room.dto.response;
 
-import com.groupd.roborally.room.service.PublicRoomService;
+import com.groupd.roborally.room.model.PublicRoom;
+import com.groupd.roborally.room.model.PublicRoomStatus;
 
 import java.util.UUID;
 
@@ -9,14 +10,11 @@ public record PublicRoomResponse(
         String roomName,
         String hostPlayerName,
         int playerCount,
-        int maxPlayers) {
-    public static PublicRoomResponse mapToPublicRoomResponse(PublicRoomService.PublicRoom publicRoom) {
-        var room = publicRoom.room();
-        String hostName = room.players().stream()
-                .filter(player -> player.playerId().equals(room.hostPlayerId()))
-                .map(player -> player.playerName())
-                .findFirst()
-                .orElse("Unknown host");
-        return new PublicRoomResponse(room.gameId(), publicRoom.roomName(), hostName, room.players().size(), room.maxPlayers());
+        int maxPlayers,
+        PublicRoomStatus status,
+        boolean mine) {
+    public static PublicRoomResponse mapToPublicRoomResponse(PublicRoom room) {
+        return new PublicRoomResponse(room.gameId(), room.roomName(), room.hostPlayerName(), room.playerCount(),
+                room.capacity(), room.status(), room.mine());
     }
 }

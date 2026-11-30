@@ -3,6 +3,7 @@ package com.groupd.roborally.room.controller;
 import static com.groupd.roborally.support.TestBackend.COORDINATOR;
 
 import com.groupd.roborally.support.TestBackend;
+import com.groupd.roborally.support.InMemoryFinishedPublicRoomRepository;
 
 import com.groupd.roborally.room.service.RoomLifecycleService;
 
@@ -58,7 +59,8 @@ class RoomControllerTests {
         void setUp() {
                 messagingTemplate = mock(SimpMessagingTemplate.class);
                 service = TestBackend.createRoomService(new DefaultMapLayoutService(), messagingTemplate);
-                publicRoomService = new DefaultPublicRoomService(service, COORDINATOR);
+                publicRoomService = new DefaultPublicRoomService(service, COORDINATOR, null,
+                        new InMemoryFinishedPublicRoomRepository());
                 gameService = mock(GameService.class);
 
                 HandlerMethodArgumentResolver principalResolver = new HandlerMethodArgumentResolver() {
@@ -144,13 +146,32 @@ class RoomControllerTests {
 
                 mvc.perform(get("/api/games/" + room.gameId()))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WAITING"));
+                mvc.perform(get("/api/games/active"))
+                        .andExpect(status().isNoContent());
 
                 mvc.perform(post("/api/games/" + room.gameId() + "/start"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("STARTED"));
 
                 currentMockSubject = guestId;
+                mvc.perform(get("/api/games/active"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.gameId").value(room.gameId().toString()))
+                        .andExpect(jsonPath("$.playerId").value(guestId))
+                        .andExpect(jsonPath("$.status").value("STARTED"));
+
+                currentMockSubject = "outsider-id";
+                mvc.perform(get("/api/games/active"))
+                        .andExpect(status().isNoContent());
+
+                currentMockSubject = guestId;
                 mvc.perform(post("/api/games/join").contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Guest\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.status").value("STARTED"));
+
+                currentMockSubject = "outsider-id";
+                mvc.perform(post("/api/games/join").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"roomCode\":\"" + room.roomCode() + "\",\"playerName\":\"Outsider\"}"))
                         .andExpect(status().isConflict());
 
                 currentMockSubject = hostId;
@@ -347,7 +368,10 @@ class RoomControllerTests {
                 .andExpect(jsonPath("$[0].roomName").value("Host's battle room"))
                 .andExpect(jsonPath("$[0].hostPlayerName").value("Host"))
                 .andExpect(jsonPath("$[0].playerCount").value(1))
-                .andExpect(jsonPath("$[0].maxPlayers").value(6));
+                .andExpect(jsonPath("$[0].maxPlayers").value(6))
+                .andExpect(jsonPath("$[0].status").value("OPEN"))
+                .andExpect(jsonPath("$[0].mine").value(true))
+                .andExpect(jsonPath("$[0].roomCode").doesNotExist());
 
         currentMockSubject = guestId;
         mvc.perform(post("/api/games/public/" + gameId + "/join")
@@ -357,6 +381,58 @@ class RoomControllerTests {
                 .andExpect(jsonPath("$.playerId").value(guestId))
                 .andExpect(jsonPath("$.mapId").value("extra-crispy"))
                 .andExpect(jsonPath("$.players.length()").value(2));
+    }
+
+    @Test
+    void startedPublicRoomCanBeRejoinedUntilTheHostLeaves() throws Exception {
+        var room = service.createRoom("Host", hostId, false, 2);
+        var gameId = room.gameId();
+        var publicGame = "/api/games/public/" + gameId;
+        publicRoomService.setVisibility(gameId, hostId, true);
+        service.joinRoom(room.roomCode(), "Guest", guestId);
+
+        currentMockSubject = "outsider";
+        mvc.perform(get("/api/games/public"))
+                .andExpect(jsonPath("$[0].status").value("FULL"))
+                .andExpect(jsonPath("$[0].mine").value(false));
+        mvc.perform(get(publicGame + "/rejoin")).andExpect(status().isForbidden());
+
+        currentMockSubject = guestId;
+        mvc.perform(get(publicGame + "/rejoin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("WAITING"));
+
+        service.selectRobot(gameId, hostId, 1);
+        service.selectRobot(gameId, guestId, 2);
+        var spawns = service.createGameMap(room).getSpawnPositions();
+        service.selectStart(gameId, hostId, spawns.get(0), room.mapId());
+        service.selectStart(gameId, guestId, spawns.get(1), room.mapId());
+        service.startRoom(gameId, hostId);
+
+        mvc.perform(get("/api/games/public"))
+                .andExpect(jsonPath("$[0].status").value("STARTED"))
+                .andExpect(jsonPath("$[0].mine").value(true));
+        mvc.perform(get(publicGame + "/rejoin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("STARTED"))
+                .andExpect(jsonPath("$.playerId").value(guestId));
+
+        currentMockSubject = "outsider";
+        mvc.perform(post(publicGame + "/join").contentType(MediaType.APPLICATION_JSON).content("{\"playerName\":\"Late\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.roomStatus").value("STARTED"));
+
+        currentMockSubject = hostId;
+        mvc.perform(post("/api/games/" + gameId + "/leave")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/games/public"))
+                .andExpect(jsonPath("$[0].status").value("FINISHED"))
+                .andExpect(jsonPath("$[0].mine").value(false));
+        mvc.perform(get(publicGame + "/rejoin"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.roomStatus").value("FINISHED"));
+        mvc.perform(post(publicGame + "/join").contentType(MediaType.APPLICATION_JSON).content("{\"playerName\":\"Late\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.roomStatus").value("FINISHED"));
     }
 
         @Test

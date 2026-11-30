@@ -11,9 +11,11 @@ import com.groupd.roborally.room.dto.request.RobotNameRequest;
 import com.groupd.roborally.room.dto.request.JoinRoomRequest;
 import com.groupd.roborally.room.dto.request.CreateRoomRequest;
 import com.groupd.roborally.room.dto.response.RobotNameSuggestionResponse;
+import com.groupd.roborally.room.dto.request.DeckOptionsRequest;
 import com.groupd.roborally.room.dto.request.MaxPlayersRequest;
 import com.groupd.roborally.room.dto.request.JoinPublicRoomRequest;
 import com.groupd.roborally.room.exception.PlayerKickedException;
+import com.groupd.roborally.room.exception.PublicRoomStatusException;
 import com.groupd.roborally.room.exception.RoomFullException;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.service.RoomLifecycleService;
@@ -49,14 +51,26 @@ public class RoomController {
             @AuthenticationPrincipal Jwt jwt) {
 
         int maxPlayers = request.maxPlayers() != null ? request.maxPlayers() : GameRoom.MAX_PLAYERS;
-        GameRoom room = roomService.createRoom(request.playerName(), jwt.getSubject(), Boolean.TRUE.equals(request.training()), maxPlayers);
+        GameRoom room = roomService.createRoom(request.playerName(), jwt.getSubject(), Boolean.TRUE.equals(request.training()), maxPlayers,
+                Boolean.TRUE.equals(request.wormInStartingDecks()),
+                Boolean.TRUE.equals(request.trojanHorseInStartingDecks()));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(createRoomResponse(room, room.hostPlayerId()));
     }
 
+    @GetMapping("/active")
+    public ResponseEntity<RoomResponse> getActiveRoom(@AuthenticationPrincipal Jwt jwt) {
+        String playerId = jwt.getSubject();
+        GameRoom room = roomService.findActiveRoomForPlayer(playerId);
+        if (room == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(createRoomResponse(room, playerId));
+    }
+
     @GetMapping("/public")
-    public List<PublicRoomResponse> listPublicRooms() {
-        return publicRoomService.listPublicRooms().stream().map(PublicRoomResponse::mapToPublicRoomResponse).toList();
+    public List<PublicRoomResponse> listPublicRooms(@AuthenticationPrincipal Jwt jwt) {
+        return publicRoomService.listPublicRooms(jwt.getSubject()).stream().map(PublicRoomResponse::mapToPublicRoomResponse).toList();
     }
 
     @PostMapping("/public/{gameId}/join")
@@ -67,6 +81,12 @@ public class RoomController {
         String playerId = jwt.getSubject();
         GameRoom room = publicRoomService.joinPublicRoom(gameId, request.playerName(), playerId);
         return ResponseEntity.ok(createRoomResponse(room, playerId));
+    }
+
+    @GetMapping("/public/{gameId}/rejoin")
+    public RoomResponse rejoinPublicRoom(@PathVariable UUID gameId, @AuthenticationPrincipal Jwt jwt) {
+        String playerId = jwt.getSubject();
+        return createRoomResponse(publicRoomService.rejoinPublicRoom(gameId, playerId), playerId);
     }
 
     @PutMapping("/{gameId}/visibility")
@@ -89,6 +109,18 @@ public class RoomController {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Player limit is required.");
         }
         return createRoomResponse(roomService.setMaxPlayers(gameId, jwt.getSubject(), request.maxPlayers()), jwt.getSubject());
+    }
+
+    @PutMapping("/{gameId}/deck-options")
+    public RoomResponse setDeckOptions(
+            @PathVariable UUID gameId,
+            @RequestBody DeckOptionsRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (request.wormInStartingDecks() == null && request.trojanHorseInStartingDecks() == null) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "A deck option is required.");
+        }
+        return createRoomResponse(roomService.setDeckOptions(gameId, jwt.getSubject(), request.wormInStartingDecks(),
+                request.trojanHorseInStartingDecks()), jwt.getSubject());
     }
 
     @PostMapping("/join")
@@ -199,6 +231,13 @@ public class RoomController {
                 "message", exception.getMessage(),
                 "playerCount", exception.getPlayerCount(),
                 "maxPlayers", exception.getMaxPlayers()));
+    }
+
+    @ExceptionHandler(PublicRoomStatusException.class)
+    public ResponseEntity<Map<String, Object>> handlePublicRoomStatus(PublicRoomStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(Map.of(
+                "roomStatus", exception.getRoomStatus(),
+                "message", exception.getReason()));
     }
 
     /** A kicked player gets error KICKED and the host's reason (null when none was given). */

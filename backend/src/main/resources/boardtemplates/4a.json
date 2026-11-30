@@ -1,5 +1,5 @@
 {
-  "id": "4a",
+  "templateId": "4a",
   "name": "4A",
   "kind": "game",
   "width": 10,
@@ -234,7 +234,8 @@
         "west": true
       },
       "laser": {
-        "direction": "EAST", "beams": 1
+        "direction": "EAST",
+        "beams": 1
       }
     },
     {
@@ -244,7 +245,8 @@
         "east": true
       },
       "laser": {
-        "direction": "WEST", "beams": 1
+        "direction": "WEST",
+        "beams": 1
       }
     },
     {
@@ -254,7 +256,8 @@
         "west": true
       },
       "laser": {
-        "direction": "EAST", "beams": 1
+        "direction": "EAST",
+        "beams": 1
       }
     },
     {
@@ -264,7 +267,8 @@
         "east": true
       },
       "laser": {
-        "direction": "WEST", "beams": 1
+        "direction": "WEST",
+        "beams": 1
       }
     },
     {
@@ -316,7 +320,8 @@
         "west": true
       },
       "laser": {
-        "direction": "EAST", "beams": 1
+        "direction": "EAST",
+        "beams": 1
       }
     },
     {
@@ -326,7 +331,8 @@
         "east": true
       },
       "laser": {
-        "direction": "WEST", "beams": 1
+        "direction": "WEST",
+        "beams": 1
       }
     },
     {
@@ -336,7 +342,8 @@
         "west": true
       },
       "laser": {
-        "direction": "EAST", "beams": 1
+        "direction": "EAST",
+        "beams": 1
       }
     },
     {
@@ -346,7 +353,8 @@
         "east": true
       },
       "laser": {
-        "direction": "WEST", "beams": 1
+        "direction": "WEST",
+        "beams": 1
       }
     },
     {
@@ -356,7 +364,8 @@
         "north": true
       },
       "laser": {
-        "direction": "SOUTH", "beams": 1
+        "direction": "SOUTH",
+        "beams": 1
       }
     },
     {
@@ -380,7 +389,8 @@
         "south": true
       },
       "laser": {
-        "direction": "NORTH", "beams": 1
+        "direction": "NORTH",
+        "beams": 1
       }
     }
   ]

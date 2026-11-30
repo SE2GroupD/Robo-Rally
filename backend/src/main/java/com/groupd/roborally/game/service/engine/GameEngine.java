@@ -20,7 +20,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Programming and activation rules for one game (Game in domainModel.md).
+ * Programming and activation rules for one game.
  * Callers own synchronization; this class has no transport or storage dependencies.
  */
 public final class GameEngine {
@@ -47,6 +47,22 @@ public final class GameEngine {
         if (playerMat.getCurrentHand().isEmpty()) throw new IllegalStateException("No hand has been dealt yet.");
         playerMat.discardRemainingHand(registers);
         session.submitRegisters(playerId, registers);
+        if (session.haveAllPlayersSubmitted()) startRound(session);
+    }
+
+    /** Completes all unfinished programs before starting activation. */
+    public void completeUnsubmittedPrograms(GameSession session) {
+        for (String playerId : session.getRobots().keySet()) {
+            PlayerMat mat = session.getPlayerMat(playerId);
+            if (mat.isLockedIn()) continue;
+            if (mat.getCurrentHand().isEmpty()) dealHand(session, playerId);
+            List<Card> draft = session.getProgramDraft(playerId);
+            List<Integer> autoIndexes = java.util.stream.IntStream.range(0, draft.size())
+                    .filter(i -> draft.get(i) == null).boxed().toList();
+            List<Card> completed = mat.completeProgramAtTimeout(draft);
+            session.setAutoProgram(playerId, Card.typesOf(completed), autoIndexes);
+            session.submitRegisters(playerId, completed);
+        }
         if (session.haveAllPlayersSubmitted()) startRound(session);
     }
 
@@ -82,7 +98,7 @@ public final class GameEngine {
 
     private void startRound(GameSession session) {
         RoundResolution round = new RoundResolution(session.buildResolutionInput());
-        session.startResolution(round, new RoundReplay(session.getRound(), captureRobotStates(session), List.of()));
+        session.startResolution(round, new RoundReplay(session.getRound(), captureRobotStates(session), List.of(), List.of()));
         continueRound(session);
     }
 
@@ -107,8 +123,9 @@ public final class GameEngine {
                 List<RobotActionSnapshot> robotSteps = round.getProgrammed().keySet().stream()
                         .map(robot -> {
                             Card card = cardsPlayed.get(robot);
-                            Card replacement = card != null && card.isDamage() ? round.getReplacement(robot) : null;
-                            Position fell = events.rebooted().get(robot);
+                            Card replacement = card == null ? null : round.getReplacement(robot); // set only for a damage card, or an Again after a Trojan Horse
+                            boolean rebooted = events.rebooted().containsKey(robot);
+                            Position fell = events.rebooted().get(robot); // null for a Worm: it reboots without falling
                             return new RobotActionSnapshot(
                                     robot.getPlayerId(),
                                     card == null ? null : card.type(),
@@ -117,7 +134,7 @@ public final class GameEngine {
                                     robot.getDirection(),
                                     replacement == null ? null : replacement.type(),
                                     events.damage().getOrDefault(robot, 0),
-                                    fell != null,
+                                    rebooted,
                                     fell == null ? null : fell.x(),
                                     fell == null ? null : fell.y());
                         })
@@ -130,7 +147,7 @@ public final class GameEngine {
 
         List<RegisterReplay> steps = new ArrayList<>(soFar.steps());
         phasesByRegister.forEach((registerNumber, phases) -> steps.add(new RegisterReplay(registerNumber, phases)));
-        RoundReplay resolution = new RoundReplay(soFar.round(), soFar.startingRobots(), steps);
+        RoundReplay resolution = new RoundReplay(soFar.round(), soFar.startingRobots(), steps, round.getRevealedRegisters());
         if (!round.isFinished()) {
             session.showResolutionSoFar(resolution);
             return;

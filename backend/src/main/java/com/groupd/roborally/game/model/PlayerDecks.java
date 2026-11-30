@@ -24,8 +24,23 @@ public interface PlayerDecks {
         }
     };
 
-    /** The damage card in {@code registerNumber} activates: it is removed, and the top card of the deck replaces it. */
+    /** The SPAM in {@code registerNumber} activates: it is removed, and the top card of the deck replaces it. */
     PlayerMat.DamageReplacement activateDamageCard(Robot robot, int registerNumber);
+
+    /** The Trojan Horse in {@code registerNumber} activates: 2 SPAM, it is removed, and the top card of the deck replaces it. */
+    default PlayerMat.DamageReplacement activateTrojanHorse(Robot robot, int registerNumber) {
+        return new PlayerMat.DamageReplacement(null, 1);
+    }
+
+    /** An Again that follows a Trojan Horse plays the top card of the deck instead of repeating it. */
+    default PlayerMat.DamageReplacement playTopCard(Robot robot) {
+        return new PlayerMat.DamageReplacement(null, 0);
+    }
+
+    /** The Worm in {@code registerNumber} activates: it is removed from the deck and nothing replaces it. */
+    default void activateWorm(Robot robot, int registerNumber) {
+        // nothing to remove it from
+    }
 
     /** Gives the robot's player {@code count} SPAM cards in their discard pile. */
     void takeDamage(Robot robot, int count);

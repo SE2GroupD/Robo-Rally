@@ -4,15 +4,17 @@ import { JoinBattlePage } from '../../features/game/pages/JoinBattlePage';
 import { useState } from 'react';
 import type * as GameApi from '../../features/game/api/gameApi';
 import type * as RoomApi from '../../features/game/api/roomApi';
-import { act, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomSession } from '../../features/game/components/room/RoomSession';
+import { useRoomSession } from '../../features/game/hooks/useRoomSession';
 import { fetchBoardState } from '../../features/game/api/gameApi';
 import {
   fetchRoom,
   startRoom,
   setRoomVisibility,
+  setDeckOptions,
   selectRobot,
   leaveRoom,
   RoomRequestError,
@@ -36,6 +38,7 @@ vi.mock('../../features/game/api/roomApi', async (original) => ({
   fetchRoom: vi.fn(),
   startRoom: vi.fn(),
   setRoomVisibility: vi.fn(),
+  setDeckOptions: vi.fn(),
   selectRobot: vi.fn(),
   leaveRoom: vi.fn(),
 }));
@@ -107,7 +110,22 @@ afterEach(() => {
 });
 
 describe('room lifecycle', () => {
-  it('refreshes only when the server announces a change, even if a parent returns fresh room objects', async () => {
+  it('updates a guest start tile after a missed room notification', async () => {
+    vi.useFakeTimers();
+    const waiting = {
+      ...readyRoom,
+      players: readyRoom.players.map((player) => (player.playerId === 'guest-1' ? { ...player, startPosition: null } : player)),
+    };
+    vi.mocked(fetchRoom).mockResolvedValueOnce(waiting).mockResolvedValue(readyRoom);
+    const { result } = renderHook(() => useRoomSession({ initialRoom: waiting, onLeft: vi.fn() }));
+    await act(async () => {});
+    expect(result.current.room.players[1].startPosition).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(result.current.room.players[1].startPosition).toEqual({ x: 0, y: 2 });
+  });
+  it('periodically reconciles the room and responds to updates without starting duplicate polling', async () => {
     vi.useFakeTimers();
 
     vi.mocked(fetchRoom).mockImplementation(async () => {
@@ -131,17 +149,116 @@ describe('room lifecycle', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10000);
     });
-    expect(fetchRoom).toHaveBeenCalledTimes(1);
+    expect(fetchRoom).toHaveBeenCalledTimes(3);
 
     await act(async () => roomSocket.announceRoomUpdate());
-    expect(fetchRoom).toHaveBeenCalledTimes(2);
+    expect(fetchRoom).toHaveBeenCalledTimes(4);
 
-    const signal = vi.mocked(fetchRoom).mock.calls[1][1];
+    const signal = vi.mocked(fetchRoom).mock.calls[3][1];
     unmount();
     expect(signal?.aborted).toBe(true);
 
     await act(async () => roomSocket.announceRoomUpdate());
-    expect(fetchRoom).toHaveBeenCalledTimes(2);
+    expect(fetchRoom).toHaveBeenCalledTimes(4);
+  });
+
+  it('gives the host a Game settings panel to turn the Worm and Trojan Horse on, both off by default', async () => {
+    const user = userEvent.setup();
+    vi.mocked(setDeckOptions).mockImplementation(async (room, options) => ({ ...room, ...options }));
+    render(<RoomSession initialRoom={host} onLeft={vi.fn()} />);
+    const panel = screen.getByRole('region', { name: 'Game settings' });
+    expect(within(panel).getByRole('heading', { name: 'Game settings' })).toBeInTheDocument();
+    const worm = within(panel).getByRole('checkbox', { name: 'Worm card in starting decks' });
+    const trojan = within(panel).getByRole('checkbox', { name: 'Trojan Horse card in starting decks' });
+    expect(worm).not.toBeChecked();
+    expect(trojan).not.toBeChecked();
+
+    await user.click(worm);
+    await waitFor(() => expect(worm).toBeChecked());
+    expect(setDeckOptions).toHaveBeenLastCalledWith(expect.anything(), {
+      wormInStartingDecks: true,
+      trojanHorseInStartingDecks: false,
+    });
+
+    await user.click(trojan);
+    await waitFor(() => expect(trojan).toBeChecked());
+    expect(setDeckOptions).toHaveBeenLastCalledWith(expect.anything(), {
+      wormInStartingDecks: true,
+      trojanHorseInStartingDecks: true,
+    });
+
+    await user.click(worm);
+    await waitFor(() => expect(worm).not.toBeChecked());
+    expect(setDeckOptions).toHaveBeenLastCalledWith(expect.anything(), {
+      wormInStartingDecks: false,
+      trojanHorseInStartingDecks: true,
+    });
+  });
+
+  it('shows the host what the server already has and puts the choice back when it cannot be saved', async () => {
+    const user = userEvent.setup();
+    const withWorm = { ...host, wormInStartingDecks: true };
+    vi.mocked(fetchRoom).mockResolvedValue(withWorm);
+    vi.mocked(setDeckOptions).mockRejectedValue(new RoomRequestError('conflict', 409));
+    render(<RoomSession initialRoom={withWorm} onLeft={vi.fn()} />);
+    const trojan = screen.getByRole('checkbox', { name: 'Trojan Horse card in starting decks' });
+    expect(screen.getByRole('checkbox', { name: 'Worm card in starting decks' })).toBeChecked();
+
+    await user.click(trojan);
+    expect((await screen.findAllByRole('alert')).map((alert) => alert.textContent).join(' ')).toContain(
+      'Could not change the damage cards',
+    );
+    expect(trojan).not.toBeChecked();
+  });
+
+  it('keeps the choices locked while another room change is pending', async () => {
+    const user = userEvent.setup();
+    let finish!: (room: JoinedRoom) => void;
+    vi.mocked(setRoomVisibility).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<RoomSession initialRoom={host} onLeft={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Public' }));
+    expect(screen.getByRole('checkbox', { name: 'Worm card in starting decks' })).toBeDisabled();
+    await act(async () => finish({ ...host, publicRoom: true }));
+    expect(screen.getByRole('checkbox', { name: 'Worm card in starting decks' })).toBeEnabled();
+  });
+
+  describe('as a guest', () => {
+    const guestView = (options: Partial<JoinedRoom> = {}): JoinedRoom => ({
+      ...host,
+      ...options,
+      playerId: 'guest-1',
+      players: [...host.players, { playerId: 'guest-1', playerName: 'Guest', avatarId: null }],
+    });
+
+    it('sees no Game settings when the decks hold no extra damage card', async () => {
+      vi.mocked(fetchRoom).mockResolvedValue(guestView());
+      render(<RoomSession initialRoom={guestView()} onLeft={vi.fn()} />);
+      expect(await screen.findByText('Guest')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Game settings' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [{ wormInStartingDecks: true }, [true, false]],
+      [{ trojanHorseInStartingDecks: true }, [false, true]],
+      [{ wormInStartingDecks: true, trojanHorseInStartingDecks: true }, [true, true]],
+    ])("sees the host's choices in a read-only Game settings panel (%o)", async (options, [worm, trojan]) => {
+      vi.mocked(fetchRoom).mockResolvedValue(guestView(options));
+      render(<RoomSession initialRoom={guestView(options)} onLeft={vi.fn()} />);
+      const panel = await screen.findByRole('region', { name: 'Game settings' });
+      const wormBox = within(panel).getByRole('checkbox', { name: 'Worm card in starting decks' });
+      const trojanBox = within(panel).getByRole('checkbox', { name: 'Trojan Horse card in starting decks' });
+      expect(wormBox.matches(':checked')).toBe(worm);
+      expect(trojanBox.matches(':checked')).toBe(trojan);
+      expect(wormBox).toBeDisabled();
+      expect(trojanBox).toBeDisabled();
+      expect(setDeckOptions).not.toHaveBeenCalled();
+    });
   });
 
   it('refreshes the host player list and aborts polling on unmount', async () => {

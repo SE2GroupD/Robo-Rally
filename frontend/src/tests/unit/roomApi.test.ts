@@ -66,7 +66,9 @@ describe('authentication', () => {
     'listPublicRooms',
     'setRoomVisibility',
     'setMaxPlayers',
+    'setDeckOptions',
     'joinPublicRoom',
+    'rejoinPublicRoom',
     'selectRobot',
     'setRobotName',
     'suggestRobotName',
@@ -184,7 +186,15 @@ describe('joinRoom', () => {
 });
 
 describe('public rooms', () => {
-  const listed = { gameId: 'g1', roomName: 'Friday', hostPlayerName: 'Ada', playerCount: 1, maxPlayers: 6 };
+  const listed = {
+    gameId: 'g1',
+    roomName: 'Friday',
+    hostPlayerName: 'Ada',
+    playerCount: 1,
+    maxPlayers: 6,
+    status: 'OPEN',
+    mine: false,
+  };
 
   it('lists rooms and validates each entry', async () => {
     const api = await loadApi();
@@ -193,6 +203,8 @@ describe('public rooms', () => {
     expect(lastCall().url).toBe('https://api.test/api/games/public');
 
     reply(200, [{ ...listed, playerCount: 7 }]);
+    await expect(api.listPublicRooms()).rejects.toThrow('unexpected response');
+    reply(200, [{ ...listed, status: 'UNKNOWN' }]);
     await expect(api.listPublicRooms()).rejects.toThrow('unexpected response');
     reply(200, { rooms: [] });
     await expect(api.listPublicRooms()).rejects.toThrow('unexpected response');
@@ -229,6 +241,24 @@ describe('public rooms', () => {
     await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('All seats are taken. Find another battle.');
   });
 
+  it('says when a public game finished before the join completed', async () => {
+    const api = await loadApi();
+    reply(409, { roomStatus: 'FINISHED' });
+    await expect(api.joinPublicRoom('g1', 'Bob')).rejects.toThrow('already finished');
+  });
+
+  it('rejoins a started game by id with the current account', async () => {
+    const api = await loadApi();
+    const started = { ...joined, status: 'STARTED' };
+    reply(200, started);
+    await expect(api.rejoinPublicRoom('g1')).resolves.toEqual(started);
+    expect(lastCall().url).toBe('https://api.test/api/games/public/g1/rejoin');
+    expect(lastCall().init.headers.Authorization).toBe('Bearer jwt');
+
+    reply(403);
+    await expect(api.rejoinPublicRoom('g1')).rejects.toThrow('no longer in this room');
+  });
+
   it('changes the player limit and validates the result', async () => {
     const api = await loadApi();
     reply(200, { ...room, maxPlayers: 3 });
@@ -239,6 +269,41 @@ describe('public rooms', () => {
 
     reply(409);
     await expect(api.setMaxPlayers(room, 1)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('changes the damage cards in the starting decks and validates the result', async () => {
+    const api = await loadApi();
+    reply(200, { ...room, wormInStartingDecks: true, trojanHorseInStartingDecks: false });
+    await expect(
+      api.setDeckOptions(room, { wormInStartingDecks: true, trojanHorseInStartingDecks: false }),
+    ).resolves.toMatchObject({ wormInStartingDecks: true });
+    expect(lastCall().url).toBe('https://api.test/api/games/g1/deck-options');
+    expect(lastCall().init.method).toBe('PUT');
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ wormInStartingDecks: true, trojanHorseInStartingDecks: false });
+
+    reply(403);
+    await expect(
+      api.setDeckOptions(room, { wormInStartingDecks: false, trojanHorseInStartingDecks: false }),
+    ).rejects.toMatchObject({ status: 403 });
+    reply(200, { ...room, gameId: 'other' });
+    await expect(api.setDeckOptions(room, { wormInStartingDecks: false, trojanHorseInStartingDecks: false })).rejects.toThrow(
+      'Unexpected room response',
+    );
+  });
+
+  it('does not report a closed room when only the deck options call is unknown to the server', async () => {
+    const api = await loadApi();
+    const off = { wormInStartingDecks: false, trojanHorseInStartingDecks: false };
+    reply(404); // the PUT
+    reply(200, room); // the room is still there
+    await expect(api.setDeckOptions(room, off)).rejects.toMatchObject({ status: 501 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(lastCall().url).toMatch(/\/games\/g1\?/);
+    expect(lastCall().init.method).toBe('GET');
+
+    reply(404); // the PUT
+    reply(404); // and the room is really gone
+    await expect(api.setDeckOptions(room, off)).rejects.toMatchObject({ status: 404 });
   });
 
   it('changes visibility and validates the result', async () => {
@@ -266,6 +331,22 @@ describe('room lifecycle', () => {
     reply(200, { ...room, status: 'STARTED' });
     await expect(api.startRoom(room)).resolves.toMatchObject({ status: 'STARTED' });
     expect(lastCall().url).toBe('https://api.test/api/games/g1/start');
+
+    reply(200, { ...joined, status: 'STARTED' });
+    await expect(api.joinRoom('ABCDEF', 'Guest')).resolves.toMatchObject({ status: 'STARTED', playerId: 'p2' });
+
+    reply(200, { ...joined, hostPlayerId: 'p2', status: 'STARTED' });
+    await expect(api.fetchRoom(joined, new AbortController().signal)).resolves.toMatchObject({ hostPlayerId: 'p2' });
+
+    reply(204);
+    await expect(api.fetchActiveRoom()).resolves.toBeNull();
+    reply(200, { ...joined, status: 'STARTED' });
+    await expect(api.fetchActiveRoom()).resolves.toMatchObject({ gameId: 'g1', playerId: 'p2', status: 'STARTED' });
+    expect(lastCall().url).toBe('https://api.test/api/games/active');
+    reply(200, { ...joined, status: 'WAITING' });
+    await expect(api.fetchActiveRoom()).resolves.toBeNull();
+    reply(500);
+    await expect(api.fetchActiveRoom()).resolves.toBeNull();
 
     reply(204);
     await api.leaveRoom(room, { keepalive: true });

@@ -10,5 +10,9 @@ public interface MapLayoutService {
 
     MapLayout getDefaultLayout();
 
-    MapLayout getLayout(String id);
+    MapLayout getLayout(String mapId);
+
+    List<MapLayout> getLayoutsForOwner(String ownerId);
+
+    boolean canSelect(String mapId, String playerId);
 }

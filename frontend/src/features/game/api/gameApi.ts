@@ -36,7 +36,42 @@ export async function submitProgramRegister(roomId: string, payload: ProgramRegi
   if (!response.ok) throw new Error('Failed to submit registers');
 }
 
-export async function submitChoice(roomId: string, choice: CardType, expectedRound?: number): Promise<void> {
+/**
+ * Tells the other players how many registers are filled so far. Only the number is sent: which cards sit in
+ * which registers stays on this player's screen until activation.
+ */
+export async function reportRegisterProgress(roomId: string, filledRegisters: number, expectedRound?: number): Promise<void> {
+  const token = await getValidToken();
+
+  const response = await fetch(`${API_BASE_URL}/game/${roomId}/register-progress`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ filledRegisters, expectedRound }),
+  });
+
+  if (!response.ok) throw new Error('Failed to report register progress');
+}
+
+/** Save the current player's private five-slot draft on the server. */
+export async function saveProgramDraft(roomId: string, registers: (CardType | null)[], expectedRound: number): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${roomId}/program-draft`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ registers, expectedRound }),
+  });
+  if (!response.ok) throw new Error('Failed to save program draft');
+}
+
+export async function submitChoice(
+  roomId: string,
+  choice: CardType,
+  expectedRound?: number,
+  expectedDeadline?: string | null,
+): Promise<void> {
   const token = await getValidToken();
 
   const response = await fetch(`${API_BASE_URL}/game/${roomId}/choice`, {
@@ -45,7 +80,7 @@ export async function submitChoice(roomId: string, choice: CardType, expectedRou
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ choice, ...(expectedRound === undefined ? {} : { expectedRound }) }),
+    body: JSON.stringify({ choice, ...(expectedRound === undefined ? {} : { expectedRound }), expectedDeadline }),
   });
 
   if (!response.ok) throw new Error('Failed to submit choice');
@@ -78,9 +113,10 @@ export async function fetchBoardState(gameId: string, signal?: AbortSignal): Pro
   return response.json();
 }
 
-export async function fetchMaps(signal?: AbortSignal): Promise<MapLayoutData[]> {
+export async function fetchMaps(signal?: AbortSignal, gameId?: string): Promise<MapLayoutData[]> {
   const token = await getValidToken();
-  const response = await fetch(`${API_BASE_URL?.replace(/\/$/, '')}/maps`, {
+  const path = gameId ? `/games/${encodeURIComponent(gameId)}/maps` : '/maps';
+  const response = await fetch(`${API_BASE_URL?.replace(/\/$/, '')}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
   });
@@ -88,7 +124,7 @@ export async function fetchMaps(signal?: AbortSignal): Promise<MapLayoutData[]> 
   if (!response.ok) throw new Error('Could not load maps.');
 
   const maps: MapLayoutData[] = await response.json();
-  if (!Array.isArray(maps) || maps.some((map) => !map.id || !map.name || validateMapLayout(map).length)) {
+  if (!Array.isArray(maps) || maps.some((map) => !map.mapId || !map.name || validateMapLayout(map).length)) {
     throw new Error('Invalid map catalog.');
   }
 
@@ -104,4 +140,65 @@ export async function fetchGameSnapshot(gameId: string, signal?: AbortSignal): P
   });
   if (!response.ok) throw new RoomRequestError('Game snapshot request failed.', response.status);
   return response.json();
+}
+
+export async function requestGamePause(roomId: string, resumeAtEpochMs?: number): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/request`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(resumeAtEpochMs === undefined ? {} : { resumeAtEpochMs }),
+  });
+  if (!response.ok) throw new Error('Failed to request pause');
+}
+
+export async function submitPauseVote(roomId: string, approve: boolean): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/vote`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ approve }),
+  });
+  if (!response.ok) throw new Error('Failed to submit pause vote');
+}
+
+export async function submitPauseResumeReady(roomId: string, ready: boolean): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/ready`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ ready }),
+  });
+  if (!response.ok) throw new Error('Failed to submit resume readiness');
+}
+
+export async function prolongGamePause(roomId: string, resumeAtEpochMs: number): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/prolong`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ resumeAtEpochMs }),
+  });
+  if (!response.ok) throw new Error('Failed to prolong pause');
+}
+
+export async function resumeGameEarly(roomId: string): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/pause/resume-early`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error('Failed to resume game early');
 }

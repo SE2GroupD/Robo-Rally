@@ -248,7 +248,7 @@ class RebootAndLaserTests {
 
     @Test
     void aTokenOnTheStartBoardIsWhereEveryRobotReboots_noMatterWhichBoardItFellFrom() {
-        // special rule: the course's reboot token is on the start board; the pit is on the game board
+        // special rule: the map's reboot token is on the start board; the pit is on the game board
         GameMap map = courseWithStartTiles(List.of(token(1, 1, Direction.NORTH, null)), Tile.createPit(4, 2));
         Robot a = robotAt("a", new Position(0, 6), Direction.EAST);
         a.moveTo(new Position(6, 2));

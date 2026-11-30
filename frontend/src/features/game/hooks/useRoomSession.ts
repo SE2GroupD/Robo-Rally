@@ -53,6 +53,7 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
         again = true;
         return;
       }
+      clearTimeout(offlineTimer);
       running = true;
       const version = revision.current;
 
@@ -75,9 +76,10 @@ export function useRoomSession({ initialRoom, onLeft, onRoomChange }: RoomSessio
           if (again) {
             again = false;
             void refresh();
-          } else if (!client) {
-            // Without a live connection nobody can tell us about changes, so keep asking until it is back.
-            offlineTimer = setTimeout(refresh, 2000);
+          } else {
+            // Reconcile even with a live socket: an event can arrive while a local
+            // action is pending, or be missed during a brief reconnect.
+            offlineTimer = setTimeout(refresh, client ? 5000 : 2000);
           }
         }
       }

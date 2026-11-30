@@ -1,13 +1,13 @@
 {
-    "version": "0.2.0",
-    "configurations": [
-        {
-            "type": "java",
-            "name": "Spring Boot-RoboRallyApplication",
-            "request": "launch",
-            "mainClass": "com.groupd.roborally.RoboRallyApplication",
-            "projectName": "demo",
-            "envFile": "${workspaceFolder}/.env"
-        }
-    ]
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Spring Boot-RoboRallyApplication",
+      "request": "launch",
+      "mainClass": "com.groupd.roborally.RoboRallyApplication",
+      "projectName": "roborally",
+      "envFile": "${workspaceFolder}/.env"
+    }
+  ]
 }

@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -69,7 +70,12 @@ class GameServiceSandboxTests {
         games.submitPlayerRegisters(gameId, "b", plain);
 
         GameStateResultResponse waiting = games.getGameState(gameId, "b");
-        assertEquals(List.of(new PendingChoiceResultResponse("a", 1, CardType.SANDBOX_ROUTINE, ACTIONS)), waiting.pendingChoices());
+        var pending = waiting.pendingChoices().getFirst();
+        assertEquals("a", pending.playerId());
+        assertEquals(1, pending.registerNumber());
+        assertEquals(CardType.SANDBOX_ROUTINE, pending.card());
+        assertEquals(ACTIONS, pending.options());
+        assertNotNull(pending.deadline());
         // b comes after a in priority, so b hasn't moved yet either.
         assertEquals(0, waiting.robots().get(1).x());
         assertThrows(IllegalArgumentException.class, () -> games.chooseAction(gameId, "a", CardType.AGAIN));

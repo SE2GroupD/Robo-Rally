@@ -19,7 +19,7 @@ import { MapSelection } from '../../features/game/components/room/map-selection/
 import { PlayerSection } from '../../features/game/components/room/player-section/PlayerSection';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 
-const secondMap = { ...defaultMapLayout, id: 'second', name: 'Second Course' };
+const secondMap = { ...defaultMapLayout, mapId: 'second', name: 'Second Map' };
 
 vi.mock('../../features/game/hooks/useMapCatalog', () => ({
   useMapCatalog: () => ({ maps: [defaultMapLayout, secondMap], loading: false, error: '', retry: vi.fn() }),
@@ -154,11 +154,11 @@ it('sends the host’s map change and start-tile pick to the server', async () =
   ]);
 });
 
-it('shows guests that the host chooses the course, plus any setup error', () => {
+it('shows guests that the host chooses the map, plus any setup error', () => {
   render(
     <MapSelection room={{ ...room, playerId: 'guest' }} error="That tile was just taken." onMap={vi.fn()} onStart={vi.fn()} />,
   );
-  expect(screen.getByText('The host chooses the course.')).toBeInTheDocument();
+  expect(screen.getByText('The host chooses the map.')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('That tile was just taken.');
   // The guest sees the host's tile by name and their own as "You".
   expect(screen.getAllByRole('button', { name: /· Host$/ })[0]).toBeDisabled();
@@ -173,7 +173,7 @@ it('shows everyone the player count against the limit', () => {
   expect(screen.queryByRole('heading', { name: 'Player limit' })).not.toBeInTheDocument();
 });
 
-it('orders the lobby: player limit, visibility with the code, robot, players, map, then tile', () => {
+it('orders the lobby: player limit, game settings, visibility with the code, robot, players, map, then tile', () => {
   render(<RoomSession initialRoom={{ ...room, maxPlayers: 4 }} onLeft={vi.fn()} />);
   const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
   expect(headings).toEqual([
@@ -184,6 +184,7 @@ it('orders the lobby: player limit, visibility with the code, robot, players, ma
     'Players',
     'Race map',
     'Choose your start tile',
+    'Game settings',
   ]);
   // Visibility sits in the same box as the room code.
   const codeBox = screen.getByRole('heading', { name: 'Room code' }).closest('section')!;

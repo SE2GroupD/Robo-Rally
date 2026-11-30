@@ -106,6 +106,112 @@ class GameApplicationServiceTests {
         org.mockito.Mockito.verifyNoMoreInteractions(publisher);
     }
 
+    @Test
+    void reportedRegistersShowUpInTheStateOfEveryPlayerAndArePublished() {
+        startedWith("a", "b");
+        games.getGameState(gameId, "a");
+
+        games.updateRegisterProgress(gameId, "a", 3, 1);
+        games.updateRegisterProgress(gameId, "b", 1, 1);
+
+        assertEquals(java.util.Map.of("a", 3, "b", 1), games.getGameState(gameId, "b").registerCounts());
+        org.mockito.Mockito.verify(publisher, org.mockito.Mockito.times(2))
+                .publishGameState(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void reportingTheSameCountAgainChangesNothingAndPublishesNothing() {
+        startedWith("a", "b");
+        games.updateRegisterProgress(gameId, "a", 2, null);
+        long revision = games.getGameState(gameId, "a").revision();
+
+        games.updateRegisterProgress(gameId, "a", 2, null);
+        games.updateRegisterProgress(gameId, "b", 0, null);
+
+        assertEquals(revision, games.getGameState(gameId, "a").revision());
+        org.mockito.Mockito.verify(publisher, org.mockito.Mockito.times(1))
+                .publishGameState(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void removingACardLowersTheCountForEveryone() {
+        startedWith("a", "b");
+
+        games.updateRegisterProgress(gameId, "a", 4, null);
+        games.updateRegisterProgress(gameId, "a", 3, null);
+
+        assertEquals(3, games.getGameState(gameId, "b").registerCounts().get("a"));
+    }
+
+    @Test
+    void aSubmittedPlayerShowsFiveOfFiveAndSubmittedAndCannotChangeIt() {
+        startedWith("a", "b");
+        games.updateRegisterProgress(gameId, "a", 2, null);
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+
+        games.updateRegisterProgress(gameId, "a", 1, null);
+
+        GameStateResultResponse state = games.getGameState(gameId, "b");
+        assertEquals(5, state.registerCounts().get("a"));
+        assertEquals(0, state.registerCounts().get("b"));
+        assertEquals(List.of("a"), state.lockedInPlayerIds());
+    }
+
+    @Test
+    void everyPlayersCountStartsAtZeroInTheNextRound() {
+        startedWith("a", "b");
+        games.updateRegisterProgress(gameId, "a", 4, null);
+        games.updateRegisterProgress(gameId, "b", 2, null);
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+
+        GameStateResultResponse state = games.getGameState(gameId, "a");
+
+        assertEquals(2, state.round());
+        assertEquals(java.util.Map.of("a", 0, "b", 0), state.registerCounts());
+        assertTrue(state.lockedInPlayerIds().isEmpty());
+    }
+
+    @Test
+    void disconnectedPlayerWaitsForTheSharedProgrammingTimer() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "a");
+        SafeHands.replaceHand(sessionRepository.find(gameId).getPlayerMat("a"));
+        var draft = java.util.Arrays.asList(null, CardType.TURN_LEFT, null, null, null);
+        games.updateProgramDraft(gameId, "a", draft, 1);
+        games.handleDisconnectedPlayerTimeout(gameId, "a");
+        assertTrue(games.getGameState(gameId, "b").lockedInPlayerIds().isEmpty());
+        assertNull(games.getGameState(gameId, "b").programmingDeadline());
+        assertEquals(draft, games.getRecoverySnapshot(gameId, "a").hand().draftRegisters());
+
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+        var session = sessionRepository.find(gameId);
+        var deadline = session.getProgrammingDeadline();
+        games.handleDisconnectedPlayerTimeout(gameId, "a");
+        assertEquals(deadline, session.getProgrammingDeadline());
+        assertFalse(session.getPlayerMat("a").isLockedIn());
+
+        var expired = java.time.Instant.now().minusSeconds(1);
+        session.setProgrammingDeadline(expired);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireProgramming", gameId, session, 1, expired);
+        assertEquals(CardType.TURN_LEFT, games.getRecoverySnapshot(gameId, "a").hand().autoProgram().get(1));
+        assertEquals(List.of(0, 2, 3, 4), games.getRecoverySnapshot(gameId, "a").hand().autoRegisterIndexes());
+    }
+
+    @Test
+    void registerProgressIsRefusedForABadCountAStaleRoundAnOutsiderAndAFinishedGame() {
+        startedWith("a", "b");
+        when(rooms.getRoom(gameId, "outsider")).thenThrow(new IllegalStateException("not a member"));
+
+        assertThrows(IllegalArgumentException.class, () -> games.updateRegisterProgress(gameId, "a", 6, null));
+        assertThrows(IllegalArgumentException.class, () -> games.updateRegisterProgress(gameId, "a", -1, null));
+        assertThrows(IllegalStateException.class, () -> games.updateRegisterProgress(gameId, "a", 2, 5));
+        assertThrows(IllegalStateException.class, () -> games.updateRegisterProgress(gameId, "outsider", 2, null));
+        sessionRepository.find(gameId).stop();
+        assertThrows(IllegalStateException.class, () -> games.updateRegisterProgress(gameId, "a", 2, null));
+        assertEquals(0, games.getGameState(gameId, "a").registerCounts().get("a"));
+    }
+
     private final GameMap board = walledOffCheckpoints();
 
     /**
@@ -123,6 +229,115 @@ class GameApplicationServiceTests {
             tiles.add(Tile.createWithWalls(x, 3, new Walls(false, false, true, false)));
         }
         return new GameMap(8, 5, tiles);
+    }
+
+    private void beginInteractiveChoice() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "a");
+        var mat = sessionRepository.find(gameId).getPlayerMat("a");
+        mat.getCurrentHand().clear();
+        mat.getCurrentHand().addAll(com.groupd.roborally.game.model.Card.allOf(List.of(
+                CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_LEFT,
+                CardType.TURN_RIGHT, CardType.TURN_RIGHT)));
+        games.submitPlayerRegisters(gameId, "a", new ProgramSubmission(List.of(
+                CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_LEFT,
+                CardType.TURN_RIGHT, CardType.TURN_RIGHT)));
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+    }
+
+    @Test
+    void interactiveDeadlineIsSharedAndDoesNotRestartOnRefresh() {
+        beginInteractiveChoice();
+        var first = games.getGameState(gameId, "a").pendingChoices().getFirst();
+        var second = games.getRecoverySnapshot(gameId, "b").state().pendingChoices().getFirst();
+        assertNotNull(first.deadline());
+        assertEquals(first.deadline(), second.deadline());
+        games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, first.deadline());
+        assertThrows(IllegalStateException.class,
+                () -> games.chooseAction(gameId, "a", CardType.TURN_LEFT, 1, first.deadline()));
+    }
+
+    @Test
+    void expiredChoicePicksFirstOptionAndRejectsLateSubmission() {
+        beginInteractiveChoice();
+        GameSession session = sessionRepository.find(gameId);
+        var round = session.getActiveRound();
+        var deadline = new com.groupd.roborally.game.model.InteractiveChoiceDeadline(
+                "a", round.getNextRegister(), java.time.Instant.now().minusSeconds(1));
+        session.setChoiceDeadline(deadline);
+        assertThrows(IllegalStateException.class,
+                () -> games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, deadline.expiresAt()));
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireChoice", gameId, session, round, deadline);
+        assertEquals("a", games.getGameState(gameId, "b").timedOutChoicePlayerId());
+        assertEquals(CardType.TURN_LEFT, games.getGameState(gameId, "b").timedOutChoiceCard());
+        assertEquals(Direction.NORTH, session.getRobots().get("a").getDirection());
+        assertTrue(games.getGameState(gameId, "b").pendingChoices().isEmpty());
+        assertThrows(IllegalStateException.class,
+                () -> games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, deadline.expiresAt()));
+    }
+
+    @Test
+    void programmingTimerStartsOnceAndEndsWhenEveryoneSubmits() {
+        startedWith("a", "b", "c");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        var deadline = games.getGameState(gameId, "b").programmingDeadline();
+        assertNotNull(deadline);
+        assertEquals(deadline, games.getRecoverySnapshot(gameId, "c").state().programmingDeadline());
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+        assertEquals(deadline, games.getGameState(gameId, "a").programmingDeadline());
+        games.submitPlayerRegisters(gameId, "c", programFromHand("c"));
+        assertNull(games.getGameState(gameId, "a").programmingDeadline());
+        assertEquals(2, games.getGameState(gameId, "a").round());
+    }
+
+    @Test
+    void programmingTimeoutKeepsPrivateDraftAndShowsAutomaticallyFilledSlots() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "b");
+        var mat = sessionRepository.find(gameId).getPlayerMat("b");
+        SafeHands.replaceHand(mat);
+        games.updateProgramDraft(gameId, "b", java.util.Arrays.asList(null, CardType.TURN_LEFT, null, CardType.TURN_RIGHT, null), 1);
+        assertEquals(2, games.getGameState(gameId, "a").registerCounts().get("b"));
+        assertEquals(java.util.Arrays.asList(null, CardType.TURN_LEFT, null, CardType.TURN_RIGHT, null),
+                games.getRecoverySnapshot(gameId, "b").hand().draftRegisters());
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        var session = sessionRepository.find(gameId);
+        var expired = java.time.Instant.now().minusSeconds(1);
+        session.setProgrammingDeadline(expired);
+        assertThrows(IllegalStateException.class, () -> games.updateProgramDraft(gameId, "b", java.util.Arrays.asList(null, null, null, null, null), 1));
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireProgramming", gameId, session, 1, expired);
+        var privateHand = games.getRecoverySnapshot(gameId, "b").hand();
+        assertEquals(List.of(0, 2, 4), privateHand.autoRegisterIndexes());
+        assertEquals(CardType.TURN_LEFT, privateHand.autoProgram().get(1));
+        assertEquals(CardType.TURN_RIGHT, privateHand.autoProgram().get(3));
+        assertTrue(games.getRecoverySnapshot(gameId, "a").hand().autoProgram().isEmpty());
+        assertNull(games.getGameState(gameId, "a").programmingDeadline());
+    }
+
+    @Test
+    void programmingTimeoutFillsAllFiveRegistersWhenPlayerPlacedNoCards() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "b");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        var session = sessionRepository.find(gameId);
+        var expired = java.time.Instant.now().minusSeconds(1);
+        session.setProgrammingDeadline(expired);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireProgramming", gameId, session, 1, expired);
+        var result = games.getRecoverySnapshot(gameId, "b").hand();
+        assertEquals(List.of(0, 1, 2, 3, 4), result.autoRegisterIndexes());
+        assertEquals(5, result.autoProgram().size());
+        assertNull(session.getProgrammingDeadline());
+    }
+
+    @Test
+    void privateDraftRejectsCardsNotInTheHandAndTooManyCopies() {
+        startedWith("a", "b");
+        games.getPlayerHand(gameId, "a");
+        SafeHands.replaceHand(sessionRepository.find(gameId).getPlayerMat("a"));
+        assertThrows(IllegalArgumentException.class, () -> games.updateProgramDraft(gameId, "a",
+                java.util.Arrays.asList(CardType.MOVE_3, null, null, null, null), 1));
+        assertThrows(IllegalArgumentException.class, () -> games.updateProgramDraft(gameId, "a",
+                java.util.Arrays.asList(CardType.U_TURN, CardType.U_TURN, null, null, null), 1));
     }
 
     @BeforeEach
@@ -243,7 +458,7 @@ class GameApplicationServiceTests {
         PlayerHandResultResponse next = games.getPlayerHand(gameId, "a");
         assertFalse(next.isLockedIn());
         assertEquals(9, next.cards().size());
-        assertEquals(9, next.discardPileCount());
+        assertEquals(11, next.discardPileCount());
         assertEquals(4, next.drawPileCount());
     }
 

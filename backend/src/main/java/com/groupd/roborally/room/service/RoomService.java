@@ -16,11 +16,20 @@ public interface RoomService {
 
     List<Tile> getStartTiles(GameRoom room);
 
+    int getRoomCapacity(GameRoom room);
+
     GameRoom createRoom(String playerName, String playerId);
 
     GameRoom createRoom(String playerName, String playerId, boolean training);
 
     GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers);
+
+    /** As above; {@code wormInStartingDecks} puts one Worm card in each player's starting deck. */
+    GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers, boolean wormInStartingDecks);
+
+    /** As above; {@code trojanHorseInStartingDecks} also puts one Trojan Horse card in each player's starting deck. */
+    GameRoom createRoom(String playerName, String playerId, boolean training, int maxPlayers, boolean wormInStartingDecks,
+                        boolean trojanHorseInStartingDecks);
 
     GameRoom joinRoom(String roomCode, String playerName, String playerId);
 
@@ -46,5 +55,22 @@ public interface RoomService {
 
     GameRoom setMaxPlayers(UUID gameId, String playerId, int maxPlayers);
 
+    /**
+     * Host only, while the room waits: puts a Worm and/or a Trojan Horse in every player's starting deck. A null
+     * option keeps its current value.
+     */
+    GameRoom setDeckOptions(UUID gameId, String playerId, Boolean wormInStartingDecks, Boolean trojanHorseInStartingDecks);
+
     GameRoom getRoomByGameId(UUID gameId);
+
+    /** Deletes a room directly (e.g., when too few players rejoin a scheduled pause on time). */
+    default void deleteRoom(UUID gameId) {}
+
+    /** Removes an absent player from a paused game when the game resumes without them. */
+    default void kickAbsentPlayer(UUID gameId, String playerId, KickReason reason) {}
+
+    /** Returns the ongoing STARTED room the player belongs to, or null if none. */
+    default GameRoom findActiveRoomForPlayer(String playerId) {
+        return null;
+    }
 }

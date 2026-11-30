@@ -29,6 +29,6 @@ export type TileData = {
   pushPanel?: { direction: Direction; activeRegisters: number[] };
   /** A board laser: fires from this tile in `direction`, `beams` damage cards per hit. */
   laser?: { direction: Direction; beams: number };
-  /** A reboot token of the course; the arrow is the way an occupant is pushed off it. */
+  /** A reboot token of the map; the arrow is the way an occupant is pushed off it. */
   rebootToken?: { direction: Direction };
 };

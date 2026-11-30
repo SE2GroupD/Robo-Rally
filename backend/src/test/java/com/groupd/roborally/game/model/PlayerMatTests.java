@@ -152,4 +152,29 @@ class PlayerMatTests {
         assertEquals(DECK_SIZE, deck.drawCards(DECK_SIZE + 5).size());
         assertEquals(0, deck.getDrawPileSize());
     }
+    @Test
+    void timeoutKeepsSelectedCardsAndDrawsEmptyRegistersInOrder() {
+        PlayerMat mat = new PlayerMat(List.of(Card.TURN_LEFT, Card.TURN_RIGHT, Card.U_TURN,
+                Card.MOVE_1, Card.MOVE_2, Card.MOVE_3, Card.BACK_UP));
+        mat.drawCards(3);
+        List<Card> partial = java.util.Arrays.asList(null, Card.TURN_RIGHT, null, Card.TURN_LEFT, null);
+        assertEquals(List.of(Card.MOVE_1, Card.TURN_RIGHT, Card.MOVE_2, Card.TURN_LEFT, Card.MOVE_3),
+                mat.completeProgramAtTimeout(partial));
+        assertEquals(List.of(Card.MOVE_1, Card.TURN_RIGHT, Card.MOVE_2, Card.TURN_LEFT, Card.MOVE_3), mat.getLockedRegisters());
+        assertEquals(1, mat.getDiscardPileSize());
+        assertTrue(mat.getCurrentHand().isEmpty());
+        assertTrue(mat.isLockedIn());
+    }
+
+    @Test
+    void timeoutReshufflesDiscardWhenDrawPileRunsOut() {
+        PlayerMat mat = new PlayerMat(List.of(Card.TURN_LEFT, Card.TURN_RIGHT, Card.U_TURN, Card.MOVE_1, Card.MOVE_2));
+        mat.drawCards(5);
+        List<Card> completed = mat.completeProgramAtTimeout(java.util.Arrays.asList(Card.TURN_LEFT, null, null, null, null));
+        assertEquals(Card.TURN_LEFT, completed.getFirst());
+        assertEquals(5, completed.size());
+        assertEquals(0, mat.getDiscardPileSize());
+        assertTrue(mat.isLockedIn());
+    }
+
 }

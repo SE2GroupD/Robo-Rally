@@ -5,6 +5,7 @@ import { LaserBeams } from '../../features/game/components/map/LaserBeams';
 import { TILE_PITCH } from '../../features/game/data/boardGeometry';
 import { defaultMapLayout } from '../fixtures/mapLayouts';
 import type { LaserBeamDto } from '../../features/game/types/GameStateDto';
+import { StaticLaserBeams } from '../../features/game/components/map/StaticLaserBeams';
 
 const beam: LaserBeamDto = { x: 1, y: 2, direction: 'EAST', endX: 3, endY: 2, beams: 1, hitPlayerId: 'me' };
 
@@ -69,7 +70,7 @@ describe('2D laser beams', () => {
     });
   });
 
-  it('is positioned relative to the tile drawn at the top left, and a double laser is thicker', () => {
+  it('is positioned relative to the tile drawn at the top left, and keeps double beams separate', () => {
     render(
       <LaserBeams
         beams={[
@@ -81,9 +82,43 @@ describe('2D laser beams', () => {
       />,
     );
 
-    const [single, double] = screen.getAllByTestId('laser-beam');
+    const [single, doubleTop, doubleBottom] = screen.getAllByTestId('laser-beam');
     expect(single).toHaveStyle({ left: `${2.5 * TILE_PITCH}px`, height: '5px' });
-    expect(double).toHaveStyle({ height: '7px' });
+    expect(doubleTop).toHaveStyle({ top: `${2.5 * TILE_PITCH - 8.5}px`, height: '5px' });
+    expect(doubleBottom).toHaveStyle({ top: `${2.5 * TILE_PITCH + 3.5}px`, height: '5px' });
+  });
+
+  it("draws a robot's beam in that robot's colour and a board laser's beam in red", () => {
+    render(
+      <LaserBeams
+        beams={[
+          { ...beam, shooterPlayerId: 'p1' },
+          { ...beam, y: 4, endY: 4, shooterPlayerId: null },
+        ]}
+        beamKey="r1"
+        origin={origin}
+        colors={{ p1: 'hsl(120, 95%, 58%)' }}
+      />,
+    );
+
+    const [robotBeam, boardBeam] = screen.getAllByTestId('laser-beam');
+    expect(robotBeam.firstElementChild).toHaveStyle({ backgroundColor: 'hsl(120, 95%, 58%)' });
+    expect(boardBeam.firstElementChild).toHaveStyle({ backgroundColor: '#ff5a4f' });
+  });
+
+  it('keeps a robot beam and a board beam that start on the same tile apart', () => {
+    render(
+      <LaserBeams
+        beams={[
+          { ...beam, shooterPlayerId: 'p1' },
+          { ...beam, shooterPlayerId: null },
+        ]}
+        beamKey="r1"
+        origin={origin}
+      />,
+    );
+
+    expect(screen.getAllByTestId('laser-beam')).toHaveLength(2);
   });
 
   it('shows on the flat map only while lasers are firing', () => {
@@ -95,5 +130,23 @@ describe('2D laser beams', () => {
 
     rerender(<MapLayout layout={defaultMapLayout} laserBeams={[]} beamKey="r1" />);
     expect(screen.queryByTestId('laser-beam')).not.toBeInTheDocument();
+  });
+});
+
+describe('static 2D laser beams', () => {
+  it('draws a subdued wall-to-wall line without the firing animation', () => {
+    render(<StaticLaserBeams beams={[{ ...beam, endX: 3, hitPlayerId: null }]} />);
+
+    const line = screen.getByTestId('static-laser-beam');
+    expect(line).toHaveStyle({ width: `${2.5 * TILE_PITCH}px`, transform: 'rotate(0deg)' });
+    expect(line).not.toHaveClass('laser-beam');
+  });
+
+  it('draws one parallel line for each barrel', () => {
+    render(<StaticLaserBeams beams={[{ ...beam, beams: 2, hitPlayerId: null }]} />);
+
+    const [top, bottom] = screen.getAllByTestId('static-laser-beam');
+    expect(top).toHaveStyle({ top: `${2.5 * TILE_PITCH - 7}px` });
+    expect(bottom).toHaveStyle({ top: `${2.5 * TILE_PITCH + 5}px` });
   });
 });
