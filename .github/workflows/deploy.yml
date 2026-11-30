@@ -24,6 +24,7 @@ jobs:
           SPRING_JWK_SET_URI=${{ secrets.SPRING_JWK_SET_URI }}
           VITE_NEON_AUTH_URL=${{ secrets.VITE_NEON_AUTH_URL }}
 
+          GAME_DB_NAME=${{ secrets.GAME_DB_NAME }}
           GAME_DB_USER=${{ secrets.GAME_DB_USER }}
           GAME_DB_PASSWORD=${{ secrets.GAME_DB_PASSWORD }}
           SPRING_DATASOURCE_GAME_URL=${{ secrets.SPRING_DATASOURCE_GAME_URL }}
