@@ -71,6 +71,7 @@ describe('WebSocketProvider', () => {
     client.webSocketFactory();
     expect(SockJS).toHaveBeenCalledWith('https://game.example/api/ws-roborally', undefined, {
       transports: ['websocket', 'xhr-streaming', 'xhr-polling'],
+      timeout: 5000,
     });
   });
 
