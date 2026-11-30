@@ -84,13 +84,12 @@ export default function MenuAttractScene() {
   if (reducedMotion || typeof window.WebGLRenderingContext === 'undefined') return null;
   return (
     <SceneFallback>
-      <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#080f1c]" aria-hidden="true">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute inset-y-0 right-0 w-full lg:w-[72%]">
           <Canvas {...RENDERER} dpr={[1, 1.5]} frameloop={visible ? 'always' : 'never'}>
             <BoardScene board={BOARD} robots={ROUTES[frame]} settle cameraTilt={0.96} cameraAzimuth={0.46} interactive={false} />
           </Canvas>
-          <div className="absolute inset-0 bg-linear-to-r from-[#080f1c] via-transparent to-transparent" />
-          <div className="absolute inset-0 bg-linear-to-t from-[#080f1c]/80 via-transparent to-[#080f1c]/20" />
+          <div className="absolute inset-0 bg-linear-to-t from-slate-950/45 via-transparent to-transparent" />
         </div>
         <div className="absolute bottom-8 right-10 hidden text-right lg:block">
           <p className="m-0 text-[10px] font-black uppercase tracking-[0.3em] text-cyan-300/80">Factory floor</p>
