@@ -9,8 +9,10 @@ sequenceDiagram
     UI->>Sec: POST /api/game/{roomId}/registers (5 card types + expectedRound + JWT)
     Sec->>App: submitPlayerRegisters(roomId, jwt.sub, submission)
     App->>Coord: execute(gameId, ...) — acquire per-room ReentrantLock
+    Note over App: Check not paused, expectedRound,<br/>& programming deadline open
     Coord->>Eng: submitRegisters(session, playerId, cards)
-    Note over Eng: Verify cards in hand, lock in.<br/>If last player → resolve round!
+    Note over Eng: Verify cards in hand & lock in.<br/>Last player → clear timer & resolve round!
+    App->>App: First lock-in → start 30s programming timer<br/>(auto-completes remaining drafts on timeout)
     App->>App: Save snapshot (if round ended) & advance revision
     App->>Coord: publishAfterSuccess(...) — queued until lock release
     Note over Coord: Per-room lock released
