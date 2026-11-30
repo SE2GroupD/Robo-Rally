@@ -1,0 +1,15 @@
+%%{init: {'theme': 'redux', 'flowchart': {'htmlLabels': false}, 'themeVariables': {'edgeLabelBackground': '#ffffff'}, 'themeCSS': '.edgeLabel rect { fill: #ffffff !important; opacity: 1 !important; }'}}%%
+flowchart TD
+    Req(["Player requests pause<br/>+ picks resume date/time"]) --> Vote["Open 15s vote<br/>(requester = YES)"]
+    Vote --> Maj{"Majority YES?<br/>(>50% connected)"}
+
+    Maj -->|"No / Timeout"| Fail(["Vote fails<br/>Game continues"])
+
+    Maj -->|"Yes"| Freeze["PAUSED (broadcast via STOMP)<br/>Freeze 30s & 15s timers<br/>Finish active animation"]
+    Freeze --> Wait["Break in progress<br/>• Leave & rejoin later (even new browser)<br/>• Host can prolong resume time"]
+    Wait --> Trigger{"How does pause end?"}
+
+    Trigger -->|"All Ready"| Resume(["Resume match<br/>Restore frozen timers"])
+    Trigger -->|"Host Early /<br/>Time Up (≥2)"| Kick["Kick absent players<br/>(transfer host if needed)"]
+    Kick --> Resume
+    Trigger -->|"Time Up (<2)"| Delete(["Delete room &<br/>clean up session"])

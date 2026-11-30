@@ -1,0 +1,7 @@
+%%{init: {'theme': 'redux', 'flowchart': {'htmlLabels': false}, 'themeVariables': {'edgeLabelBackground': '#ffffff'}, 'themeCSS': '.edgeLabel rect { fill: #ffffff !important; opacity: 1 !important; }'}}%%
+flowchart LR
+    PR["PR → dev"] --> CI["GitHub Actions CI (ubuntu-latest)<br/>• Frontend: Prettier · Oxlint · Boundaries · 763 Vitest · Build<br/>• Backend: 606 JUnit (H2) · JaCoCo"]
+    CI --> Merge["Merge → main"]
+    Merge --> Runner["Self-hosted Runner<br/>(DTU VM · deploy.yml)"]
+    Runner --> Compose["Docker Compose (se2-d.compute.dtu.dk)<br/>1. Nginx (HTTPS/TLS + /api & WSS proxy)<br/>2. Spring Boot (JRE 25)<br/>3. game-db (Postgres 16 + volume)"]
+    Compose -.->|"External"| Neon["Neon Auth & DB"]
