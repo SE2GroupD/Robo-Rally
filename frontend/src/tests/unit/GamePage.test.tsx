@@ -12,6 +12,7 @@ import {
   resumeGameEarly,
   submitPauseResumeReady,
   submitPauseVote,
+  startChoiceTimer,
 } from '../../features/game/api/gameApi';
 import { fetchRoom, leaveRoom, RoomRequestError, type JoinedRoom } from '../../features/game/api/roomApi';
 import type { BoardStateDto } from '../../features/game/types/GameStateDto';
@@ -25,6 +26,7 @@ vi.mock('../../features/game/hooks/useGlobalSocket', async () => {
   const { createTestSocket, roomSocket: announcer } = await import('../fixtures/gameStream');
   const { client, emitTo } = createTestSocket();
   announcer.announceRoomUpdate = () => emitTo('/room-updated', { gameId: 'game-1' });
+  announcer.announceGameUpdate = (state: unknown) => emitTo('/state-update', state);
   return { useGlobalSocket: () => client };
 });
 vi.mock('../../features/game/api/roomApi', async (original) => ({
@@ -130,6 +132,55 @@ describe('active game', () => {
     expect(screen.queryByRole('button', { name: 'Start Battle' })).not.toBeInTheDocument();
   });
 
+  it('starts the fifth-register choice timer only after earlier moves have animated', async () => {
+    vi.useFakeTimers();
+    vi.mocked(startChoiceTimer).mockResolvedValue(undefined);
+    const room = { ...host, status: 'STARTED' as const };
+    vi.mocked(fetchRoom).mockResolvedValue(room);
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    await act(async () => {});
+    const previous = { playerId: 'host-1', x: 0, y: 0, direction: 'NORTH' as const };
+    const waiting = {
+      ...boardState,
+      revision: 2,
+      readyPlayers: {},
+      robots: [previous],
+      lastResolution: {
+        round: 1,
+        startingRobots: [previous],
+        steps: Array.from({ length: 4 }, (_, index) => ({
+          registerNumber: index + 1,
+          phases: [{ phase: 'CARD' as const, robots: [{ ...previous, card: 'MOVE_1' as const }] }],
+        })),
+      },
+      pendingChoices: [
+        {
+          playerId: 'host-1',
+          registerNumber: 5,
+          card: 'WEASEL_ROUTINE' as const,
+          options: ['TURN_LEFT' as const],
+          kind: 'CARD' as const,
+          presentationId: 'choice-5',
+          deadline: null,
+        },
+      ],
+    };
+    vi.mocked(fetchBoardState).mockResolvedValue(waiting);
+    vi.mocked(startChoiceTimer).mockImplementation(async () => {
+      vi.mocked(fetchBoardState).mockResolvedValue({
+        ...waiting,
+        pendingChoices: [{ ...waiting.pendingChoices[0], deadline: '2026-01-01T00:00:15Z' }],
+      });
+    });
+    await act(async () => roomSocket.announceGameUpdate(waiting));
+    expect(startChoiceTimer).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Choose your turn' })).not.toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(startChoiceTimer).toHaveBeenCalledWith('game-1', 'choice-5');
+  });
+
   it('asks only the player the round is waiting on to choose their Weasel Routine turn', async () => {
     const guest = { playerId: 'guest', playerName: 'Friend', avatarId: null };
     const room = { ...host, status: 'STARTED' as const, players: [...host.players, guest] };
@@ -152,6 +203,7 @@ describe('active game', () => {
 
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
     expect(await screen.findByRole('dialog', { name: 'Choose your turn' })).toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: 'Waiting for a special card choice' })).not.toBeInTheDocument();
     const panel = within(await screen.findByRole('region', { name: 'Revealed registers' }));
     expect(panel.getByRole('button', { name: 'SPAM' })).toBeVisible();
     expect(panel.getByRole('button', { name: 'Replaced by Weasel Routine' })).toBeVisible();
@@ -172,7 +224,10 @@ describe('active game', () => {
       pendingChoices: [{ playerId: 'guest', ...weasel }],
     });
     render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
-    expect(await screen.findByText('to pick a turn')).toBeInTheDocument();
+    expect(await screen.findByText('to choose a Weasel Routine turn')).toBeInTheDocument();
+    const waitingNotice = await screen.findByRole('complementary', { name: 'Waiting for a special card choice' });
+    expect(within(waitingNotice).getByText('Friend')).toBeInTheDocument();
+    expect(within(waitingNotice).getByText('Weasel Routine')).toBeInTheDocument();
     expect(
       within(await screen.findByRole('region', { name: 'Revealed registers' })).getByRole('button', { name: 'Weasel Routine' }),
     ).toBeVisible();

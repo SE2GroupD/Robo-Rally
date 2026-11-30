@@ -11,14 +11,14 @@ import java.util.List;
  * ({@code options}). For REBOOT_DIRECTION: the player's robot rebooted and they pick one of {@code directions}.
  */
 public record PendingChoiceResponse(String playerId, int registerNumber, CardType card, List<CardType> options,
-        ChoiceKind kind, List<Direction> directions, java.time.Instant deadline) {
+        ChoiceKind kind, List<Direction> directions, java.time.Instant deadline, java.util.UUID presentationId) {
 
     public PendingChoiceResponse(String playerId, int registerNumber, CardType card, List<CardType> options,
             ChoiceKind kind, List<Direction> directions) {
-        this(playerId, registerNumber, card, options, kind, directions, null);
+        this(playerId, registerNumber, card, options, kind, directions, null, null);
     }
 
     public PendingChoiceResponse(String playerId, int registerNumber, CardType card, List<CardType> options) {
-        this(playerId, registerNumber, card, options, ChoiceKind.CARD, List.of(), null);
+        this(playerId, registerNumber, card, options, ChoiceKind.CARD, List.of(), null, null);
     }
 }

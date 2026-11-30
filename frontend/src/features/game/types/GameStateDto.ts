@@ -127,6 +127,7 @@ export interface PendingChoiceDto {
   kind?: ChoiceKind;
   directions?: Direction[];
   deadline?: string | null;
+  presentationId?: string | null;
 }
 
 // While a round is stopped for a choice, `lastResolution` is that round so far

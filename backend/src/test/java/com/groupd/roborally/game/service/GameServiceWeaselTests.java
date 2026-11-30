@@ -30,6 +30,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -76,7 +77,9 @@ class GameServiceWeaselTests {
         assertEquals(2, pending.registerNumber());
         assertEquals(CardType.WEASEL_ROUTINE, pending.card());
         assertEquals(TURNS, pending.options());
-        assertNotNull(pending.deadline());
+        assertNull(pending.deadline());
+        games.startChoiceTimer(gameId, "a", pending.presentationId());
+        assertNotNull(games.getGameState(gameId, "b").pendingChoices().getFirst().deadline());
         assertEquals(1, state.lastResolution().round());
         assertEquals(1, state.lastResolution().steps().size());
         var revealed = state.lastResolution().revealedRegisters();
@@ -112,6 +115,7 @@ class GameServiceWeaselTests {
         games.submitPlayerRegisters(gameId, "b", plain);
 
         assertThrows(IllegalStateException.class, () -> games.chooseAction(gameId, "b", CardType.TURN_LEFT));
+        games.startChoiceTimer(gameId, "a", games.getGameState(gameId, "a").pendingChoices().getFirst().presentationId());
         assertThrows(IllegalArgumentException.class, () -> games.chooseAction(gameId, "a", CardType.MOVE_2));
         assertEquals(1, games.getGameState(gameId, "a").round());
     }
@@ -175,6 +179,7 @@ class GameServiceWeaselTests {
         assertEquals(plain.registers(), second.hand().lockedRegisters());
         assertEquals("a", first.hand().playerId());
         assertEquals("b", second.hand().playerId());
+        games.startChoiceTimer(gameId, "a", first.state().pendingChoices().getFirst().presentationId());
         games.chooseAction(gameId, "a", CardType.TURN_RIGHT, first.state().round());
         var done = games.getGameState(gameId, "a");
         assertTrue(done.revision() > first.state().revision());

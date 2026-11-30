@@ -244,6 +244,9 @@ public class GameApplicationService implements GameService {
             requireCurrentRound(session, expectedRound);
             int roundBefore = session.getRound();
             InteractiveChoiceDeadline deadline = session.getChoiceDeadline();
+            if (session.getChoicePresentationId() != null && deadline == null) {
+                throw new IllegalStateException("The choice is not available yet.");
+            }
             if (expectedDeadline != null && (deadline == null || !deadline.expiresAt().equals(expectedDeadline))) {
                 throw new IllegalStateException("This choice is no longer active.");
             }
@@ -252,6 +255,8 @@ public class GameApplicationService implements GameService {
             }
             session.setTimedOutChoicePlayerId(null);
             gameEngine.chooseAction(session, playerId, choice);
+            session.setChoicePresentationId(null);
+            session.setChoiceDeadline(null);
             persistRoundTransition(gameId, session, roundBefore);
             publishChangedState(gameId, session);
         });
@@ -499,28 +504,64 @@ public class GameApplicationService implements GameService {
         });
     }
 
+    /** A bounded fallback prevents an unreachable client from stalling the match forever. */
+    private static final long CHOICE_PRESENTATION_FALLBACK_SECONDS = 120;
+
     private void updateChoiceDeadline(UUID gameId, GameSession session) {
-        if (session.isPaused()) {
-            return;
-        }
+        if (session.isPaused()) return;
         RoundResolution round = session.getActiveRound();
         var robot = round == null ? null : round.getCurrentRobot();
         if (robot == null || !round.isWaitingForCardChoice(robot)) {
             session.setChoiceDeadline(null);
+            session.setChoicePresentationId(null);
             return;
         }
         InteractiveChoiceDeadline current = session.getChoiceDeadline();
-        if (current != null && current.playerId().equals(robot.getPlayerId())
-                && current.registerNumber() == round.getNextRegister()) {
+        if (current != null) {
             long delay = Math.max(1, Duration.between(Instant.now(), current.expiresAt()).toMillis());
-            choiceScheduler.schedule(() -> expireChoice(gameId, session, round, current),
-                    delay, TimeUnit.MILLISECONDS);
+            choiceScheduler.schedule(() -> expireChoice(gameId, session, round, current), delay, TimeUnit.MILLISECONDS);
             return;
         }
-        var deadline = InteractiveChoiceDeadline.start(robot.getPlayerId(), round.getNextRegister(), Instant.now());
-        session.setChoiceDeadline(deadline);
-        choiceScheduler.schedule(() -> expireChoice(gameId, session, round, deadline),
-                InteractiveChoiceDeadline.CHOICE_DURATION.toMillis(), TimeUnit.MILLISECONDS);
+        if (session.getChoicePresentationId() == null) {
+            UUID id = UUID.randomUUID();
+            session.setChoicePresentationId(id);
+            choiceScheduler.schedule(() -> fallbackChoiceTimer(gameId, session, id),
+                    CHOICE_PRESENTATION_FALLBACK_SECONDS, TimeUnit.SECONDS);
+        }
+    }
+
+    @Override
+    public void startChoiceTimer(UUID gameId, String playerId, UUID presentationId) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            requireNotPaused(session);
+            RoundResolution round = session.getActiveRound();
+            var robot = round == null ? null : round.getCurrentRobot();
+            if (robot == null || !robot.getPlayerId().equals(playerId) || !round.isWaitingForCardChoice(robot)
+                    || !presentationId.equals(session.getChoicePresentationId())) {
+                throw new IllegalStateException("This choice is no longer active.");
+            }
+            if (session.getChoiceDeadline() != null) return;
+            session.setChoiceDeadline(InteractiveChoiceDeadline.start(playerId, round.getNextRegister(), Instant.now()));
+            publishChangedState(gameId, session);
+        });
+    }
+
+    private void fallbackChoiceTimer(UUID gameId, GameSession expectedSession, UUID presentationId) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = sessionRepository.find(gameId);
+            if (session != expectedSession || !presentationId.equals(session.getChoicePresentationId())
+                    || session.getChoiceDeadline() != null || session.isOver()) return;
+            if (session.isPaused()) {
+                choiceScheduler.schedule(() -> fallbackChoiceTimer(gameId, expectedSession, presentationId), 2, TimeUnit.SECONDS);
+                return;
+            }
+            RoundResolution round = session.getActiveRound();
+            var robot = round == null ? null : round.getCurrentRobot();
+            if (robot == null || !round.isWaitingForCardChoice(robot)) return;
+            session.setChoiceDeadline(InteractiveChoiceDeadline.start(robot.getPlayerId(), round.getNextRegister(), Instant.now()));
+            publishChangedState(gameId, session);
+        });
     }
 
     private void expireChoice(UUID gameId, GameSession expectedSession, RoundResolution expectedRound,
@@ -541,6 +582,7 @@ public class GameApplicationService implements GameService {
             Card choice = RoundResolution.CHOICES.get(card).getFirst();
             int roundBefore = session.getRound();
             session.setChoiceDeadline(null);
+            session.setChoicePresentationId(null);
             session.setTimedOutChoicePlayerId(deadline.playerId());
             session.setTimedOutChoiceCard(choice.type());
             gameEngine.chooseAction(session, deadline.playerId(), choice.type());
@@ -723,12 +765,10 @@ public class GameApplicationService implements GameService {
                     gameEngine.chooseRebootDirection(session, playerId, Direction.NORTH);
                     changed = true;
                 } else if (robot != null && activeRound.isWaitingForCardChoice(robot) && session.getChoiceDeadline() == null) {
-                    Card card = activeRound.getCardAwaitingChoice(robot);
-                    List<Card> options = RoundResolution.CHOICES.get(card);
-                    if (options != null && !options.isEmpty()) {
-                        gameEngine.chooseAction(session, playerId, options.getFirst().type());
-                        changed = true;
-                    }
+                    // A disconnected player cannot acknowledge the prompt. Start the same
+                    // server-owned countdown instead of resolving the choice immediately.
+                    session.setChoiceDeadline(InteractiveChoiceDeadline.start(playerId, activeRound.getNextRegister(), Instant.now()));
+                    changed = true;
                 }
             }
 

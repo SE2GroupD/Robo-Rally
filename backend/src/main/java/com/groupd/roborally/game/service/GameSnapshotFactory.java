@@ -110,7 +110,7 @@ public final class GameSnapshotFactory {
                                                         round.getNextRegister(),
                                                         card.type(),
                                                         Card.typesOf(RoundResolution.CHOICES.get(card)), ChoiceKind.CARD, List.of(),
-                                                        session.getChoiceDeadline() == null ? null : session.getChoiceDeadline().expiresAt());
+                                                        session.getChoiceDeadline() == null ? null : session.getChoiceDeadline().expiresAt(), session.getChoicePresentationId());
                                 })
                                 .toList();
         }
