@@ -25,6 +25,7 @@ import { RoutineChoice } from '../components/gameplay/RoutineChoice';
 import { RebootChoice } from '../components/gameplay/RebootChoice';
 import { GameHeading } from '../components/gameplay/GameHeading';
 import { GamePausePanel } from '../components/gameplay/GamePausePanel';
+import { ReconnectingOverlay } from '../components/gameplay/ReconnectingOverlay';
 import { PhaseTrack } from '../components/gameplay/PhaseTrack';
 import { SoundToggle } from '../components/gameplay/SoundToggle';
 import { ChoiceTimer, ChoiceTimeoutNotice, ChoiceWaitingNotice } from '../components/gameplay/ChoiceTimer';
@@ -282,10 +283,11 @@ function ActiveGame({
           </div>
         )}
 
-        {(gameError || error) && (
-          <p role="alert" className="m-0 text-hazard">
-            {gameError || error}
-          </p>
+        {(gameError || error) && !state?.stopped && !results.open && (
+          <ReconnectingOverlay
+            message={gameError || error}
+            onBackToMenu={!replayOnlyState && !raceOver ? onStepAway : undefined}
+          />
         )}
         {!replayOnlyState && state?.stopped && !matchReplay.active && (
           <GameStoppedDialog
