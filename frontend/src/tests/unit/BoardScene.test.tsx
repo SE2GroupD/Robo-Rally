@@ -2,7 +2,7 @@ import { useThree, type RootState } from '@react-three/fiber';
 import { act, create } from '@react-three/test-renderer';
 import { createRef, useEffect, type ComponentProps } from 'react';
 import type * as Three from 'three';
-import type { Group, Mesh, MeshStandardMaterial } from 'three';
+import type { Group, Mesh, MeshStandardMaterial, Sprite } from 'three';
 import { BoardScene, type SceneRobot } from '../../features/game/components/map/board-3d/BoardScene';
 import type { CameraHandle } from '../../features/game/components/map/board-3d/CameraRig';
 import { beltMaterial } from '../../features/game/components/map/board-3d/sceneKit';
@@ -206,6 +206,33 @@ describe('BoardScene', () => {
     await rerender({ phase: 'PUSH_PANEL', still: true });
     await frames(1);
     expect(piston.position.z).toBeCloseTo(-0.37);
+    await renderer.unmount();
+  });
+
+  it('keeps register labels above the pistons in all four push directions', async () => {
+    const directions = ['NORTH', 'EAST', 'SOUTH', 'WEST'] as const;
+    const panels = directions.map((direction, x) => ({
+      x,
+      y: 0,
+      pushPanel: { direction, activeRegisters: x % 2 === 0 ? [1, 3, 5] : [2, 4] },
+    }));
+    const { renderer, frames, find } = await renderScene({
+      board: gridBoard(4, 1, panels),
+      robots: [],
+      phase: 'PUSH_PANEL',
+    });
+
+    for (const { pushPanel } of panels) {
+      const panel = find<Group>(`push panel ${pushPanel.direction.toLowerCase()}`);
+      const label = panel.getObjectByName(`push panel registers ${pushPanel.activeRegisters.join(' ')}`) as Sprite;
+      expect(label.isSprite).toBe(true);
+      expect(label.parent).toBe(panel);
+      expect(label.position.y).toBeGreaterThan(panel.children[1].position.y);
+      const position = label.getWorldPosition(label.position.clone());
+      await frames(1);
+      expect(label.getWorldPosition(label.position.clone())).toEqual(position);
+    }
+
     await renderer.unmount();
   });
 
