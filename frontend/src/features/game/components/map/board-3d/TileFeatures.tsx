@@ -13,6 +13,7 @@ import {
   RingGeometry,
   Shape,
   SphereGeometry,
+  SpriteMaterial,
   type Group,
   type Side,
   type Mesh,
@@ -224,10 +225,30 @@ function signMaterial(text: string, background: string, ink: string, side: Side 
   );
 }
 
-/** A piston on the edge behind it that shoves robots the way it faces, in the registers shown on it. */
+function pushRegisterMaterial(registers: string) {
+  const key = `push registers ${registers}`;
+  return shared(key, () => {
+    const map = paintedTexture(key, 256, 72, (context) => {
+      context.fillStyle = '#15171b';
+      context.fillRect(0, 0, 256, 72);
+      context.fillStyle = HAZARD;
+      context.font = '900 40px system-ui, sans-serif';
+      context.textAlign = 'left';
+      context.textBaseline = 'middle';
+      context.letterSpacing = '12px';
+      const { actualBoundingBoxLeft, actualBoundingBoxRight } = context.measureText(registers);
+      const x = 128 + (actualBoundingBoxLeft - actualBoundingBoxRight) / 2;
+      context.fillText(registers, x, 36);
+    });
+    return new SpriteMaterial({ map, toneMapped: false });
+  });
+}
+
+/** A piston mounted opposite its push direction, with its active registers floating above it. */
 export function PushPanel({ direction, activeRegisters }: NonNullable<TileData['pushPanel']>) {
   const piston = useRef<Group>(null);
   const { still, phase } = useSceneSettings();
+  const registers = activeRegisters.join(' ');
   useFrame(({ clock }) => {
     const reach = phase === 'PUSH_PANEL' && !still ? 0.1 + Math.abs(Math.sin(clock.elapsedTime * 6)) * 0.12 : 0.1;
     piston.current!.position.z = -0.47 + reach;
@@ -244,13 +265,13 @@ export function PushPanel({ direction, activeRegisters }: NonNullable<TileData['
       />
       <group ref={piston} position={[0, FLOOR_TOP + 0.15, -0.37]} rotation-y={Math.PI}>
         <mesh geometry={box(0.6, 0.22, 0.06)} material={surface(HAZARD, 0.2, 0.45)} castShadow />
-        <mesh
-          position-z={-0.031}
-          rotation-y={Math.PI}
-          geometry={shared('push sign', () => new PlaneGeometry(0.44, 0.16))}
-          material={signMaterial(activeRegisters.join(' '), '#15171b', HAZARD)}
-        />
       </group>
+      <sprite
+        name={`push panel registers ${registers}`}
+        position={[0, FLOOR_TOP + 0.48, -0.37]}
+        scale={[0.64, 0.18, 1]}
+        material={pushRegisterMaterial(registers)}
+      />
     </group>
   );
 }
