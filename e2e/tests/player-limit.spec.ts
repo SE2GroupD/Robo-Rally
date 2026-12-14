@@ -23,7 +23,7 @@ test("the host limits the room, a late pilot is told it is full, and the game st
   await test.step("a third pilot is turned away with a room full message", async () => {
     await late.page.getByRole("button", { name: "Join Battle" }).click();
     await late.page.getByLabel("Room code").fill(roomCode);
-    await late.page.getByRole("button", { name: "Join Room" }).click();
+    await late.page.getByRole("button", { name: "Join Private Room" }).click();
     const alert = late.page.getByRole("alert");
     await expect(alert).toContainText("Arena's full!");
     await expect(alert).toContainText(

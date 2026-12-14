@@ -4,8 +4,9 @@ import { cn } from '../../../../../utils/cn';
 interface LaunchBarProps {
   isHost: boolean;
   busy: boolean;
-  /** Why the host cannot start yet, or null when everyone is ready. */
+  /** Why the room cannot start even with automatic selections. */
   startBlockReason: string | null;
+  missingSelections: boolean;
   /** What this guest still has to choose, or null once they are ready. */
   setupReason: string | null;
   onStart: () => void;
@@ -13,12 +14,17 @@ interface LaunchBarProps {
 }
 
 /** The bottom of the lobby: what the room is waiting for, Start Battle for the host and Leave Room. */
-export function LaunchBar({ isHost, busy, startBlockReason, setupReason, onStart, onLeave }: LaunchBarProps) {
+export function LaunchBar({ isHost, busy, startBlockReason, missingSelections, setupReason, onStart, onLeave }: LaunchBarProps) {
   // The host waits for the whole room; a guest first sees what they still have to choose.
   const blockReason = isHost ? startBlockReason : setupReason;
-  const ready = !blockReason;
+  const ready = !blockReason && !(isHost && missingSelections);
   const status =
-    blockReason ?? (isHost ? 'All pilots are ready. Start when you are.' : 'Waiting for the host to start the battle.');
+    blockReason ??
+    (!isHost
+      ? 'Waiting for the host to start the battle.'
+      : missingSelections
+        ? 'Starting now will randomly assign missing robots and start tiles.'
+        : 'All pilots are ready. Start when you are.');
 
   return (
     <section
@@ -47,7 +53,7 @@ export function LaunchBar({ isHost, busy, startBlockReason, setupReason, onStart
         {isHost && (
           <Button
             size="large"
-            disabled={busy || !ready}
+            disabled={busy || Boolean(startBlockReason)}
             onClick={onStart}
             className={cn(
               'flex-1 border-robot-orange bg-robot-orange uppercase tracking-[0.2em] text-text-light shadow-[0_0_22px_rgba(231,111,40,0.45)]',

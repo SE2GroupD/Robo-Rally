@@ -21,8 +21,16 @@ export async function programAndLockIn(page: Page) {
   }
   await expect(hand.getByRole("button")).toHaveCount(4);
 
-  await controls.getByRole("button", { name: "Ready", exact: true }).click();
-  await expect(controls.getByText("Program locked in")).toBeVisible();
+  // The final pilot's submission can advance straight to activation.
+  const [submitted] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/registers") &&
+        response.request().method() === "POST",
+    ),
+    controls.getByRole("button", { name: "Ready", exact: true }).click(),
+  ]);
+  expect(submitted.ok()).toBe(true);
 }
 
 export function roundStatus(page: Page) {

@@ -184,6 +184,44 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
         return Map.of("position", Map.of("x", tile.get("x").asInt(), "y", tile.get("y").asInt()), "mapId", mapId);
     }
 
+    @Test
+    void confirmedStartSharesFinalSelectionsAndPlacesEachRobotOnItsAssignedTile() {
+        JsonNode lobby = post("/api/games", host, Map.of("playerName", "Host", "maxPlayers", 2)).json();
+        String gameId = lobby.get("gameId").asString();
+        String room = "/api/games/" + gameId;
+        String start = room + "/start";
+        assertThat(post("/api/games/join", guest, Map.of("roomCode", lobby.get("roomCode").asString(),
+                "playerName", "Guest")).status()).isEqualTo(200);
+        assertThat(post(room + "/robot", host, Map.of("avatarId", 5)).status()).isEqualTo(200);
+        var tile = lobby.get("startBoardConfig").get(0);
+        assertThat(post(room + "/start-tile", guest, startTile(tile, lobby.get("mapId").asString())).status())
+                .isEqualTo(200);
+
+        var confirmed = Map.of("autoAssignMissing", true);
+        assertThat(post(start, null, confirmed).status()).isEqualTo(401);
+        assertThat(post(start, guest, confirmed).status()).isEqualTo(403);
+        assertThat(post(start, host, null).json().get("code").asString()).isEqualTo("INCOMPLETE_SELECTIONS");
+        Response started = post(start, host, confirmed);
+        assertThat(started.status()).isEqualTo(200);
+        assertThat(started.json().get("status").asString()).isEqualTo("STARTED");
+        JsonNode players = started.json().get("players");
+        assertThat(players).hasSize(2);
+        assertThat(players.get(0).get("avatarId").asInt()).isEqualTo(5);
+        assertThat(players.get(1).get("avatarId").asInt()).isBetween(1, 6).isNotEqualTo(5);
+        assertThat(players.get(1).get("startPosition").get("x")).isEqualTo(tile.get("x"));
+        assertThat(players.get(1).get("startPosition").get("y")).isEqualTo(tile.get("y"));
+        assertThat(players.get(0).get("startPosition")).isNotEqualTo(players.get(1).get("startPosition"));
+        assertThat(get(room, guest).json().get("players")).isEqualTo(players);
+        assertThat(post(start, host, confirmed).json().get("players")).isEqualTo(players);
+
+        JsonNode guestState = get("/api/game/" + gameId + "/state", guest).json();
+        for (JsonNode player : players) {
+            JsonNode robot = robot(guestState, player.get("playerId").asString());
+            assertThat(robot.get("x")).isEqualTo(player.get("startPosition").get("x"));
+            assertThat(robot.get("y")).isEqualTo(player.get("startPosition").get("y"));
+        }
+    }
+
     /**
      * A random program can push a robot off the board or into a pit. The round then waits for that robot's player
      * to pick a facing, so answer until nobody is left to ask. Players missing from the map answer with the host's token.

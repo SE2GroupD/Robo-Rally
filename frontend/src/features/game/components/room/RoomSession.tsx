@@ -12,6 +12,7 @@ import { RoomVisibility } from './room-visability/RoomVisibility';
 import { PlayerLimit } from './player-limit/PlayerLimit';
 import { MapSelection } from './map-selection/MapSelection';
 import { LaunchBar } from './launch-bar/LaunchBar';
+import { StartConfirmationDialog } from './launch-bar/StartConfirmationDialog';
 import { GameSettings } from './game-settings/GameSettings';
 import { playerSetupReason } from '../../data/roomReadiness';
 
@@ -69,10 +70,12 @@ export function RoomSession(props: RoomSessionProps) {
         isHost={isHost}
         busy={busy}
         startBlockReason={startBlockReason}
+        missingSelections={setup.missingSelections}
         setupReason={playerSetupReason(room.players.find((player) => player.playerId === room.playerId))}
-        onStart={setup.start}
+        onStart={() => setup.start()}
         onLeave={session.leave}
       />
+      {setup.confirmingStart && <StartConfirmationDialog onConfirm={() => setup.start(true)} onCancel={setup.cancelStart} />}
     </div>
   );
 }

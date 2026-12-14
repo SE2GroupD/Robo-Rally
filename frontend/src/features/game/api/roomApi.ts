@@ -380,6 +380,12 @@ export class RoomRequestError extends Error {
   }
 }
 
+export class IncompleteSelectionsError extends RoomRequestError {
+  constructor() {
+    super('Some players still need a robot or start tile.', 409);
+  }
+}
+
 /** Why the host removed a player from the lobby. */
 export type KickReason = 'INACTIVE' | 'NOT_READY' | 'INAPPROPRIATE_NAME' | 'OTHER';
 
@@ -413,8 +419,11 @@ async function kickedError(response: Response): Promise<KickedError | null> {
 async function roomRequest(
   room: JoinedRoom,
   action?: 'start' | 'leave',
-  signal?: AbortSignal,
-  keepalive = false,
+  {
+    signal,
+    keepalive = false,
+    autoAssignMissing = false,
+  }: { signal?: AbortSignal; keepalive?: boolean; autoAssignMissing?: boolean } = {},
 ): Promise<Response> {
   if (!API_BASE_URL) throw new Error('Room service is unavailable.');
 
@@ -433,11 +442,15 @@ async function roomRequest(
   const response = await fetch(url, {
     method: action ? 'POST' : 'GET',
     headers,
-    body: action ? JSON.stringify({ playerId: room.playerId }) : undefined,
+    body: action ? JSON.stringify({ playerId: room.playerId, ...(autoAssignMissing && { autoAssignMissing }) }) : undefined,
     keepalive,
     signal: keepalive ? undefined : signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
   });
   if (response.status === 403) throw (await kickedError(response)) ?? new RoomRequestError('Room request failed.', 403);
+  if (action === 'start' && response.status === 409) {
+    const body = await response.json().catch(() => null);
+    if (body?.code === 'INCOMPLETE_SELECTIONS') throw new IncompleteSelectionsError();
+  }
   if (!response.ok) throw new RoomRequestError('Room request failed.', response.status);
   return response;
 }
@@ -468,15 +481,15 @@ async function readRoom(response: Response, expected: JoinedRoom): Promise<Joine
 }
 
 export async function fetchRoom(room: JoinedRoom, signal: AbortSignal): Promise<JoinedRoom> {
-  return readRoom(await roomRequest(room, undefined, signal), room);
+  return readRoom(await roomRequest(room, undefined, { signal }), room);
 }
 
-export async function startRoom(room: JoinedRoom): Promise<JoinedRoom> {
-  return readRoom(await roomRequest(room, 'start'), room);
+export async function startRoom(room: JoinedRoom, autoAssignMissing = false): Promise<JoinedRoom> {
+  return readRoom(await roomRequest(room, 'start', { autoAssignMissing }), room);
 }
 
 export async function leaveRoom(room: JoinedRoom, options?: { keepalive?: boolean }): Promise<void> {
-  await roomRequest(room, 'leave', undefined, options?.keepalive);
+  await roomRequest(room, 'leave', options);
 }
 
 /** Host only: removes a guest from the lobby, optionally saying why. */
