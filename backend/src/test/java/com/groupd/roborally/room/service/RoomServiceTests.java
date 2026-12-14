@@ -300,7 +300,7 @@ class RoomServiceTests {
     }
 
     @Test
-    void startRoomRejectsUntilEverySeatTheHostOpenedIsFilled() {
+    void startRoomStartsBelowThePlayerLimit() {
         GameRoom room = service.createRoom("Host", hostId, false, 3);
         service.joinRoom(room.roomCode(), "Guest", guestId);
         service.selectRobot(room.gameId(), hostId, 1);
@@ -308,12 +308,6 @@ class RoomServiceTests {
         service.selectStart(room.gameId(), hostId, new Position(1, 1), room.mapId());
         service.selectStart(room.gameId(), guestId, new Position(0, 3), room.mapId());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.startRoom(room.gameId(), hostId));
-        assertEquals(409, ex.getStatusCode().value());
-        assertEquals("The room is set for 3 players, only 2 have joined.", ex.getReason());
-
-        service.setMaxPlayers(room.gameId(), hostId, 2);
         assertEquals(RoomStatus.STARTED, service.startRoom(room.gameId(), hostId).status());
     }
 

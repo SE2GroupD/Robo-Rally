@@ -36,7 +36,7 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
   const takenAvatarIds = room.players
     .filter((player) => player.playerId !== room.playerId && player.avatarId !== null)
     .map((player) => player.avatarId as number);
-  const startBlockReason = roomStartBlockReason(room.players, room.maxPlayers ?? 6);
+  const startBlockReason = roomStartBlockReason(room.players);
   // Updates the current player in a preview of the room.
   const withMe = (current: JoinedRoom, change: Partial<JoinedRoom['players'][number]>) => ({
     ...current,
