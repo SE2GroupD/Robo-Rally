@@ -68,6 +68,21 @@ it('replays card movement tile by tile, then the belt phase, then settles on the
   expect(result.current.programmingRound).toBe(2);
 });
 
+it('counts as replaying from the first render in which an unplayed resolution arrives', () => {
+  const rounds: (number | null)[] = [];
+  const { rerender } = renderHook(
+    ({ s }) => {
+      const replay = useGameReplay(s);
+      rounds.push(replay.programmingRound);
+      return replay;
+    },
+    { initialProps: { s: before } },
+  );
+  rounds.length = 0;
+  rerender({ s: after });
+  expect(rounds[0]).toBeNull();
+});
+
 it('does not replay a resolution that was already there on first load', () => {
   const { result } = renderHook(() => useGameReplay(after));
   expect(result.current.isReplaying).toBe(false);

@@ -61,6 +61,7 @@ export function useGameReplay(state: BoardStateDto | null) {
   const [cursor, setCursor] = useState<{ replay: TurnResolutionDto; register: number; stepsPlayed: number } | null>(null);
   const animatedRound = useRef<number | null>(null);
   const animatedSteps = useRef(0);
+  const [shown, setShown] = useState<{ round: number; steps: number } | null>(null);
   const replaying = useRef(false);
   const skipReplay = useRef(false);
   const mounted = useRef(true);
@@ -88,6 +89,7 @@ export function useGameReplay(state: BoardStateDto | null) {
     if (animatedRound.current === null) {
       animatedRound.current = resolution?.round ?? 0;
       animatedSteps.current = resolution?.steps.length ?? 0;
+      setShown({ round: animatedRound.current, steps: animatedSteps.current });
       setRobots(state.robots);
       setProgressState(state);
       return;
@@ -99,6 +101,7 @@ export function useGameReplay(state: BoardStateDto | null) {
       const fromStep = resumed ? animatedSteps.current : 0;
       animatedRound.current = resolution.round;
       animatedSteps.current = resolution.steps.length;
+      setShown({ round: resolution.round, steps: resolution.steps.length });
       replaying.current = true;
       skipReplay.current = false;
       setIsReplaying(true);
@@ -106,6 +109,8 @@ export function useGameReplay(state: BoardStateDto | null) {
         replaying.current = false;
         skipReplay.current = false;
         if (!mounted.current) return;
+        const settled = latestState.current?.lastResolution;
+        if (settled) setShown({ round: settled.round, steps: settled.steps.length });
         setRobots(latestState.current?.robots ?? []); // settle on the server's final state
         setProgressState(latestState.current);
         setPlayback(null);
@@ -119,6 +124,7 @@ export function useGameReplay(state: BoardStateDto | null) {
     if (resolution && state.programmingDeadline) {
       animatedRound.current = resolution.round;
       animatedSteps.current = resolution.steps.length;
+      setShown({ round: resolution.round, steps: resolution.steps.length });
     }
 
     setRobots(state.robots);
@@ -134,6 +140,7 @@ export function useGameReplay(state: BoardStateDto | null) {
       if (next.round > played.round || (sameRound && next.steps.length > played.steps.length)) {
         animatedRound.current = next.round;
         animatedSteps.current = next.steps.length;
+        setShown({ round: next.round, steps: next.steps.length });
         await playUpdates(next, sameRound ? played.steps.length : 0);
       }
     }
@@ -229,7 +236,17 @@ export function useGameReplay(state: BoardStateDto | null) {
     }
   }, [state]);
 
-  const paused = !isReplaying && progressState?.pendingChoices.length ? progressState : null;
+  // A resolution that has arrived but not started playing yet still counts as replaying, so nothing treats the
+  // activation as over before the animation has been shown.
+  const latest = state?.lastResolution;
+  const unplayed =
+    !!state &&
+    !!latest &&
+    !!shown &&
+    !state.programmingDeadline &&
+    (latest.round > shown.round || (latest.round === shown.round && latest.steps.length > shown.steps));
+  const replayingNow = isReplaying || unplayed;
+  const paused = !replayingNow && progressState?.pendingChoices.length ? progressState : null;
   const visibleReplay = cursor?.replay ?? paused?.lastResolution;
   const revealed = visibleReplay?.revealedRegisters?.slice(0, cursor?.register);
   const replacements: Record<string, CardType>[] = (revealed ?? []).map(() => ({}));
@@ -256,12 +273,12 @@ export function useGameReplay(state: BoardStateDto | null) {
     replacements,
     robots,
     progressState,
-    isReplaying,
+    isReplaying: replayingNow,
     isReplayPaused,
     playback,
     /** Robots that are falling or dropping in right now, by player. */
     robotFx,
     /** The round the player may program now, or null while a replay is playing. */
-    programmingRound: isReplaying || !state ? null : state.round,
+    programmingRound: replayingNow || !state ? null : state.round,
   };
 }

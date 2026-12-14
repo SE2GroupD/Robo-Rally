@@ -421,6 +421,7 @@ Keep these existing routes and messages during structural refactoring:
 | Lobby configuration         | PUT suffixes /visibility, /max-players, /deck-options, /robot-name; POST suffixes /robot, /robot-name/suggestion, /map, /start-tile |
 | Gameplay queries            | GET /api/game/{roomId}/hand and /state; additive /snapshot for reconnect recovery                                                   |
 | Gameplay commands           | POST /api/game/{roomId}/registers and /choice (interactive card `choice`, or reboot `direction`)                                    |
+| Activation finished         | POST /api/game/{roomId}/activation/{round}/finished once the client has shown the round's activation                                |
 | Programming progress        | PUT /api/game/{roomId}/register-progress with `filledRegisters` (0 to 5) and optional `expectedRound`: only the number is sent     |
 | Map catalog                 | GET /api/maps                                                                                                                       |
 | SockJS/STOMP connection     | /api/ws-roborally                                                                                                                   |
@@ -476,7 +477,9 @@ GET /api/game/{roomId}/snapshot returns GameRecoveryResponse with state and hand
 Both are captured within one authorized room operation; hand belongs only to the
 JWT subject, including their own locked registers when applicable. If necessary,
 this query deals that player's hand through the same rules as /hand. It also works
-while waiting for an interactive choice or after the match stops.
+while waiting for an interactive choice or after the match stops. Neither deals
+the next round's hand before that player's client has reported the round's
+activation finished; until then the hand is empty.
 
 Register, choice and ready commands accept an optional expectedRound. A supplied
 round must match the session before mutation, otherwise the command is rejected
