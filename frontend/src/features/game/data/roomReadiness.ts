@@ -1,8 +1,8 @@
 import type { JoinedRoom } from '../api/roomApi';
 
-/** Why the host cannot start yet, or null when every seat the host opened is filled and every pilot is ready. */
-export function roomStartBlockReason(players: JoinedRoom['players'], maxPlayers = 2): string | null {
-  const seats = Math.max(maxPlayers, 2);
+/** Why the host cannot start yet, or null when at least two pilots have joined and every pilot is ready. */
+export function roomStartBlockReason(players: JoinedRoom['players']): string | null {
+  const seats = 2;
   if (players.length < seats) {
     const missing = seats - players.length;
     return `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'} to join (${players.length}/${seats} players).`;

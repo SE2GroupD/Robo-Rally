@@ -300,12 +300,11 @@ describe('room lifecycle', () => {
     expect(screen.getByText('Not ready')).toBeInTheDocument();
   });
 
-  it('keeps Start Battle disabled until every seat the host opened is filled', async () => {
+  it('lets the host start below the player limit once everyone is ready', async () => {
     render(<RoomSession initialRoom={{ ...readyRoom, maxPlayers: 3 }} onLeft={vi.fn()} />);
 
-    expect(screen.getByText('Waiting for 1 more player to join (2/3 players).')).toBeInTheDocument();
-    expect(screen.queryByText('All pilots are ready. Start when you are.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
+    expect(screen.getByText('All pilots are ready. Start when you are.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Battle' })).toBeEnabled();
   });
 
   it('disables Start Battle and lists players missing robot or start tile', async () => {
