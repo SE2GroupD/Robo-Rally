@@ -211,9 +211,12 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
         return cards;
     }
 
-    /** Five cards from the hand, leaving Weasel and Sandbox Routine out so the round never stops for a choice. */
+    /**
+     * Five cards from the hand, leaving Weasel and Sandbox Routine out so the round never stops for a choice, and
+     * Again out because it cannot be programmed in the first register.
+     */
     private static List<String> createProgram(List<String> hand) {
-        return hand.stream().filter(card -> !card.endsWith("_ROUTINE")).limit(5).toList();
+        return hand.stream().filter(card -> !card.endsWith("_ROUTINE") && !card.equals("AGAIN")).limit(5).toList();
     }
 
     private static Map<String, Object> registers(List<String> cards) {

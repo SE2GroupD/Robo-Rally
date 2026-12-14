@@ -63,6 +63,16 @@ class GameEngineTests {
     }
 
     @Test
+    void rejectsAgainInTheFirstRegister() {
+        var session = session();
+        var hand = engine.dealHand(session, "a");
+        assertThrows(IllegalArgumentException.class, () -> engine.submitRegisters(session, "a",
+                List.of(CardType.AGAIN, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1, CardType.MOVE_1)));
+        assertEquals(hand, engine.dealHand(session, "a"));
+        assertFalse(session.getPlayerMat("a").isLockedIn());
+    }
+
+    @Test
     void verifyLeavingStopsAnActiveBattleWhenOnlyOnePlayerRemains() {
         var session = session();
         engine.removePlayer(session, "b");

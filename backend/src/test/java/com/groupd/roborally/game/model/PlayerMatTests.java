@@ -167,6 +167,13 @@ class PlayerMatTests {
     }
 
     @Test
+    void timeoutNeverPlacesAnAgainInTheFirstRegister() {
+        PlayerMat mat = new PlayerMat(List.of(Card.AGAIN, Card.MOVE_1, Card.MOVE_2, Card.MOVE_3, Card.BACK_UP, Card.U_TURN));
+        assertEquals(List.of(Card.MOVE_1, Card.AGAIN, Card.MOVE_2, Card.MOVE_3, Card.BACK_UP),
+                mat.completeProgramAtTimeout(java.util.Arrays.asList(null, null, null, null, null)));
+    }
+
+    @Test
     void timeoutReshufflesDiscardWhenDrawPileRunsOut() {
         PlayerMat mat = new PlayerMat(List.of(Card.TURN_LEFT, Card.TURN_RIGHT, Card.U_TURN, Card.MOVE_1, Card.MOVE_2));
         mat.drawCards(5);
