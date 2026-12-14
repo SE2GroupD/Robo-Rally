@@ -4,7 +4,8 @@ import { ProgramRegisters } from './register/ProgramRegisters';
 import { RegisterButtons } from './register/RegisterButtons';
 import { CardPiles } from './CardPiles';
 import { DrawRegister } from './register/DrawRegister';
-import { useProgramming } from '../../hooks/useProgramming';
+import { useProgramming } from '../../hooks/useProgramming.ts';
+import { canProgramInRegister } from '../../data/registerRules.ts';
 import { GameHeading } from '../gameplay/GameHeading';
 import { cn } from '../../../../utils/cn';
 import { playSound } from '../../hooks/useSound';
@@ -126,7 +127,7 @@ export function ProgrammingPhase({
 
   // The picked card flies from its hand slot into the register, then clicks into place.
   const flyIntoRegister = (handIndex: number) => {
-    const target = registers.indexOf(null);
+    const target = registers.findIndex((slot, index) => slot === null && canProgramInRegister(hand[handIndex]!, index));
     // Only a card in the hand can be picked, so its slot always holds a button.
     const source = root.current!.querySelector(`[aria-label="Hand slot ${handIndex + 1}"] button`)!.getBoundingClientRect();
     placeCardInRegister(handIndex);

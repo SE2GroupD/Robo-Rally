@@ -125,6 +125,25 @@ public class PlayerMat {
         return drawPile.isEmpty() ? null : drawPile.removeFirst();
     }
 
+    /** Draws the card for an empty register. An Again drawn for the first register stays on top of the deck for the next one. */
+    private Card drawForRegister(int registerIndex) {
+        List<Card> skipped = new ArrayList<>();
+        Card card = drawTopCard();
+        while (registerIndex == 0 && card instanceof Again) {
+            skipped.add(card);
+            card = drawTopCard();
+        }
+        putOnTopOfDrawPile(skipped);
+        return card != null ? card : drawTopCard();
+    }
+
+    /** Again repeats the previous register, so the first register has nothing for it to repeat. */
+    public static void validateFirstRegister(List<Card> registers) {
+        if (registers.get(0) instanceof Again) {
+            throw new IllegalArgumentException("Again cannot be programmed in the first register.");
+        }
+    }
+
     public void discardRemainingHand(List<Card> playedCards) {
         // 1. Create a temporary working copy to validate against
         List<Card> remainingToDiscard = new ArrayList<>(currentHand);
@@ -173,7 +192,7 @@ public class PlayerMat {
         currentHand.clear();
         List<Card> completed = new ArrayList<>(registers);
         for (int i = 0; i < completed.size(); i++) {
-            if (completed.get(i) == null) completed.set(i, drawTopCard());
+            if (completed.get(i) == null) completed.set(i, drawForRegister(i));
         }
         lockedRegisters = new ArrayList<>(completed);
         java.util.Arrays.fill(settledRegisters, false);

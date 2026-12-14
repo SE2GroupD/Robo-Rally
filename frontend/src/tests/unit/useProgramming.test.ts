@@ -136,6 +136,35 @@ it('moves to an empty register and swaps complete card identities without touchi
   expect(result.current.hand).toEqual(cards);
 });
 
+it('places an Again in the first register that can hold it', async () => {
+  const { result } = await dealt();
+  pick(result, 8);
+  expect(result.current.registers).toEqual([null, 'AGAIN', null, null, null]);
+  expect(result.current.hand[8]).toBeNull();
+});
+
+it('refuses to replace the first register with an Again', async () => {
+  const { result } = await dealt();
+  pick(result, 0);
+  act(() => result.current.placeCardInRegister(8, 0));
+  expect(result.current.registers).toEqual(['MOVE_1', null, null, null, null]);
+  expect(result.current.hand[0]).toBeNull();
+  expect(result.current.hand[8]).toBe('AGAIN');
+});
+
+it('refuses to move or swap an Again into the first register', async () => {
+  const { result } = await dealt();
+  pick(result, 8, 0);
+  expect(result.current.registers).toEqual(['MOVE_1', 'AGAIN', null, null, null]);
+
+  act(() => result.current.moveRegisterCard(1, 0));
+  expect(result.current.registers).toEqual(['MOVE_1', 'AGAIN', null, null, null]);
+
+  act(() => result.current.moveRegisterCard(0, 2));
+  act(() => result.current.moveRegisterCard(1, 0));
+  expect(result.current.registers).toEqual([null, 'AGAIN', 'MOVE_1', null, null]);
+});
+
 it('ignores invalid register moves', async () => {
   const { result } = await dealt();
   pick(result, 0, 1);

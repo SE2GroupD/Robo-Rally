@@ -223,6 +223,7 @@ public class GameSession {
         if (registers == null || registers.size() != PlayerMat.REGISTER_COUNT) {
             throw new IllegalArgumentException("A draft must have exactly five slots.");
         }
+        PlayerMat.validateFirstRegister(registers);
         List<Card> available = new java.util.ArrayList<>(mat.getCurrentHand());
         for (Card card : registers) {
             if (card != null && !available.remove(card)) {
