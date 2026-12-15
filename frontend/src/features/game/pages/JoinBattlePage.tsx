@@ -44,7 +44,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
   const [rooms, setRooms] = useState<PublicRoom[]>([]);
   const [publicError, setPublicError] = useState('');
   const [joinError, setJoinError] = useState('');
-  const [statusFilter, setStatusFilter] = useState<PublicRoomStatus | 'ALL'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<PublicRoomStatus | 'ALL'>('OPEN');
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
   const [joiningGameId, setJoiningGameId] = useState<string | null>(null);
   const mounted = useRef(true);
@@ -228,7 +228,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
 
                 {!isLoadingRooms && visibleRooms.length === 0 && (
                   <p className="m-0 text-text-muted">
-                    {statusFilter === 'ALL' ? 'No public rooms.' : 'No public rooms with this status.'}
+                    {rooms.length === 0 ? 'No public rooms.' : 'No public rooms with this status.'}
                   </p>
                 )}
 

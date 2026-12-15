@@ -103,7 +103,7 @@ export interface TileDto {
 /** What a stopped round waits for: an interactive card's action, or the facing of a rebooted robot. */
 export type ChoiceKind = 'CARD' | 'REBOOT_DIRECTION';
 
-export type PauseVoteStatus = 'OPEN' | 'PASSED' | 'FAILED' | 'RESUMED';
+export type PauseVoteStatus = 'OPEN' | 'PENDING_ACTIVATION' | 'PASSED' | 'FAILED' | 'RESUMED';
 
 export interface PauseStateDto {
   round: number;
