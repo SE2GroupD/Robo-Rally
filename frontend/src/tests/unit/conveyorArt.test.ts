@@ -2,6 +2,7 @@ import {
   artToSvg,
   beltArms,
   beltArrow,
+  beltArrowPath,
   beltBand,
   beltColors,
   beltRailCells,
@@ -45,12 +46,12 @@ describe('the artwork of a belt that turns', () => {
       {
         kind: 'line',
         points: [
-          [38, 58],
-          [50, 44],
-          [62, 58],
+          [27, 58],
+          [50, 42],
+          [73, 58],
         ],
         stroke: beltColors(false).arrow,
-        width: 7,
+        width: 9,
       },
     ]);
     expect(beltArrow(true)[0]).toMatchObject({ stroke: beltColors(true).arrow });
@@ -206,5 +207,70 @@ describe('the flat board image of a belt that turns', () => {
     expect(svg).toContain('<rect x="1" y="2" width="3" height="4" rx="2" fill="#111" stroke="#222" stroke-width="0.8"/>');
     expect(svg).toContain('<polygon points="0,0 1,0 1,1" fill="#333" stroke="#444" stroke-width="2"');
     expect(svg).toContain('<polyline points="0,0 5,5" fill="none" stroke="#555" stroke-width="3"');
+  });
+});
+
+describe('the way arrows travel along a belt piece', () => {
+  const near = (a: { x: number; y: number }, x: number, y: number) => {
+    expect(a.x).toBeCloseTo(x, 5);
+    expect(a.y).toBeCloseTo(y, 5);
+  };
+
+  it('runs straight up the middle when fed from behind', () => {
+    const path = beltArrowPath('back', true);
+    expect(path.length).toBe(100);
+    expect(path.at(0)).toEqual({ x: 50, y: 100, yaw: 0 });
+    expect(path.at(100)).toEqual({ x: 50, y: 0, yaw: 0 });
+  });
+
+  it('comes in from the left edge, rounds the corner and leaves at the top', () => {
+    const path = beltArrowPath('left', true);
+    near(path.at(0), 0, 50);
+    expect(path.at(0).yaw).toBeCloseTo(-Math.PI / 2);
+    near(path.at(path.length), 50, 0);
+    expect(path.at(path.length).yaw).toBeCloseTo(0);
+  });
+
+  it('is the mirror image when fed from the right', () => {
+    const left = beltArrowPath('left', true);
+    const right = beltArrowPath('right', true);
+    expect(right.length).toBeCloseTo(left.length);
+    for (const along of [0, 10, 30, 50, 70, left.length]) {
+      expect(right.at(along).x).toBeCloseTo(100 - left.at(along).x, 5);
+      expect(right.at(along).y).toBeCloseTo(left.at(along).y, 5);
+      expect(right.at(along).yaw).toBeCloseTo(-left.at(along).yaw, 5);
+    }
+  });
+
+  it('never jumps: neighbouring points of the path are close together and turn a little at a time', () => {
+    for (const arm of ['left', 'right'] as const) {
+      const path = beltArrowPath(arm, true);
+      for (let along = 0; along < path.length; along += 1) {
+        const from = path.at(along);
+        const to = path.at(along + 1);
+        expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeLessThan(1.05);
+        expect(Math.abs(to.yaw - from.yaw)).toBeLessThan(0.05);
+      }
+    }
+  });
+
+  it('leaves the exit to the first belt that feeds the tile', () => {
+    expect(beltArrowPath('left', false).length).toBeLessThan(beltArrowPath('left', true).length);
+    const end = beltArrowPath('right', false);
+    // Without the exit it ends where the exit begins, still inside the tile.
+    expect(end.at(end.length).y).toBeGreaterThan(0);
+  });
+
+  it('stays inside the belt, away from the rails', () => {
+    for (const arm of ['left', 'right'] as const) {
+      const path = beltArrowPath(arm, true);
+      for (let along = 0; along <= path.length; along += 1) {
+        const spot = path.at(along);
+        expect(spot.x).toBeGreaterThanOrEqual(0);
+        expect(spot.x).toBeLessThanOrEqual(100);
+        expect(spot.y).toBeGreaterThanOrEqual(0);
+        expect(spot.y).toBeLessThanOrEqual(100);
+      }
+    }
   });
 });

@@ -75,13 +75,13 @@ function surfaces(inputs: BeltInputs, band: number): Rect[] {
 const inside = (rect: Rect, x: number, y: number) =>
   x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height;
 
-/** An arrow head centred on a point, pointing the way `turns` quarter turns clockwise from up. */
+/** An arrow head, as big as the ones on the straight 3D belts, centred on a point, `turns` quarter turns clockwise from up. */
 function chevron(cx: number, cy: number, turns: number, color: string): ArtLine {
   const points = (
     [
-      [-12, 8],
-      [0, -6],
-      [12, 8],
+      [-23, 8],
+      [0, -8],
+      [23, 8],
     ] as const
   ).map(([dx, dy]): [number, number] => {
     let x: number = dx;
@@ -89,7 +89,7 @@ function chevron(cx: number, cy: number, turns: number, color: string): ArtLine 
     for (let turn = 0; turn < turns; turn++) [x, y] = [-y, x];
     return [cx + x, cy + y];
   });
-  return { kind: 'line', points, stroke: color, width: 7 };
+  return { kind: 'line', points, stroke: color, width: 9 };
 }
 
 /** How the arrows are drawn: none (the 3D board moves them as separate pieces) or bold like the straight belts of the flat board. */
@@ -197,6 +197,47 @@ export function beltRailCells(inputs: BeltInputs, express: boolean, band: number
     add(along, 100 - low / 2, 8, low - 3);
   }
   return cells;
+}
+
+export type BeltArm = 'back' | 'left' | 'right';
+
+/** How wide the bend is that an arrow rounds in the corner of a belt, out of 100: wide enough that arrows do not crowd. */
+const BEND = 35;
+const BEND_LENGTH = (Math.PI / 2) * BEND;
+/** The straight stretch before the bend, and after it up to the edge of the tile. */
+const RUN = 50 - BEND;
+
+/** Where an arrow is on its way along a belt: a point of the 100 x 100 artwork square and the way it points. */
+export interface BeltArrowSpot {
+  x: number;
+  y: number;
+  /** Turn about the vertical axis; 0 points up (north), a quarter turn either way points along a side arm. */
+  yaw: number;
+}
+
+/**
+ * The way an arrow travels from the edge of the tile where a belt feeds it to the exit at the top. From behind it
+ * runs straight; from a side it runs in, rounds the corner in a smooth bend and runs out. Only one of the belts
+ * feeding a tile draws the last stretch, the exit they share.
+ */
+export function beltArrowPath(arm: BeltArm, withExit: boolean) {
+  const length = arm === 'back' ? 100 : RUN + BEND_LENGTH + (withExit ? RUN : 0);
+  const at = (along: number): BeltArrowSpot => {
+    if (arm === 'back') return { x: 50, y: 100 - along, yaw: 0 };
+    const side = arm === 'left' ? 1 : -1;
+    const mirror = (x: number) => 50 - side * (50 - x);
+    if (along <= RUN) return { x: mirror(along), y: 50, yaw: -side * (Math.PI / 2) };
+    if (along <= RUN + BEND_LENGTH) {
+      const angle = (along - RUN) / BEND;
+      return {
+        x: mirror(RUN + BEND * Math.sin(angle)),
+        y: RUN + BEND * Math.cos(angle),
+        yaw: -side * (Math.PI / 2 - angle),
+      };
+    }
+    return { x: 50, y: RUN - (along - RUN - BEND_LENGTH), yaw: 0 };
+  };
+  return { length, at };
 }
 
 const number = (value: number) => String(Number(value.toFixed(2)));

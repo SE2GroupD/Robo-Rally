@@ -145,8 +145,8 @@ describe('BoardScene', () => {
     const arrows = () =>
       find<Group>('express turning conveyor east').children.filter((child) => child.position.y > 0.14 && child.position.y < 0.15);
     await frames(1);
-    // An express belt shows four arrows, all fed from the one side.
-    expect(arrows()).toHaveLength(4);
+    // An express belt that turns shows three arrows, all fed from the one side.
+    expect(arrows()).toHaveLength(3);
 
     const before = arrows().map((arrow) => arrow.position.clone());
     await frames(3);

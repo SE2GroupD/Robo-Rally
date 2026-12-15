@@ -20,7 +20,7 @@ import {
 } from 'three';
 import type { Direction, TileData, WallConfig } from '../../../types/Board';
 import { directionYaw, TILE_FLOOR } from '../../../data/board3d';
-import { beltArms, beltRails, SOLID_BAND } from '../../../data/conveyorArt';
+import { beltArms, beltArrowPath, beltRails, SOLID_BAND } from '../../../data/conveyorArt';
 import { BELT_SHAPE_NAME, beltShape, type BeltInputs } from '../../../data/conveyorBelts';
 import {
   beltArrowMaterial,
@@ -105,59 +105,42 @@ type ConveyorProps = NonNullable<TileData['conveyor']> & {
   inputs?: BeltInputs;
 };
 
-/** Where an arrow is on a belt piece, as a point of the 100 x 100 artwork square and the way it points. */
-interface ArrowSpot {
-  x: number;
-  y: number;
-  yaw: number;
-}
-
-/**
- * An arrow `along` (0 to 100) of the way from the edge of the tile where a feeding belt comes in, to the middle,
- * and on to the exit at the top. The arrow turns to follow the belt.
- */
-function arrowSpot(arm: 'back' | 'left' | 'right', along: number): ArrowSpot {
-  if (along >= 50 || arm === 'back') return { x: 50, y: 100 - along, yaw: 0 };
-  if (arm === 'left') return { x: along, y: 50, yaw: -Math.PI / 2 };
-  return { x: 100 - along, y: 50, yaw: Math.PI / 2 };
-}
-
-/** The arrows of a belt piece, sliding in from every belt that feeds it, round the middle and out at the exit. */
+/** The arrows of a belt piece, sliding in from every belt that feeds it, round the bend and out at the exit. */
 function BeltArrows({ express, inputs }: { express: boolean; inputs: BeltInputs }) {
   const { still } = useSceneSettings();
   const arrows = useRef<(Mesh | null)[]>([]);
-  const feeders = (['back', 'left', 'right'] as const).filter((arm) => beltArms(inputs)[arm]);
-  // As many arrows on a belt as the straight ones have: two for a regular belt, four for an express one.
-  const count = express ? 4 : 2;
+  const arms = beltArms(inputs);
+  const paths = (['back', 'left', 'right'] as const)
+    .filter((arm) => arms[arm])
+    .map((arm, index) => beltArrowPath(arm, index === 0));
+  // A bit fewer than the straight belts have (two and four), as arrows crowd on the inside of a bend.
+  const count = express ? 3 : 2;
   const unit = TILE_FLOOR / 100;
   const kind = express ? 'express' : 'regular';
 
   useFrame(() => {
-    feeders.forEach((arm, armIndex) => {
+    paths.forEach((path, pathIndex) => {
       for (let index = 0; index < count; index++) {
-        const mesh = arrows.current[armIndex * count + index];
+        const mesh = arrows.current[pathIndex * count + index];
         if (!mesh) continue;
-        const along = (((index / count + (still ? 0 : beltFlow[kind])) % 1) * 100 + 100) % 100;
-        const spot = arrowSpot(arm, along);
-        // The part past the middle is shared by every feeder, so only the first one draws it.
-        mesh.visible = along < 50 || armIndex === 0;
+        const along = ((((index / count + (still ? 0 : beltFlow[kind])) % 1) + 1) % 1) * path.length;
+        const spot = path.at(along);
         mesh.position.set((spot.x - 50) * unit, FLOOR_TOP + 0.022, (spot.y - 50) * unit);
         mesh.rotation.y = spot.yaw;
         // Fade in and out at the very start and end so an arrow never jumps in or out.
-        const edge = Math.min(along, 100 - along);
-        mesh.scale.setScalar(Math.min(1, edge / 8));
+        mesh.scale.setScalar(Math.min(1, Math.min(along, path.length - along) / 5));
       }
     });
   });
 
   return (
     <>
-      {feeders.flatMap((arm, armIndex) =>
+      {paths.flatMap((_path, pathIndex) =>
         Array.from({ length: count }, (_, index) => (
           <mesh
-            key={`${arm}-${index}`}
+            key={`${pathIndex}-${index}`}
             ref={(mesh) => {
-              arrows.current[armIndex * count + index] = mesh;
+              arrows.current[pathIndex * count + index] = mesh;
             }}
             geometry={flat('belt arrow', () => new PlaneGeometry(TILE_FLOOR, TILE_FLOOR))}
             material={beltArrowMaterial(express)}
