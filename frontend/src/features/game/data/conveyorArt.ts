@@ -219,11 +219,20 @@ export function artToSvg(shapes: readonly ArtShape[]): string {
     .join('');
 }
 
+const flatImages = new Map<string, string>();
+
 /** A belt tile for the flat board, as an image the browser can show: the steel plate, the rail cells and the belt. */
 export function flatBeltImage(inputs: BeltInputs, express: boolean): string {
-  const plate = `<rect width="100" height="100" fill="${beltColors(express).plate}"/>`;
-  const body =
-    plate + artToSvg(beltRailCells(inputs, express, FLAT_BAND)) + artToSvg(beltBand(inputs, express, FLAT_BAND, 'bold'));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  // The same few pieces appear on many tiles and again on every render, so each is built once.
+  const key = `${express}-${inputs.back}-${inputs.left}-${inputs.right}`;
+  let image = flatImages.get(key);
+  if (!image) {
+    const plate = `<rect width="100" height="100" fill="${beltColors(express).plate}"/>`;
+    const body =
+      plate + artToSvg(beltRailCells(inputs, express, FLAT_BAND)) + artToSvg(beltBand(inputs, express, FLAT_BAND, 'bold'));
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`;
+    image = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    flatImages.set(key, image);
+  }
+  return image;
 }

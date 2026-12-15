@@ -170,6 +170,11 @@ describe('the flat board image of a belt that turns', () => {
     expect(decoded(fromLeft, true)).not.toContain(beltColors(false).rail);
   });
 
+  it('builds each piece once and hands back the same image afterwards', () => {
+    expect(flatBeltImage(fromLeft, true)).toBe(flatBeltImage({ ...fromLeft }, true));
+    expect(flatBeltImage(fromLeft, true)).not.toBe(flatBeltImage(fromLeft, false));
+  });
+
   it('differs for a belt fed from the left and one fed from the right', () => {
     expect(flatBeltImage(fromLeft, false)).not.toBe(flatBeltImage(fromRight, false));
   });
