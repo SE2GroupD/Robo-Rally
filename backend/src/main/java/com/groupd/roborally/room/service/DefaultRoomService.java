@@ -4,6 +4,10 @@ import com.groupd.roborally.room.messaging.RoomEventPublisher;
 import com.groupd.roborally.room.messaging.RoomAccessRevoker;
 import com.groupd.roborally.room.repository.RoomRepository;
 import com.groupd.roborally.maps.service.MapLayoutService;
+import com.groupd.roborally.profile.service.ProfileService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.groupd.roborally.room.exception.PlayerKickedException;
 import com.groupd.roborally.room.exception.RoomFullException;
@@ -33,6 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class DefaultRoomService implements RoomService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultRoomService.class);
     // Active rooms are temporary: restarting the backend clears the repository.
     private final RoomRepository roomRepository;
     // Suggested names are held for the player they were offered to, so no one else is offered or can save them.
@@ -51,13 +56,34 @@ public class DefaultRoomService implements RoomService {
     private final RoomEventPublisher roomEventPublisher;
     private final RoomCoordinator coordinator;
     private final RoomAccessRevoker accessRevoker;
+    private final ProfileService profileService;
 
     public DefaultRoomService(MapLayoutService mapLayoutService, RoomRepository roomRepository, RoomEventPublisher roomEventPublisher, RoomCoordinator coordinator, RoomAccessRevoker accessRevoker) {
+        this(mapLayoutService, roomRepository, roomEventPublisher, coordinator, accessRevoker, null);
+    }
+
+    @Autowired
+    public DefaultRoomService(MapLayoutService mapLayoutService, RoomRepository roomRepository, RoomEventPublisher roomEventPublisher, RoomCoordinator coordinator, RoomAccessRevoker accessRevoker, ProfileService profileService) {
         this.mapLayoutService = mapLayoutService;
         this.roomRepository = roomRepository;
         this.roomEventPublisher = roomEventPublisher;
         this.coordinator = coordinator;
         this.accessRevoker = accessRevoker;
+        this.profileService = profileService;
+    }
+
+    /** A preference is optional and never overrides a robot already selected by another player. */
+    private Integer availableFavourite(String playerId, List<RoomPlayer> players) {
+        if (profileService == null) return null;
+        try {
+            var profile = profileService.getProfile(playerId);
+            Integer favourite = profile == null ? null : profile.favouriteRobot();
+            if (favourite == null || favourite < 1 || favourite > 6) return null;
+            return players.stream().anyMatch(player -> favourite.equals(player.avatarId())) ? null : favourite;
+        } catch (RuntimeException exception) {
+            LOGGER.warn("Could not load a favourite robot for a room player", exception);
+            return null;
+        }
     }
 
     public GameMap createGameMap(GameRoom room) {
@@ -114,7 +140,8 @@ public class DefaultRoomService implements RoomService {
         } while (roomRepository.findByCode(code) != null);
 
         // Use the actual JWT subject instead of generating a random UUID
-        RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), null, null, DEFAULT_ROBOT_NAMES.getFirst());
+        Integer favourite = training ? null : availableFavourite(playerId, List.of());
+        RoomPlayer host = new RoomPlayer(playerId, playerName.strip(), favourite, null, DEFAULT_ROBOT_NAMES.getFirst());
         GameRoom room = new GameRoom(UUID.randomUUID(), code, host.playerId(), List.of(host), RoomStatus.WAITING, training, mapLayoutService.getDefaultLayout().mapId(), maxPlayers, wormInStartingDecks, trojanHorseInStartingDecks);
         roomRepository.save(room);
         return room;
@@ -166,7 +193,8 @@ public class DefaultRoomService implements RoomService {
             }
 
             var players = new ArrayList<>(currentRoom.players());
-            players.add(new RoomPlayer(playerId, playerName.strip(), null, null, findDefaultRobotName(currentRoom.players())));
+            Integer favourite = availableFavourite(playerId, currentRoom.players());
+            players.add(new RoomPlayer(playerId, playerName.strip(), favourite, null, findDefaultRobotName(currentRoom.players())));
             GameRoom updated = new GameRoom(currentRoom.gameId(), code, currentRoom.hostPlayerId(), players, currentRoom.status(), currentRoom.training(), currentRoom.mapId(), currentRoom.maxPlayers(), currentRoom.wormInStartingDecks(), currentRoom.trojanHorseInStartingDecks());
             roomRepository.save(updated);
             publishRobotNames(updated);
