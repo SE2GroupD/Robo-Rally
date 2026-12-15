@@ -147,6 +147,11 @@ describe('BoardScene', () => {
     await frames(1);
     // An express belt that turns shows three arrows, all fed from the one side.
     expect(arrows()).toHaveLength(3);
+    // Both the arrows and the surface under them are see-through; the arrows must be drawn last or they vanish.
+    const surface = find<Group>('express turning conveyor east').children.find(
+      (child) => Math.abs(child.position.y - 0.132) < 1e-6,
+    )!;
+    arrows().forEach((arrow) => expect(arrow.renderOrder).toBeGreaterThan(surface.renderOrder));
 
     const before = arrows().map((arrow) => arrow.position.clone());
     await frames(3);
@@ -169,11 +174,16 @@ describe('BoardScene', () => {
       { x: 3, y: 0, conveyor: { direction: 'SOUTH', isExpress: true } },
       { x: 2, y: 0, conveyor: { direction: 'EAST', isExpress: true } },
     ]);
-    const { renderer, find } = await renderScene({ board: merging, robots: [] });
+    const { renderer, frames, find } = await renderScene({ board: merging, robots: [] });
 
     // The belt at (1, 1) is fed from behind and from below.
     const joining = find<Group>('regular joining conveyor east');
     expect(joining.children.length).toBeGreaterThan(1);
+
+    // Two arrows run straight on from behind, and one small one trickles in from the side belt.
+    await frames(1);
+    const arrows = joining.children.filter((child) => child.position.y > 0.14 && child.position.y < 0.15);
+    expect(arrows).toHaveLength(3);
     expect(find('regular conveyor east')).toBeDefined();
     expect(find('regular conveyor north')).toBeDefined();
     expect(find('express turning conveyor south')).toBeDefined();

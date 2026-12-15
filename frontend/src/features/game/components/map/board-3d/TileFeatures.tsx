@@ -105,6 +105,12 @@ type ConveyorProps = NonNullable<TileData['conveyor']> & {
   inputs?: BeltInputs;
 };
 
+/** How far, out of 100, the arrow of a merging belt runs in before it fades out. */
+const MERGE_REACH = 42;
+
+/** Drawn after the surface of the belt piece, which keeps the default order of 0. */
+const ARROW_ORDER = 1;
+
 /** The arrows of a belt piece, sliding in from every belt that feeds it, round the bend and out at the exit. */
 function BeltArrows({ express, inputs }: { express: boolean; inputs: BeltInputs }) {
   const { still } = useSceneSettings();
@@ -113,22 +119,28 @@ function BeltArrows({ express, inputs }: { express: boolean; inputs: BeltInputs 
   const paths = (['back', 'left', 'right'] as const)
     .filter((arm) => arms[arm])
     .map((arm, index) => beltArrowPath(arm, index === 0));
-  // A bit fewer than the straight belts have (two and four), as arrows crowd on the inside of a bend.
-  const count = express ? 3 : 2;
+  // A bit fewer than the straight belts have (two and four), as arrows crowd on the inside of a bend. A belt that
+  // merges into the first one carries a single small arrow that fades out before it crosses the main flow.
+  const counts = paths.map((_, index) => (index > 0 ? 1 : express ? 3 : 2));
+  const firstArrow = counts.map((_, index) => counts.slice(0, index).reduce((sum, count) => sum + count, 0));
   const unit = TILE_FLOOR / 100;
   const kind = express ? 'express' : 'regular';
 
   useFrame(() => {
     paths.forEach((path, pathIndex) => {
-      for (let index = 0; index < count; index++) {
-        const mesh = arrows.current[pathIndex * count + index];
+      const merging = pathIndex > 0;
+      const reach = merging ? Math.min(path.length, MERGE_REACH) : path.length;
+      for (let index = 0; index < counts[pathIndex]; index++) {
+        const mesh = arrows.current[firstArrow[pathIndex] + index];
         if (!mesh) continue;
-        const along = ((((index / count + (still ? 0 : beltFlow[kind])) % 1) + 1) % 1) * path.length;
+        const phase = index / counts[pathIndex] + (still ? 0 : beltFlow[kind]);
+        const along = (((phase % 1) + 1) % 1) * reach;
         const spot = path.at(along);
         mesh.position.set((spot.x - 50) * unit, FLOOR_TOP + 0.022, (spot.y - 50) * unit);
         mesh.rotation.y = spot.yaw;
         // Fade in and out at the very start and end so an arrow never jumps in or out.
-        mesh.scale.setScalar(Math.min(1, Math.min(along, path.length - along) / 5));
+        const fade = Math.min(1, along / 5, (reach - along) / (merging ? 20 : 5));
+        mesh.scale.setScalar(fade * (merging ? 0.6 : 1));
       }
     });
   });
@@ -136,14 +148,16 @@ function BeltArrows({ express, inputs }: { express: boolean; inputs: BeltInputs 
   return (
     <>
       {paths.flatMap((_path, pathIndex) =>
-        Array.from({ length: count }, (_, index) => (
+        Array.from({ length: counts[pathIndex] }, (_, index) => (
           <mesh
             key={`${pathIndex}-${index}`}
             ref={(mesh) => {
-              arrows.current[pathIndex * count + index] = mesh;
+              arrows.current[firstArrow[pathIndex] + index] = mesh;
             }}
             geometry={flat('belt arrow', () => new PlaneGeometry(TILE_FLOOR, TILE_FLOOR))}
             material={beltArrowMaterial(express)}
+            // Both are see-through, which the renderer sorts by distance: draw the arrows after the surface under them.
+            renderOrder={ARROW_ORDER}
           />
         )),
       )}
