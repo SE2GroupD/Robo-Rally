@@ -54,6 +54,43 @@ it('keeps rounds, registers, board effects and checkpoint events in recorded ord
   expect(roundOne.startingRobots[0]).toMatchObject({ x: 0, y: 0 });
 });
 
+it('keeps a pushed robot chain in place until the pusher reaches it without delaying unrelated movement', () => {
+  const pusher = { playerId: 'pusher', x: 0, y: 0, direction: 'EAST' as const };
+  const pushed = { playerId: 'pushed', x: 2, y: 0, direction: 'EAST' as const };
+  const chain = { playerId: 'chain', x: 3, y: 0, direction: 'EAST' as const };
+  const independent = { playerId: 'independent', x: 0, y: 2, direction: 'EAST' as const };
+  const round: TurnResolutionDto = {
+    round: 1,
+    startingRobots: [pusher, pushed, chain, independent],
+    steps: [
+      {
+        registerNumber: 1,
+        phases: [
+          {
+            phase: 'CARD',
+            robots: [
+              { ...pusher, card: 'MOVE_2', x: 2 },
+              { ...pushed, card: 'POWER_UP', x: 3 },
+              { ...chain, card: 'POWER_UP', x: 4 },
+              { ...independent, card: 'MOVE_1', x: 1 },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  const frames = buildMatchReplayFrames([round]);
+
+  expect(frames[1].robots).toEqual([{ ...pusher, x: 1 }, pushed, chain, { ...independent, x: 1 }]);
+  expect(frames[2].robots).toEqual([
+    { ...pusher, x: 2 },
+    { ...pushed, x: 3 },
+    { ...chain, x: 4 },
+    { ...independent, x: 1 },
+  ]);
+});
+
 const pilot = { playerId: 'pilot', x: 0, y: 0, direction: 'EAST' } as const;
 const guest = { ...pilot, playerId: 'guest', y: 1 };
 const recorded: TurnResolutionDto = {

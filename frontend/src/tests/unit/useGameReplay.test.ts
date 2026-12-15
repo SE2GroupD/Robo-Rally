@@ -68,6 +68,56 @@ it('replays card movement tile by tile, then the belt phase, then settles on the
   expect(result.current.programmingRound).toBe(2);
 });
 
+it('keeps a pushed robot chain in place until the pusher reaches it', async () => {
+  const pusher = { playerId: 'pusher', x: 0, y: 0, direction: 'EAST' as const };
+  const pushed = { playerId: 'pushed', x: 2, y: 0, direction: 'EAST' as const };
+  const chain = { playerId: 'chain', x: 3, y: 0, direction: 'EAST' as const };
+  const independent = { playerId: 'independent', x: 0, y: 2, direction: 'EAST' as const };
+  const initial: BoardStateDto = {
+    ...before,
+    robots: [pusher, pushed, chain, independent],
+  };
+  const resolved: BoardStateDto = {
+    ...initial,
+    round: 2,
+    robots: [
+      { ...pusher, x: 2 },
+      { ...pushed, x: 3 },
+      { ...chain, x: 4 },
+      { ...independent, x: 1 },
+    ],
+    lastResolution: {
+      round: 1,
+      startingRobots: initial.robots,
+      steps: [
+        {
+          registerNumber: 1,
+          phases: [
+            {
+              phase: 'CARD',
+              robots: [
+                { ...pusher, card: 'MOVE_2', x: 2 },
+                { ...pushed, card: 'POWER_UP', x: 3 },
+                { ...chain, card: 'POWER_UP', x: 4 },
+                { ...independent, card: 'MOVE_1', x: 1 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  };
+
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: initial } });
+  rerender({ s: resolved });
+
+  await tick();
+  expect(result.current.robots).toEqual([{ ...pusher, x: 1 }, pushed, chain, { ...independent, x: 1 }]);
+
+  await tick();
+  expect(result.current.robots).toEqual(resolved.robots);
+});
+
 it('counts as replaying from the first render in which an unplayed resolution arrives', () => {
   const rounds: (number | null)[] = [];
   const { rerender } = renderHook(
