@@ -85,18 +85,19 @@ class AutomaticStartTests {
     }
 
     @Test
-    void confirmationRequiresAFullRoomAndAuthenticatedHostEvenAfterMembershipChanges() {
+    void confirmationRequiresAnAuthenticatedHostAndAtLeastTwoPlayersAfterMembershipChanges() {
         GameRoom lobby = fullLobby(3);
         assertRejectedWithoutChanges(lobby, "p1", true, 403);
         assertRejectedWithoutChanges(lobby, "outsider", true, 403);
         rooms.leaveRoom(lobby.gameId(), "p2");
-        assertRejectedWithoutChanges(rooms.getRoom(lobby.gameId(), "host"), "host", true, 409);
+        assertRejectedWithoutChanges(rooms.getRoom(lobby.gameId(), "host"), "host", false, 409);
         rooms.leaveRoom(lobby.gameId(), "p1");
         assertRejectedWithoutChanges(rooms.getRoom(lobby.gameId(), "host"), "host", true, 409);
 
         rooms.joinRoom(lobby.roomCode(), "New guest", "replacement");
-        rooms.setMaxPlayers(lobby.gameId(), "host", 2);
         var started = rooms.startRoom(lobby.gameId(), "host", true);
+        assertThat(started.status()).isEqualTo(RoomStatus.STARTED);
+        assertThat(started.maxPlayers()).isEqualTo(3);
         assertThat(started.players()).extracting(RoomPlayer::playerId).containsExactly("host", "replacement");
         assertValidAssignments(started, rooms.createGameMap(started).getSpawnPositions());
     }

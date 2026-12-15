@@ -68,7 +68,7 @@ class SceneFallback extends Component<{ children: ReactNode }, { failed: boolean
 /** Decorative background only. The existing image remains available as a fallback. */
 export default function MenuAttractScene() {
   const reducedMotion = usePrefersReducedMotion();
-  const [frame, setFrame] = useState(0);
+  const [step, setStep] = useState(0);
   const [visible, setVisible] = useState(() => document.visibilityState !== 'hidden');
   useEffect(() => {
     const update = () => setVisible(document.visibilityState !== 'hidden');
@@ -77,7 +77,7 @@ export default function MenuAttractScene() {
   }, []);
   useEffect(() => {
     if (reducedMotion || !visible) return;
-    const timer = window.setInterval(() => setFrame((value) => (value + 1) % ROUTES.length), 1600);
+    const timer = window.setInterval(() => setStep((value) => (value + 1) % (ROUTES.length * 3)), 1200);
     return () => window.clearInterval(timer);
   }, [reducedMotion, visible]);
 
@@ -87,7 +87,14 @@ export default function MenuAttractScene() {
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute inset-y-0 right-0 w-full lg:w-[72%]">
           <Canvas {...RENDERER} dpr={[1, 1.5]} frameloop={visible ? 'always' : 'never'}>
-            <BoardScene board={BOARD} robots={ROUTES[frame]} settle cameraTilt={0.96} cameraAzimuth={0.46} interactive={false} />
+            <BoardScene
+              board={BOARD}
+              robots={ROUTES[0].map((_, index) => ROUTES[Math.floor((step + 2 - index) / 3) % ROUTES.length][index])}
+              settle
+              cameraTilt={0.96}
+              cameraAzimuth={0.46}
+              interactive={false}
+            />
           </Canvas>
           <div className="absolute inset-0 bg-linear-to-t from-slate-950/45 via-transparent to-transparent" />
         </div>

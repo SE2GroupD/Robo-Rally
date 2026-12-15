@@ -34,7 +34,7 @@ test("pilots name their robots in the lobby and see the names in the game", asyn
     await host.page
       .getByRole("textbox", { name: "Robot name" })
       .fill("Smash Bot");
-    await host.page.getByRole("button", { name: "Save" }).click();
+    await host.page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(host.page.getByTestId("robot-nameplate")).toContainText(
       "Smash Bot",
     );
@@ -52,15 +52,15 @@ test("pilots name their robots in the lobby and see the names in the game", asyn
       ),
     ).toBeVisible();
     await expect(
-      guest.page.getByRole("button", { name: "Save" }),
+      guest.page.getByRole("button", { name: "Save", exact: true }),
     ).toBeDisabled();
     await input.fill("   ");
-    await guest.page.getByRole("button", { name: "Save" }).click();
+    await guest.page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(guest.page.getByRole("alert")).toHaveText(
       "Robot name must be 1 to 20 characters.",
     );
     await input.fill("Rusty");
-    await guest.page.getByRole("button", { name: "Save" }).click();
+    await guest.page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
       host.page.getByRole("listitem").filter({ hasText: "Name Guest" }),
     ).toContainText("Rusty");
@@ -89,7 +89,7 @@ test("pilots name their robots in the lobby and see the names in the game", asyn
       ),
     ).toBeVisible();
     await expect(
-      host.page.getByRole("button", { name: "Save" }),
+      host.page.getByRole("button", { name: "Save", exact: true }),
     ).toBeDisabled();
   });
 

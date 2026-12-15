@@ -16,7 +16,12 @@ export async function programAndLockIn(page: Page) {
   await expect(hand.getByRole("button")).toHaveCount(9);
 
   for (let picked = 1; picked <= 5; picked++) {
-    await hand.locator(PLAIN_CARD).first().click();
+    const eligible = hand.locator(PLAIN_CARD);
+    const nextCard =
+      picked === 1
+        ? eligible.and(hand.locator('button:not([aria-label="Again"])'))
+        : eligible;
+    await nextCard.first().click();
     await expect(controls.getByText(`${picked} / 5`)).toBeVisible();
   }
   await expect(hand.getByRole("button")).toHaveCount(4);

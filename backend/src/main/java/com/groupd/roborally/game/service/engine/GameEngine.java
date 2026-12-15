@@ -41,6 +41,7 @@ public final class GameEngine {
             throw new IllegalArgumentException("Exactly 5 non-null registers are required.");
         }
         List<Card> registers = Card.allOf(registerTypes);
+        PlayerMat.validateFirstRegister(registers);
         if (session.isOver()) throw new IllegalStateException("The match is already complete.");
         PlayerMat playerMat = session.getPlayerMat(playerId);
         if (playerMat.isLockedIn()) throw new IllegalStateException("Registers are already locked in for this round.");

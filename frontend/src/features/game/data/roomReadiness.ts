@@ -1,8 +1,8 @@
 import type { JoinedRoom } from '../api/roomApi';
 
-/** The multiplayer lobby must fill every seat before its host can start. */
-export function roomStartBlockReason({ players, maxPlayers = 6, startBoardConfig }: JoinedRoom): string | null {
-  const seats = Math.max(2, Math.min(maxPlayers, startBoardConfig?.length ?? maxPlayers));
+/** Why the host cannot start yet, even with automatic selections. */
+export function roomStartBlockReason(players: JoinedRoom['players']): string | null {
+  const seats = 2;
   if (players.length < seats) {
     const missing = seats - players.length;
     return `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'} to join (${players.length}/${seats} players).`;

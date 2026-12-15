@@ -112,8 +112,9 @@ test("confirmed start preserves a guest's late selections and synchronizes the a
 }) => {
   const host = await signedInPilot(browser, "Assigned Host");
   const guest = await signedInPilot(browser, "Manual Guest");
-  const roomCode = await hostBattleRoom(host, 2);
+  const roomCode = await hostBattleRoom(host, 4);
   await joinBattleRoom(guest, roomCode);
+  await expect(host.page.getByLabel("2 of 4 players")).toBeVisible();
   const start = host.page.getByRole("button", { name: "Start Battle" });
   const dialog = host.page.getByRole("dialog");
   await start.click();

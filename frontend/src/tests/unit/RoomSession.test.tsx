@@ -302,12 +302,11 @@ describe('room lifecycle', () => {
     expect(screen.getByText('Not ready')).toBeInTheDocument();
   });
 
-  it('keeps Start Battle disabled until every seat the host opened is filled', async () => {
+  it('lets the host start below the player limit once everyone is ready', async () => {
     render(<RoomSession initialRoom={{ ...readyRoom, maxPlayers: 3 }} onLeft={vi.fn()} />);
 
-    expect(screen.getByText('Waiting for 1 more player to join (2/3 players).')).toBeInTheDocument();
-    expect(screen.queryByText('All pilots are ready. Start when you are.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
+    expect(screen.getByText('All pilots are ready. Start when you are.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Battle' })).toBeEnabled();
   });
 
   it('can cancel, reopen and confirm a start when the host and guest each have a partial selection', async () => {
@@ -344,27 +343,42 @@ describe('room lifecycle', () => {
   });
 
   it('refreshes a stale ready lobby and asks before assigning a newly missing selection', async () => {
-    const incomplete = { ...readyRoom, players: [readyRoom.players[0], { ...readyRoom.players[1], startPosition: null }] };
-    vi.mocked(fetchRoom).mockResolvedValueOnce(readyRoom).mockResolvedValueOnce(incomplete);
+    const belowLimit = { ...readyRoom, maxPlayers: 4 };
+    const incomplete = { ...belowLimit, players: [belowLimit.players[0], { ...belowLimit.players[1], startPosition: null }] };
+    vi.mocked(fetchRoom).mockResolvedValueOnce(belowLimit).mockResolvedValueOnce(incomplete);
     vi.mocked(startRoom)
       .mockRejectedValueOnce(new IncompleteSelectionsError())
-      .mockResolvedValueOnce({ ...readyRoom, status: 'STARTED' });
+      .mockResolvedValueOnce({ ...belowLimit, status: 'STARTED' });
     const onRoomChange = vi.fn();
-    render(<RoomSession initialRoom={readyRoom} onLeft={vi.fn()} onRoomChange={onRoomChange} />);
+    render(<RoomSession initialRoom={belowLimit} onLeft={vi.fn()} onRoomChange={onRoomChange} />);
     await userEvent.click(screen.getByRole('button', { name: 'Start Battle' }));
     const dialog = await screen.findByRole('dialog');
-    expect(startRoom).toHaveBeenCalledExactlyOnceWith(readyRoom);
+    expect(startRoom).toHaveBeenCalledExactlyOnceWith(belowLimit);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, start the game' }));
     expect(startRoom).toHaveBeenLastCalledWith(incomplete, true);
-    expect(onRoomChange).toHaveBeenLastCalledWith({ ...readyRoom, status: 'STARTED' });
+    expect(onRoomChange).toHaveBeenLastCalledWith({ ...belowLimit, status: 'STARTED' });
   });
 
-  it('withdraws confirmation if a seat opens while the host is deciding', async () => {
-    const incomplete = { ...readyRoom, players: readyRoom.players.map((player) => ({ ...player, avatarId: null })) };
-    vi.mocked(fetchRoom).mockResolvedValueOnce(incomplete).mockResolvedValueOnce(host).mockResolvedValueOnce(incomplete);
-    render(<RoomSession initialRoom={incomplete} onLeft={vi.fn()} />);
+  it('keeps confirmation with two remaining pilots and withdraws it when only the host remains', async () => {
+    const incomplete = {
+      ...readyRoom,
+      maxPlayers: 3,
+      players: readyRoom.players.map((player) => ({ ...player, avatarId: null })),
+    };
+    const threePilots = {
+      ...incomplete,
+      players: [...incomplete.players, { playerId: 'guest-2', playerName: 'Another pilot', avatarId: null }],
+    };
+    vi.mocked(fetchRoom)
+      .mockResolvedValueOnce(threePilots)
+      .mockResolvedValueOnce(incomplete)
+      .mockResolvedValueOnce({ ...host, maxPlayers: 3 })
+      .mockResolvedValueOnce(incomplete);
+    render(<RoomSession initialRoom={threePilots} onLeft={vi.fn()} />);
     const launch = screen.getByRole('button', { name: 'Start Battle' });
     await userEvent.click(launch);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await act(async () => roomSocket.announceRoomUpdate());
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     await act(async () => roomSocket.announceRoomUpdate());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

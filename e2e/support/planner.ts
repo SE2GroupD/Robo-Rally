@@ -219,7 +219,12 @@ export function planProgram(
     }
     for (let index = 0; index < hand.length; index++) {
       // Weasel and Sandbox Routine stop the round for a choice, which the planned runs don't answer.
-      if (!picks.includes(index) && !hand[index].endsWith("_ROUTINE"))
+      // Again cannot be programmed in the first register.
+      if (
+        !picks.includes(index) &&
+        !hand[index].endsWith("_ROUTINE") &&
+        !(picks.length === 0 && hand[index] === "AGAIN")
+      )
         choose([...picks, index]);
     }
   };

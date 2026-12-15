@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchPlayerHand, submitProgramRegister } from '../api/gameApi';
 import { useRegisterProgressReport } from './useRegisterProgressReport';
+import { canProgramInRegister } from '../data/registerRules';
 import type { RecoveredHand } from '../types/GameRecoveryResponse';
 import type { PlayerHandDto } from '../types/PlayerHandDto';
 import type { CardType } from '../types/CardType';
@@ -104,9 +105,13 @@ export function useProgramming(
     if (locked || submissionPending.current) return;
     setSelection((current) => {
       const card = current.hand[handIndex];
-      const registerIndex = targetIndex ?? current.registers.findIndex((slot) => slot === null);
+      if (!card) return current;
+      const registerIndex =
+        targetIndex ?? current.registers.findIndex((slot, index) => slot === null && canProgramInRegister(card, index));
       const previous = current.registers[registerIndex];
-      if (!card || registerIndex === -1 || (targetIndex !== undefined && !previous)) return current;
+      if (registerIndex === -1 || (targetIndex !== undefined && !previous) || !canProgramInRegister(card, registerIndex)) {
+        return current;
+      }
       const hand = [...current.hand];
       const registers = [...current.registers];
       hand[handIndex] = null;
@@ -138,6 +143,7 @@ export function useProgramming(
       const registers = [...current.registers];
       registers[sourceIndex] = target;
       registers[targetIndex] = source;
+      if (registers.some((slot, index) => slot && !canProgramInRegister(slot.card, index))) return current;
       return { ...current, registers };
     });
   };

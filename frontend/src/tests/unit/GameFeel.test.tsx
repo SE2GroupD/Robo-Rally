@@ -205,6 +205,19 @@ describe('cards flying into registers', () => {
     delete (HTMLElement.prototype as { animate?: unknown }).animate;
   });
 
+  it('flies an Again to the second register, the first that can hold it', async () => {
+    const animate = vi.fn(() => ({ onfinish: null }));
+    HTMLElement.prototype.animate = animate as never;
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    render(<ProgrammingPhase roomId="room" round={1} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Again' }));
+    await nextFrame();
+    expect(animate).toHaveBeenCalledOnce();
+    expect(within(screen.getByRole('listitem', { name: 'Program Register slot 1' })).queryByRole('button')).toBeNull();
+    expect(within(screen.getByRole('listitem', { name: 'Program Register slot 2' })).getByRole('button')).toBeInTheDocument();
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+  });
+
   it('just clicks into place when motion is reduced or the browser cannot animate', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     render(<ProgrammingPhase roomId="room" round={1} />);

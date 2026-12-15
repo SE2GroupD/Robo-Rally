@@ -39,7 +39,7 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
   const takenAvatarIds = room.players
     .filter((player) => player.playerId !== room.playerId && player.avatarId !== null)
     .map((player) => player.avatarId as number);
-  const startBlockReason = roomStartBlockReason(room);
+  const startBlockReason = roomStartBlockReason(room.players);
   const missingSelections = hasMissingSelections(room.players);
   if (confirmingStart && (startBlockReason || !missingSelections || room.status !== 'WAITING')) {
     setConfirmingStart(false);
@@ -64,7 +64,7 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
           if (confirmed || !(cause instanceof IncompleteSelectionsError)) throw cause;
           // A selection changed after the host saw a complete lobby.
           const current = await fetchRoom(room, AbortSignal.timeout(10000));
-          if (current.status === 'WAITING' && !roomStartBlockReason(current)) {
+          if (current.status === 'WAITING' && !roomStartBlockReason(current.players)) {
             if (hasMissingSelections(current.players)) setConfirmingStart(true);
             else setError('The selections changed. Everyone is ready now. Select Start Battle again.');
           }

@@ -380,7 +380,7 @@ Lifecycle:
 
 1. Create/join a waiting room and configure map, robots and start positions.
 2. Start after validating host permissions, player count and spawn availability.
-3. Deal cards server-side and accept valid player programs.
+3. Deal cards server-side and accept valid player programs; Again cannot be programmed in the first register.
 4. Resolve registers when all required programs have been submitted.
 5. Pause for interactive choices and resume after valid responses.
 6. Complete the round and return to programming, or finish with an outcome.

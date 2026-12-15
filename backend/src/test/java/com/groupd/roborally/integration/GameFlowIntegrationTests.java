@@ -222,6 +222,43 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
         }
     }
 
+    @Test
+    @Sql(scripts = "/db/schema-profile.sql",
+            config = @SqlConfig(dataSource = "gameDataSource", transactionManager = "gameTransactionManager"))
+    void confirmedStartBelowTheLimitPreservesTheReservedFavouriteAndFillsTheGuestSelections() {
+        String favouriteHost = TestAuthServer.tokenFor("favourite-host");
+        String favouriteGuest = TestAuthServer.tokenFor("favourite-guest");
+        var favourite = Map.of("favouriteRobot", 4);
+        assertThat(put("/api/profile", favouriteHost, favourite).status()).isEqualTo(200);
+        assertThat(put("/api/profile", favouriteGuest, favourite).status()).isEqualTo(200);
+
+        Response created = post("/api/games", favouriteHost, Map.of("playerName", "Host", "maxPlayers", 4));
+        assertThat(created.status()).isEqualTo(201);
+        JsonNode lobby = created.json();
+        assertThat(lobby.get("players").get(0).get("avatarId").asInt()).isEqualTo(4);
+        Response joined = post("/api/games/join", favouriteGuest, Map.of(
+                "roomCode", lobby.get("roomCode").asString(), "playerName", "Guest"));
+        assertThat(joined.status()).isEqualTo(200);
+        assertThat(joined.json().get("players").get(1).get("avatarId").isNull()).isTrue();
+
+        String room = "/api/games/" + lobby.get("gameId").asString();
+        Response unconfirmed = post(room + "/start", favouriteHost, null);
+        assertThat(unconfirmed.status()).isEqualTo(409);
+        assertThat(unconfirmed.json().get("code").asString()).isEqualTo("INCOMPLETE_SELECTIONS");
+        assertThat(get(room, favouriteGuest).json().get("players")).isEqualTo(joined.json().get("players"));
+
+        Response started = post(room + "/start", favouriteHost, Map.of("autoAssignMissing", true));
+        assertThat(started.status()).isEqualTo(200);
+        assertThat(started.json().get("status").asString()).isEqualTo("STARTED");
+        assertThat(started.json().get("maxPlayers").asInt()).isEqualTo(4);
+        JsonNode players = started.json().get("players");
+        assertThat(players).hasSize(2);
+        assertThat(players.get(0).get("avatarId").asInt()).isEqualTo(4);
+        assertThat(players.get(1).get("avatarId").asInt()).isBetween(1, 6).isNotEqualTo(4);
+        assertThat(players.get(0).get("startPosition")).isNotEqualTo(players.get(1).get("startPosition"));
+        assertThat(get(room, favouriteGuest).json().get("players")).isEqualTo(players);
+    }
+
     /**
      * A random program can push a robot off the board or into a pit. The round then waits for that robot's player
      * to pick a facing, so answer until nobody is left to ask. Players missing from the map answer with the host's token.
@@ -249,9 +286,12 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
         return cards;
     }
 
-    /** Five cards from the hand, leaving Weasel and Sandbox Routine out so the round never stops for a choice. */
+    /**
+     * Five cards from the hand, leaving Weasel and Sandbox Routine out so the round never stops for a choice, and
+     * Again out because it cannot be programmed in the first register.
+     */
     private static List<String> createProgram(List<String> hand) {
-        return hand.stream().filter(card -> !card.endsWith("_ROUTINE")).limit(5).toList();
+        return hand.stream().filter(card -> !card.endsWith("_ROUTINE") && !card.equals("AGAIN")).limit(5).toList();
     }
 
     private static Map<String, Object> registers(List<String> cards) {

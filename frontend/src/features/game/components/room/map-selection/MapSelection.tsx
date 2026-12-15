@@ -15,7 +15,7 @@ interface MapSelectionProps {
 }
 
 export function MapSelection({ room, error, onMap, onStart }: MapSelectionProps) {
-  const catalog = useMapCatalog(room.gameId);
+  const catalog = useMapCatalog(room.gameId, room.mapId);
   const [highlighted, setHighlighted] = useState<number | null>(null);
   const locked = room.status !== 'WAITING';
   const layout = catalog.maps.find((map) => map.mapId === room.mapId);

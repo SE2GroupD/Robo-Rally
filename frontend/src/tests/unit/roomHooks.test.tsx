@@ -74,7 +74,7 @@ describe('useRoomSetup', () => {
     expect(result.current).toMatchObject({ isHost: true, selectedAvatarId: 1, takenAvatarIds: [2], startBlockReason: null });
   });
 
-  it('requires a host and a full lobby even for a confirmed start', async () => {
+  it('requires a host and at least two players even for a confirmed start', async () => {
     const asGuest = session({ ...room, playerId: 'guest' });
     await renderHook(() => useRoomSetup(asGuest)).result.current.start(true);
     const blocked = session({ ...room, players: [room.players[0]] });

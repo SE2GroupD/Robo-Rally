@@ -106,7 +106,8 @@ class GameSnapshotAndPresenceTests {
         var p2HandBefore = beforeCrash.getPlayerHand(gameId, "p2").cards();
 
         // P1 locks in registers before the server crashes mid-programming.
-        beforeCrash.submitPlayerRegisters(gameId, "p1", new ProgramSubmission(p1HandBefore.subList(0, 5), 1));
+        beforeCrash.submitPlayerRegisters(gameId, "p1", new ProgramSubmission(
+                p1HandBefore.stream().filter(card -> card != CardType.AGAIN).limit(5).toList(), 1));
         assertTrue(beforeCrash.getGameState(gameId, "p1").lockedInPlayerIds().contains("p1"));
 
         // Simulate server restart: new in-memory session repository loads from persistent snapshot.
