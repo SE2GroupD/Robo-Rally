@@ -364,6 +364,9 @@ public class GameApplicationService implements GameService {
             GameSession session = getOrCreateSession(gameId, playerId);
             requireCurrentRound(session, round);
             session.getPlayerMat(playerId).finishWatchingActivation();
+            if (session.applyPendingPause(disconnectedPlayers(gameId), Instant.now())) {
+                publishChangedState(gameId, session);
+            }
         });
     }
 
@@ -428,6 +431,8 @@ public class GameApplicationService implements GameService {
     }
 
     private void publishChangedState(UUID gameId, GameSession session) {
+        List<String> disconnected = disconnectedPlayers(gameId);
+        session.applyPendingPause(disconnected, Instant.now());
         updateChoiceDeadline(gameId, session);
         session.advanceRevision();
 
@@ -466,12 +471,15 @@ public class GameApplicationService implements GameService {
                 }
             }
         }
-        var snapshot = GameSnapshotFactory.createGameStateResult(gameId, session, disconnectedPlayers(gameId));
+        var snapshot = GameSnapshotFactory.createGameStateResult(gameId, session, disconnected);
         coordinator.publishAfterSuccess(() -> eventPublisher.publishGameState(snapshot));
     }
 
     private void requireProgrammingOpen(GameSession session) {
         requireNotPaused(session);
+        if (session.isPausePending()) {
+            throw new IllegalStateException("Programming will open after the scheduled pause.");
+        }
         Instant deadline = session.getProgrammingDeadline();
         if (deadline != null && !Instant.now().isBefore(deadline)) {
             throw new IllegalStateException("Programming time has expired.");

@@ -1,6 +1,7 @@
 package com.groupd.roborally.game.service;
 
 import com.groupd.roborally.game.messaging.GameEventPublisher;
+import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.Direction;
 import com.groupd.roborally.game.model.GameMap;
@@ -151,6 +152,60 @@ class PauseGameTests {
 
         assertDoesNotThrow(() -> gameService.requestPause(gameId, "p1"));
         assertEquals(PauseVoteStatus.OPEN, gameService.getGameState(gameId, "p1").pauseState().status());
+    }
+
+    @Test
+    void approvedPauseWaitsForTheInteractiveChoiceAndTheFinalActivationPlayback() {
+        gameService.getGameState(gameId, "p1");
+        GameSession session = sessionRepository.find(gameId);
+        var interactiveProgram = List.of(CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_RIGHT,
+                CardType.TURN_LEFT, CardType.TURN_RIGHT);
+        session.getPlayerMat("p1").getCurrentHand().addAll(Card.allOf(interactiveProgram));
+        gameService.submitPlayerRegisters(gameId, "p1", new ProgramSubmission(interactiveProgram, 1));
+        gameService.submitPlayerRegisters(gameId, "p2", SafeHands.replaceHand(session.getPlayerMat("p2")));
+        gameService.submitPlayerRegisters(gameId, "p3", SafeHands.replaceHand(session.getPlayerMat("p3")));
+        var choice = gameService.getGameState(gameId, "p1").pendingChoices().getFirst();
+
+        Instant scheduled = Instant.now().plus(Duration.ofMinutes(5));
+        gameService.requestPause(gameId, "p1", scheduled);
+        gameService.castPauseVote(gameId, "p2", true);
+        assertEquals(PauseVoteStatus.PENDING_ACTIVATION, session.getPauseState().getStatus());
+        assertNull(session.getPauseState().getPauseEndsAt());
+        assertThrows(IllegalStateException.class, () -> gameService.requestPause(gameId, "p3"));
+        gameService.tickPauseTimers(gameId, scheduled);
+        assertFalse(session.isPaused());
+        gameService.startChoiceTimer(gameId, "p1", choice.presentationId());
+        var deadline = gameService.getGameState(gameId, "p1").pendingChoices().getFirst().deadline();
+        gameService.chooseAction(gameId, "p1", CardType.TURN_RIGHT, 1, deadline);
+        assertEquals(2, session.getRound());
+        assertEquals(PauseVoteStatus.PENDING_ACTIVATION, session.getPauseState().getStatus());
+
+        gameService.finishActivation(gameId, "p1", 2);
+        assertThrows(IllegalStateException.class, () -> gameService.updateProgramDraft(gameId, "p1", SafeHands.PROGRAM, 2));
+        gameService.finishActivation(gameId, "p2", 2);
+        assertFalse(session.isPaused());
+        gameService.finishActivation(gameId, "p3", 2);
+        var paused = gameService.getGameState(gameId, "p1").pauseState();
+        assertEquals(PauseVoteStatus.PASSED, paused.status());
+        assertEquals(2, paused.round());
+        assertTrue(paused.pausedInCurrentRound());
+        assertEquals(scheduled.toEpochMilli(), paused.pauseEndsAtEpochMs());
+    }
+
+    @Test
+    void anOpenVoteSurvivesTheRoundTransitionAndPendingPauseHasABoundedWait() {
+        gameService.requestPause(gameId, "p1");
+        GameSession session = sessionRepository.find(gameId);
+        for (String player : List.of("p1", "p2", "p3")) {
+            gameService.submitPlayerRegisters(gameId, player, SafeHands.replaceHand(session.getPlayerMat(player)));
+        }
+        assertEquals(2, session.getRound());
+        assertEquals(PauseVoteStatus.OPEN, session.getPauseState().getStatus());
+
+        gameService.castPauseVote(gameId, "p2", true);
+        assertEquals(PauseVoteStatus.PENDING_ACTIVATION, session.getPauseState().getStatus());
+        gameService.tickPauseTimers(gameId, Instant.now().plusSeconds(61));
+        assertTrue(session.isPaused());
     }
 
     @Test
@@ -347,6 +402,7 @@ class PauseGameTests {
         GameSession soloSession = sessionRepository.find(soloGameId);
         gameService.submitPlayerRegisters(soloGameId, "solo", SafeHands.replaceHand(soloSession.getPlayerMat("solo")));
         assertEquals(2, gameService.getGameState(soloGameId, "solo").round());
+        gameService.finishActivation(soloGameId, "solo", 2);
 
         Instant t0 = Instant.now();
         Instant round2Schedule = t0.plus(Duration.ofMinutes(3));

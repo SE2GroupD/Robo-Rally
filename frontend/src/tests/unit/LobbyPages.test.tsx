@@ -84,6 +84,7 @@ describe('JoinBattlePage public battles', () => {
     vi.mocked(listPublicRooms).mockResolvedValue([{ ...friday, playerCount: 4, maxPlayers: 4, status: 'FULL' }]);
     renderPage();
 
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'FULL');
     expect(await screen.findByText('Host: Ada · 4 / 4 pilots')).toBeInTheDocument();
     expect(screen.getByText('Full', { selector: 'span' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument();
@@ -94,11 +95,19 @@ describe('JoinBattlePage public battles', () => {
     vi.mocked(listPublicRooms).mockResolvedValue([
       { ...friday, status: 'STARTED', mine: true },
       { ...monday, status: 'FINISHED' },
+      { ...friday, gameId: 'g3', roomName: 'Open Race' },
     ]);
     vi.mocked(rejoinPublicRoom).mockResolvedValue(started);
     const { onJoined } = renderPage();
 
-    expect(await screen.findByText('Mine')).toBeInTheDocument();
+    const filter = screen.getByRole('combobox', { name: 'Status' });
+    expect(filter).toHaveValue('OPEN');
+    expect(await screen.findByRole('heading', { name: 'Open Race' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Friday Race' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Monday Mayhem' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(filter, 'ALL');
+    expect(screen.getByText('Mine')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'FINISHED');
     expect(screen.getByRole('heading', { name: 'Monday Mayhem' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Join|Rejoin)$/i })).not.toBeInTheDocument();
@@ -198,6 +207,7 @@ describe('JoinBattlePage public battles', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Join' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This game has already finished.');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'FINISHED');
     expect(await screen.findByText('Finished', { selector: 'span' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument();
   });
@@ -212,6 +222,7 @@ describe('JoinBattlePage public battles', () => {
       .mockResolvedValueOnce([{ ...friday, status: 'STARTED' }]);
     renderPage();
 
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'ALL');
     expect(await screen.findByRole('button', { name: 'Join' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await act(async () => emitTo('/public-rooms', {}));

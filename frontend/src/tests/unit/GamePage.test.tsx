@@ -658,6 +658,44 @@ it('dismisses and reopens frozen results and only leaves after a successful requ
   await waitFor(() => expect(onBack).toHaveBeenCalledOnce());
 });
 
+it.each([true, false])('keeps the guest podium after the host leaves (replay available: %s)', async (hasReplay) => {
+  const user = userEvent.setup();
+  const room = {
+    ...host,
+    status: 'STARTED' as const,
+    playerId: 'guest',
+    players: [host.players[0], { playerId: 'guest', playerName: 'Guest', avatarId: 2 }],
+  };
+  const robot = { playerId: 'host-1', x: 1, y: 1, direction: 'NORTH' as const };
+  vi.mocked(fetchRoom).mockResolvedValueOnce(room).mockRejectedValue(new RoomRequestError('The host left.', 404));
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    robots: [robot],
+    winner: { playerId: 'host-1' },
+    matchReplay: hasReplay ? [{ round: 1, startingRobots: [robot], steps: [] }] : [],
+  });
+  const onBack = vi.fn();
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={onBack} />);
+
+  const dialog = await screen.findByRole('dialog', { name: 'Host wins!' });
+  await act(async () => roomSocket.announceRoomUpdate());
+  expect(dialog).toBeVisible();
+  expect(within(dialog).getByLabelText('Race podium')).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'Replay available' })).not.toBeInTheDocument();
+
+  if (hasReplay) {
+    await user.click(within(dialog).getByRole('button', { name: 'Watch replay' }));
+    await user.click(screen.getByRole('button', { name: 'Exit replay' }));
+    expect(onBack).not.toHaveBeenCalled();
+  } else {
+    await user.click(within(dialog).getByRole('button', { name: 'View board' }));
+  }
+  await user.click(screen.getByRole('button', { name: 'Show results' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Back to menu' }));
+  expect(onBack).toHaveBeenCalledOnce();
+  expect(leaveRoom).not.toHaveBeenCalled();
+});
+
 it('shows fallback board robots in both the podium and standings when no robot was selected', async () => {
   const room = {
     ...host,
@@ -896,11 +934,11 @@ it('steps away to menu without calling leaveRoom during an ongoing or paused gam
   expect(screen.getByRole('button', { name: 'Leave Room' })).toBeDisabled();
 });
 
-it('hides the interactive ChoiceTimer and pending choice controls while the game is paused', async () => {
+it('keeps an interactive choice available until the approved pause takes effect', async () => {
   const room = { ...host, status: 'STARTED' as const };
   const pauseEndMs = Date.now() + 5 * 60_000;
   vi.mocked(fetchRoom).mockResolvedValue(room);
-  vi.mocked(fetchBoardState).mockResolvedValue({
+  const pending: BoardStateDto = {
     ...boardState,
     pendingChoices: [
       {
@@ -915,16 +953,31 @@ it('hides the interactive ChoiceTimer and pending choice controls while the game
     pauseState: {
       round: 1,
       requestedByPlayerId: 'host-1',
-      status: 'PASSED',
+      status: 'PENDING_ACTIVATION',
       votes: { 'host-1': true },
       requestedResumeAtEpochMs: pauseEndMs,
-      pauseEndsAtEpochMs: pauseEndMs,
       resumeReadyPlayerIds: [],
-      pausedInCurrentRound: true,
+      pausedInCurrentRound: false,
     },
-  });
+  };
+  vi.mocked(fetchBoardState).mockResolvedValue(pending);
 
   render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  expect(await screen.findByRole('button', { name: 'Turn Left' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Pause Game' })).toBeDisabled();
+  expect(screen.getByText('Pause approved. The game will pause after activation finishes.')).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'Game Paused' })).not.toBeInTheDocument();
+
+  await act(async () => {
+    roomSocket.announceGameUpdate({
+      ...pending,
+      gameId: room.gameId,
+      revision: 2,
+      readyPlayers: {},
+      pendingChoices: [],
+      pauseState: { ...pending.pauseState, status: 'PASSED', pauseEndsAtEpochMs: pauseEndMs, pausedInCurrentRound: true },
+    });
+  });
   expect(await screen.findByRole('dialog', { name: 'Game Paused' })).toBeInTheDocument();
   expect(screen.queryByRole('complementary', { name: 'Interactive choice timer' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Turn Left' })).not.toBeInTheDocument();
