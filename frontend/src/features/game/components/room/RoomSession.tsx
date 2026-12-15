@@ -14,6 +14,7 @@ import { MapSelection } from './map-selection/MapSelection';
 import { LaunchBar } from './launch-bar/LaunchBar';
 import { GameSettings } from './game-settings/GameSettings';
 import { playerSetupReason } from '../../data/roomReadiness';
+import { useMyProfile } from '../../hooks/useMyProfile';
 
 interface RoomSessionProps {
   initialRoom: JoinedRoom;
@@ -25,6 +26,7 @@ export function RoomSession(props: RoomSessionProps) {
   const session = useRoomSession(props);
   const setup = useRoomSetup(session);
   const kick = useKickPlayer(session);
+  const { profile, isSaving, saveError, save } = useMyProfile();
   const { room, busy, error, closed, kicked } = session;
   const { isHost, selectedAvatarId, takenAvatarIds, setupError, startBlockReason } = setup;
   if (kicked) return <KickedNotice reason={kicked.reason} onLeft={props.onLeft} />;
@@ -41,7 +43,15 @@ export function RoomSession(props: RoomSessionProps) {
       <RoomCode roomCode={room.roomCode}>
         {isHost && <RoomVisibility publicRoom={Boolean(room.publicRoom)} onChange={setup.changeVisibility} />}
       </RoomCode>
-      <RobotSelection selectedAvatarId={selectedAvatarId} takenAvatarIds={takenAvatarIds} onSelect={setup.chooseRobot}>
+      <RobotSelection
+        selectedAvatarId={selectedAvatarId}
+        takenAvatarIds={takenAvatarIds}
+        favouriteRobotId={profile?.favouriteRobot}
+        onSaveFavourite={profile ? (avatarId) => void save({ ...profile, favouriteRobot: avatarId }) : undefined}
+        favouriteSaving={isSaving}
+        favouriteError={saveError}
+        onSelect={setup.chooseRobot}
+      >
         {selectedAvatarId !== null && (
           <RobotName
             robotName={setup.robotName}

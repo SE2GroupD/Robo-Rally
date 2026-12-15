@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button } from '../../../../../foundation/components/button/Button';
-import { AVATAR_MAP } from '../../../data/avatars';
+import { RobotPreview } from './RobotPreview';
 import { cn } from '../../../../../utils/cn';
 import { DiceIcon } from '../lobby/LobbyIcons';
 
@@ -55,7 +55,7 @@ export function RobotName({ robotName, avatarId, takenNames, error, disabled = f
         <div
           key={avatarId}
           data-testid="robot-spotlight"
-          className="relative flex h-24 w-24 shrink-0 items-center justify-center"
+          className="relative flex h-36 w-36 shrink-0 items-center justify-center"
         >
           <span
             className="robot-spotlight-pulse absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(246,201,69,0.9)_0%,rgba(246,201,69,0.4)_35%,transparent_70%)]"
@@ -65,11 +65,7 @@ export function RobotName({ robotName, avatarId, takenNames, error, disabled = f
             className="absolute bottom-0 h-3 w-20 rounded-[50%] bg-hazard/25 ring-1 ring-hazard/50 shadow-[0_0_16px_rgba(246,201,69,0.5)]"
             aria-hidden="true"
           />
-          <img
-            src={AVATAR_MAP[avatarId]}
-            alt=""
-            className="robot-power-up relative h-20 w-20 drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)]"
-          />
+          <RobotPreview avatarId={avatarId} />
         </div>
         <div className="min-w-0">
           <p className="m-0 text-[10px] font-bold uppercase tracking-[0.2em] text-metal">Unit designation</p>
