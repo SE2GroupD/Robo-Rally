@@ -140,6 +140,27 @@ describe('BoardScene', () => {
     await renderer.unmount();
   });
 
+  it('slides the arrows along a belt that turns, round the bend, and holds them still on request', async () => {
+    const { renderer, frames, rerender, find } = await renderScene();
+    const arrows = () =>
+      find<Group>('express turning conveyor east').children.filter((child) => child.position.y > 0.14 && child.position.y < 0.15);
+    await frames(1);
+    // An express belt shows four arrows, all fed from the one side.
+    expect(arrows()).toHaveLength(4);
+
+    const before = arrows().map((arrow) => arrow.position.clone());
+    await frames(3);
+    const after = arrows().map((arrow) => arrow.position.clone());
+    expect(after.some((position, index) => position.distanceTo(before[index]) > 0.001)).toBe(true);
+
+    await rerender({ still: true });
+    await frames(1);
+    const held = arrows().map((arrow) => arrow.position.clone());
+    await frames(3);
+    arrows().forEach((arrow, index) => expect(arrow.position.distanceTo(held[index])).toBeLessThan(1e-6));
+    await renderer.unmount();
+  });
+
   it('builds a belt that other belts run into as a joining piece with its own rails', async () => {
     const merging = gridBoard(4, 3, [
       { x: 0, y: 1, conveyor: { direction: 'EAST' } },

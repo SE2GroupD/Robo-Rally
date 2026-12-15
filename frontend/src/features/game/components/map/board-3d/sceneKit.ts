@@ -11,7 +11,7 @@ import {
 } from 'three';
 import steelImage from '../../../../../assets/steel.png';
 import type { ResolutionPhase } from '../../../types/GameStateDto';
-import { beltBand, SOLID_BAND, type ArtShape } from '../../../data/conveyorArt';
+import { beltArrow, beltBand, SOLID_BAND, type ArtShape } from '../../../data/conveyorArt';
 import type { BeltInputs } from '../../../data/conveyorBelts';
 
 export const HAZARD = '#f6c945';
@@ -218,6 +218,32 @@ export function beltShapeMaterial(express: boolean, inputs: BeltInputs): MeshSta
     );
   }
   return beltShapeMaterials.get(key)!;
+}
+
+/** How far the arrows on turning and joining belts have travelled, in belt lengths, kept in step with the straight belts. */
+export const beltFlow = { regular: 0, express: 0 };
+
+const beltArrowMaterials = new Map<boolean, MeshStandardMaterial>();
+
+/** The arrow head that slides along a belt that turns or joins; every such arrow of a speed shares it. */
+export function beltArrowMaterial(express: boolean): MeshStandardMaterial {
+  if (!beltArrowMaterials.has(express)) {
+    const texture = paintedTexture(`belt-arrow-${express}`, 128, 128, (context) => paintArt(context, beltArrow(express), 128));
+    beltArrowMaterials.set(
+      express,
+      new MeshStandardMaterial({
+        map: texture,
+        emissiveMap: texture,
+        emissive: '#ffffff',
+        emissiveIntensity: 0.35,
+        metalness: 0.3,
+        roughness: 0.7,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+  }
+  return beltArrowMaterials.get(express)!;
 }
 
 /** Every turning or merging belt surface of a speed made so far, so the belt driver can light them with the rest. */

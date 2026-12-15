@@ -53,7 +53,7 @@ export const FLAT_BAND = 56;
 export const SOLID_BAND = 74;
 
 /** A belt always leaves at the top; with nothing feeding it, it comes straight from the bottom. */
-function feeds(inputs: BeltInputs) {
+export function beltArms(inputs: BeltInputs) {
   const sides = inputs.left || inputs.right;
   return { ...inputs, back: inputs.back || !sides };
 }
@@ -61,7 +61,7 @@ function feeds(inputs: BeltInputs) {
 /** The strips of belt surface: the exit, the middle, and one arm for every side that feeds the tile. */
 function surfaces(inputs: BeltInputs, band: number): Rect[] {
   const low = (100 - band) / 2;
-  const { back, left, right } = feeds(inputs);
+  const { back, left, right } = beltArms(inputs);
   const arms: Rect[] = [
     { x: low, y: 0, width: band, height: 50 },
     { x: low, y: low, width: band, height: band },
@@ -92,8 +92,13 @@ function chevron(cx: number, cy: number, turns: number, color: string): ArtLine 
   return { kind: 'line', points, stroke: color, width: 7 };
 }
 
-/** How the arrows are drawn: thin arrow heads on the 3D board, bold arrows like the straight belts on the flat one. */
-export type ArrowStyle = 'chevron' | 'bold';
+/** How the arrows are drawn: none (the 3D board moves them as separate pieces) or bold like the straight belts of the flat board. */
+export type ArrowStyle = 'none' | 'bold';
+
+/** One arrow head pointing up from the middle of its square, which the 3D board slides along the belt. */
+export function beltArrow(express: boolean): ArtShape[] {
+  return [chevron(50, 50, 0, beltColors(express).arrow)];
+}
 
 /** A bold arrow centred on a point, pointing the way `turns` quarter turns clockwise from up. */
 function boldArrow(cx: number, cy: number, turns: number, express: boolean): ArtPolygon {
@@ -118,11 +123,11 @@ function boldArrow(cx: number, cy: number, turns: number, express: boolean): Art
 }
 
 /** The belt surface with its ribs and the arrows that show the way the belt runs. */
-export function beltBand(inputs: BeltInputs, express: boolean, band: number, arrows: ArrowStyle = 'chevron'): ArtShape[] {
+export function beltBand(inputs: BeltInputs, express: boolean, band: number, arrows: ArrowStyle = 'none'): ArtShape[] {
   const colors = beltColors(express);
   const low = (100 - band) / 2;
   const high = 100 - low;
-  const { back, left, right } = feeds(inputs);
+  const { back, left, right } = beltArms(inputs);
   const shapes: ArtShape[] = surfaces(inputs, band).map((rect) => ({ kind: 'rect', ...rect, fill: colors.surface }));
 
   // Ribs run across each arm; a side arm is ribbed only beyond the width of the arms it meets.
@@ -141,13 +146,6 @@ export function beltBand(inputs: BeltInputs, express: boolean, band: number, arr
     return shapes;
   }
 
-  // Arrows sit in the middle of each arm: one for a regular belt, two for an express one.
-  for (const away of express ? [14, 38] : [25]) {
-    shapes.push(chevron(50, away, 0, colors.arrow));
-    if (back) shapes.push(chevron(50, 100 - away, 0, colors.arrow));
-    if (left) shapes.push(chevron(away, 50, 1, colors.arrow));
-    if (right) shapes.push(chevron(100 - away, 50, 3, colors.arrow));
-  }
   return shapes;
 }
 
@@ -155,7 +153,7 @@ export function beltBand(inputs: BeltInputs, express: boolean, band: number, arr
 export function beltRails(inputs: BeltInputs, band: number): Rect[] {
   const low = (100 - band) / 2;
   const high = 100 - low;
-  const { back, left, right } = feeds(inputs);
+  const { back, left, right } = beltArms(inputs);
   const rails: Rect[] = [];
   const side = (open: boolean, x: number) => {
     if (!open) rails.push({ x, y: 0, width: low, height: 100 });

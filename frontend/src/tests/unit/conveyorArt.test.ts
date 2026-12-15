@@ -1,5 +1,7 @@
 import {
   artToSvg,
+  beltArms,
+  beltArrow,
   beltBand,
   beltColors,
   beltRailCells,
@@ -33,30 +35,31 @@ describe('the artwork of a belt that turns', () => {
     expect(rects.some((rect) => rect.kind === 'rect' && rect.x === 0)).toBe(false);
   });
 
-  it('draws one arrow in each arm of a regular belt and two in each arm of an express belt', () => {
-    expect(arrows(beltBand(fromLeft, false, SOLID_BAND))).toHaveLength(2);
-    expect(arrows(beltBand(fromLeft, true, SOLID_BAND))).toHaveLength(4);
+  it('leaves the arrows out of the surface, so the 3D board can slide them along the belt', () => {
+    expect(arrows(beltBand(fromLeft, false, SOLID_BAND))).toHaveLength(0);
+    expect(arrows(beltBand(fromLeft, true, SOLID_BAND))).toHaveLength(0);
   });
 
-  it('points the arrows along the belt: up at the exit and across from the side that feeds it', () => {
-    const [exit, entry] = arrows(beltBand(fromLeft, false, SOLID_BAND));
-    // An arrow head pointing up has its tip above its two ends; one pointing right has its tip to their right.
-    expect(exit).toMatchObject({
-      kind: 'line',
-      points: [
-        [38, 33],
-        [50, 19],
-        [62, 33],
-      ],
-    });
-    expect(entry).toMatchObject({
-      kind: 'line',
-      points: [
-        [17, 38],
-        [31, 50],
-        [17, 62],
-      ],
-    });
+  it('has one arrow head pointing up, in the colour of the belt speed', () => {
+    expect(beltArrow(false)).toEqual([
+      {
+        kind: 'line',
+        points: [
+          [38, 58],
+          [50, 44],
+          [62, 58],
+        ],
+        stroke: beltColors(false).arrow,
+        width: 7,
+      },
+    ]);
+    expect(beltArrow(true)[0]).toMatchObject({ stroke: beltColors(true).arrow });
+  });
+
+  it('tells the arms of a belt apart: with nothing feeding it, it comes from behind', () => {
+    expect(beltArms(straight)).toEqual({ back: true, left: false, right: false });
+    expect(beltArms(fromLeft)).toEqual({ back: false, left: true, right: false });
+    expect(beltArms({ back: true, left: true, right: true })).toEqual({ back: true, left: true, right: true });
   });
 
   it('uses bold arrows on the flat board, like its straight belts', () => {
@@ -85,12 +88,6 @@ describe('the artwork of a belt that other belts join', () => {
     expect(surfaces(beltBand(fromBehindAndLeft, false, FLAT_BAND))).toHaveLength(4);
     expect(surfaces(beltBand(fromBothSides, false, FLAT_BAND))).toHaveLength(4);
     expect(surfaces(beltBand(fromEverywhere, false, FLAT_BAND))).toHaveLength(5);
-  });
-
-  it('draws an arrow in every arm, pointing in to the middle from the feeders', () => {
-    expect(arrows(beltBand(fromBothSides, false, SOLID_BAND))).toHaveLength(3);
-    expect(arrows(beltBand(fromEverywhere, false, SOLID_BAND))).toHaveLength(4);
-    expect(arrows(beltBand(fromEverywhere, true, SOLID_BAND))).toHaveLength(8);
   });
 
   it('puts rails only where no belt comes in or goes out', () => {

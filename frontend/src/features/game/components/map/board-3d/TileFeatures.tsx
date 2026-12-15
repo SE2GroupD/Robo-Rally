@@ -20,9 +20,11 @@ import {
 } from 'three';
 import type { Direction, TileData, WallConfig } from '../../../types/Board';
 import { directionYaw, TILE_FLOOR } from '../../../data/board3d';
-import { beltRails, SOLID_BAND } from '../../../data/conveyorArt';
+import { beltArms, beltRails, SOLID_BAND } from '../../../data/conveyorArt';
 import { BELT_SHAPE_NAME, beltShape, type BeltInputs } from '../../../data/conveyorBelts';
 import {
+  beltArrowMaterial,
+  beltFlow,
   beltMaterial,
   beltShapeMaterial,
   box,
@@ -87,8 +89,11 @@ export function BeltDriver() {
       const active = phase === 'BELT' || (express && phase === 'EXPRESS_BELT');
       const speed = (express ? 0.5 : 0.25) * (active ? 3 : 1);
       if (!still && material.map) material.map.offset.y = (material.map.offset.y - delta * speed) % 1;
+      // The arrows of turning and joining belts travel at the same speed as the creeping chevrons.
+      const kind = express ? 'express' : 'regular';
+      if (!still) beltFlow[kind] = (beltFlow[kind] + delta * speed) % 1;
       material.emissiveIntensity = active ? 1.4 : 0.35;
-      // Turning belts have no creeping chevrons to scroll, but they light up with the rest.
+      beltArrowMaterial(express).emissiveIntensity = material.emissiveIntensity;
       for (const shaped of shapedBeltMaterials(express)) shaped.emissiveIntensity = material.emissiveIntensity;
     }
   });
@@ -99,6 +104,69 @@ type ConveyorProps = NonNullable<TileData['conveyor']> & {
   /** Which neighbouring belts feed this one, so a belt that turns can be drawn as a corner. */
   inputs?: BeltInputs;
 };
+
+/** Where an arrow is on a belt piece, as a point of the 100 x 100 artwork square and the way it points. */
+interface ArrowSpot {
+  x: number;
+  y: number;
+  yaw: number;
+}
+
+/**
+ * An arrow `along` (0 to 100) of the way from the edge of the tile where a feeding belt comes in, to the middle,
+ * and on to the exit at the top. The arrow turns to follow the belt.
+ */
+function arrowSpot(arm: 'back' | 'left' | 'right', along: number): ArrowSpot {
+  if (along >= 50 || arm === 'back') return { x: 50, y: 100 - along, yaw: 0 };
+  if (arm === 'left') return { x: along, y: 50, yaw: -Math.PI / 2 };
+  return { x: 100 - along, y: 50, yaw: Math.PI / 2 };
+}
+
+/** The arrows of a belt piece, sliding in from every belt that feeds it, round the middle and out at the exit. */
+function BeltArrows({ express, inputs }: { express: boolean; inputs: BeltInputs }) {
+  const { still } = useSceneSettings();
+  const arrows = useRef<(Mesh | null)[]>([]);
+  const feeders = (['back', 'left', 'right'] as const).filter((arm) => beltArms(inputs)[arm]);
+  // As many arrows on a belt as the straight ones have: two for a regular belt, four for an express one.
+  const count = express ? 4 : 2;
+  const unit = TILE_FLOOR / 100;
+  const kind = express ? 'express' : 'regular';
+
+  useFrame(() => {
+    feeders.forEach((arm, armIndex) => {
+      for (let index = 0; index < count; index++) {
+        const mesh = arrows.current[armIndex * count + index];
+        if (!mesh) continue;
+        const along = (((index / count + (still ? 0 : beltFlow[kind])) % 1) * 100 + 100) % 100;
+        const spot = arrowSpot(arm, along);
+        // The part past the middle is shared by every feeder, so only the first one draws it.
+        mesh.visible = along < 50 || armIndex === 0;
+        mesh.position.set((spot.x - 50) * unit, FLOOR_TOP + 0.022, (spot.y - 50) * unit);
+        mesh.rotation.y = spot.yaw;
+        // Fade in and out at the very start and end so an arrow never jumps in or out.
+        const edge = Math.min(along, 100 - along);
+        mesh.scale.setScalar(Math.min(1, edge / 8));
+      }
+    });
+  });
+
+  return (
+    <>
+      {feeders.flatMap((arm, armIndex) =>
+        Array.from({ length: count }, (_, index) => (
+          <mesh
+            key={`${arm}-${index}`}
+            ref={(mesh) => {
+              arrows.current[armIndex * count + index] = mesh;
+            }}
+            geometry={flat('belt arrow', () => new PlaneGeometry(TILE_FLOOR, TILE_FLOOR))}
+            material={beltArrowMaterial(express)}
+          />
+        )),
+      )}
+    </>
+  );
+}
 
 /** A belt that bends round a corner or has other belts joining it, with rails wherever no belt comes in or goes out. */
 function ShapedConveyor({
@@ -124,6 +192,7 @@ function ShapedConveyor({
         material={beltShapeMaterial(express, inputs)}
         receiveShadow
       />
+      <BeltArrows express={express} inputs={inputs} />
       {beltRails(inputs, SOLID_BAND).map((rail) => (
         <mesh
           key={`${rail.x},${rail.y}`}
