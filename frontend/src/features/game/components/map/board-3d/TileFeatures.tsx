@@ -19,9 +19,12 @@ import {
   type Mesh,
 } from 'three';
 import type { Direction, TileData, WallConfig } from '../../../types/Board';
-import { directionYaw } from '../../../data/board3d';
+import { directionYaw, TILE_FLOOR } from '../../../data/board3d';
+import { beltRails, SOLID_BAND } from '../../../data/conveyorArt';
+import { beltShape, type BeltInputs } from '../../../data/conveyorBelts';
 import {
   beltMaterial,
+  beltShapeMaterial,
   box,
   FLOOR_TOP,
   LASER_HEIGHT,
@@ -32,6 +35,7 @@ import {
   hazardStripes,
   labelTexture,
   paintedTexture,
+  shapedBeltMaterials,
   shared,
   surface,
   useSceneSettings,
@@ -84,12 +88,54 @@ export function BeltDriver() {
       const speed = (express ? 0.5 : 0.25) * (active ? 3 : 1);
       if (!still && material.map) material.map.offset.y = (material.map.offset.y - delta * speed) % 1;
       material.emissiveIntensity = active ? 1.4 : 0.35;
+      // Turning belts have no creeping chevrons to scroll, but they light up with the rest.
+      for (const shaped of shapedBeltMaterials(express)) shaped.emissiveIntensity = material.emissiveIntensity;
     }
   });
   return null;
 }
 
-export function Conveyor({ direction, isExpress }: NonNullable<TileData['conveyor']>) {
+type ConveyorProps = NonNullable<TileData['conveyor']> & {
+  /** Which neighbouring belts feed this one, so a belt that turns can be drawn as a corner. */
+  inputs?: BeltInputs;
+};
+
+/** A belt that bends round a corner, with its rails along the outside of the bend. */
+function TurningConveyor({ direction, express, inputs }: { direction: Direction; express: boolean; inputs: BeltInputs }) {
+  const unit = TILE_FLOOR / 100;
+  return (
+    <group
+      name={`${express ? 'express' : 'regular'} turning conveyor ${direction.toLowerCase()}`}
+      rotation-y={directionYaw(direction)}
+    >
+      <mesh
+        position-y={FLOOR_TOP + 0.012}
+        geometry={flat('belt square', () => new PlaneGeometry(TILE_FLOOR, TILE_FLOOR))}
+        material={beltShapeMaterial(express, inputs)}
+        receiveShadow
+      />
+      {beltRails(inputs, SOLID_BAND).map((rail) => (
+        <mesh
+          key={`${rail.x},${rail.y}`}
+          position={[
+            (rail.x + rail.width / 2) * unit - TILE_FLOOR / 2,
+            FLOOR_TOP + 0.03,
+            (rail.y + rail.height / 2) * unit - TILE_FLOOR / 2,
+          ]}
+          geometry={box(rail.width * unit, 0.06, rail.height * unit)}
+          material={express ? surface('#2f8fd8', 0.3, 0.4) : surface('#c99a1e', 0.3, 0.4)}
+          castShadow
+          receiveShadow
+        />
+      ))}
+    </group>
+  );
+}
+
+export function Conveyor({ direction, isExpress, inputs }: ConveyorProps) {
+  if (inputs && beltShape(inputs) !== 'straight') {
+    return <TurningConveyor direction={direction} express={Boolean(isExpress)} inputs={inputs} />;
+  }
   return (
     <group name={`${isExpress ? 'express' : 'regular'} conveyor ${direction.toLowerCase()}`} rotation-y={directionYaw(direction)}>
       <mesh

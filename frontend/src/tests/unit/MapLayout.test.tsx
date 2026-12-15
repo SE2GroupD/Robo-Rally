@@ -204,3 +204,43 @@ it('finds the start board wherever it is listed', () => {
   expect(errorsFor(game, start)).toBe('');
   expect(errorsFor({ ...game, boardId: 'wrong-edge', y: -10, x: 0 }, start, game)).toContain('only along its exit edge');
 });
+
+describe('belts that turn', () => {
+  it('keeps a belt straight while it is fed from behind', () => {
+    const tiles: TileData[] = [
+      { x: 2, y: 2, conveyor: { direction: 'EAST' } },
+      { x: 3, y: 2, conveyor: { direction: 'EAST' } },
+    ];
+    render(<TileGrid width={6} height={6} layoutData={tiles} />);
+
+    expect(screen.getAllByRole('img', { name: 'Regular conveyor east' })).toHaveLength(2);
+    expect(screen.queryByRole('img', { name: /turning/ })).not.toBeInTheDocument();
+  });
+
+  it('turns a belt whose only feeder is beside it', () => {
+    const tiles: TileData[] = [
+      { x: 2, y: 3, conveyor: { direction: 'NORTH' } },
+      { x: 2, y: 2, conveyor: { direction: 'EAST' } },
+    ];
+    render(<TileGrid width={6} height={6} layoutData={tiles} />);
+
+    expect(screen.getByRole('img', { name: 'Regular turning conveyor east' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Regular conveyor north' })).toBeInTheDocument();
+  });
+
+  it('follows belts across the edge between two boards', () => {
+    const [startBoard, gameBoard] = defaultMapLayout.boards;
+    const layout: MapLayoutData = {
+      ...defaultMapLayout,
+      boards: [
+        { ...startBoard, tiles: [{ x: 2, y: 5, conveyor: { direction: 'EAST' } }] },
+        { ...gameBoard, tiles: [{ x: 0, y: 5, conveyor: { direction: 'NORTH', isExpress: true } }] },
+      ],
+    };
+    render(<MapLayout layout={layout} />);
+
+    // The belt on the game board is fed from the start board next to it, so it bends.
+    expect(screen.getByRole('img', { name: 'Express turning conveyor north' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Regular conveyor east' })).toBeInTheDocument();
+  });
+});

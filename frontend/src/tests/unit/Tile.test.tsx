@@ -32,6 +32,35 @@ it('shows an express conveyor in its direction', () => {
   expect(belt).toHaveStyle({ transform: 'rotate(0deg)' });
 });
 
+it('draws a belt that is fed from one side as a corner piece, turned to its direction', () => {
+  render(<Tile tile={{ x: 0, y: 0, conveyor: { direction: 'EAST' } }} belt={{ back: false, left: true, right: false }} />);
+  const belt = screen.getByRole('img', { name: 'Regular turning conveyor east' });
+  expect(belt).toHaveAttribute('src', expect.stringContaining('data:image/svg+xml'));
+  expect(belt).toHaveStyle({ transform: 'rotate(90deg)' });
+  expect(belt).toHaveAttribute('data-express', 'false');
+  expect(screen.queryByRole('img', { name: 'Regular conveyor east' })).not.toBeInTheDocument();
+});
+
+it('marks a corner piece as express when its belt is', () => {
+  render(
+    <Tile
+      tile={{ x: 0, y: 0, conveyor: { direction: 'NORTH', isExpress: true } }}
+      belt={{ back: false, left: false, right: true }}
+    />,
+  );
+  const belt = screen.getByRole('img', { name: 'Express turning conveyor north' });
+  expect(belt).toHaveAttribute('data-express', 'true');
+  expect(belt).toHaveStyle({ transform: 'rotate(0deg)' });
+});
+
+it('keeps the straight artwork for a belt that runs on from the belt behind it', () => {
+  render(<Tile tile={{ x: 0, y: 0, conveyor: { direction: 'EAST' } }} belt={{ back: true, left: false, right: false }} />);
+  expect(screen.getByRole('img', { name: 'Regular conveyor east' })).toHaveAttribute(
+    'src',
+    expect.stringContaining('conveyor1.png'),
+  );
+});
+
 it.each([
   [{ north: true, east: true }, 0],
   [{ east: true, south: true }, 90],

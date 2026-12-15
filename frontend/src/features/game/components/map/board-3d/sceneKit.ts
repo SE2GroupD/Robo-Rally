@@ -11,6 +11,8 @@ import {
 } from 'three';
 import steelImage from '../../../../../assets/steel.png';
 import type { ResolutionPhase } from '../../../types/GameStateDto';
+import { beltBand, SOLID_BAND, type ArtShape } from '../../../data/conveyorArt';
+import type { BeltInputs } from '../../../data/conveyorBelts';
 
 export const HAZARD = '#f6c945';
 
@@ -162,6 +164,66 @@ export function beltMaterial(express: boolean): MeshStandardMaterial {
     );
   }
   return beltMaterials.get(express)!;
+}
+
+/** Draws belt artwork, laid out on a 100 x 100 square, onto a canvas `size` pixels wide. */
+function paintArt(context: CanvasRenderingContext2D, shapes: readonly ArtShape[], size: number) {
+  const scale = size / 100;
+  context.lineJoin = 'round';
+  context.lineCap = 'round';
+  for (const shape of shapes) {
+    if (shape.kind === 'rect') {
+      context.fillStyle = shape.fill;
+      context.fillRect(shape.x * scale, shape.y * scale, shape.width * scale, shape.height * scale);
+      continue;
+    }
+    context.strokeStyle = shape.stroke;
+    context.lineWidth = shape.width * scale;
+    context.beginPath();
+    shape.points.forEach(([x, y], index) =>
+      index === 0 ? context.moveTo(x * scale, y * scale) : context.lineTo(x * scale, y * scale),
+    );
+    if (shape.kind === 'polygon') {
+      context.closePath();
+      context.fillStyle = shape.fill;
+      context.fill();
+    }
+    context.stroke();
+  }
+}
+
+const beltShapeMaterials = new Map<string, MeshStandardMaterial>();
+
+const beltShapeKey = (express: boolean, inputs: BeltInputs) =>
+  `${express ? 'express' : 'regular'}-${inputs.back ? 'b' : ''}${inputs.left ? 'l' : ''}${inputs.right ? 'r' : ''}`;
+
+/** The surface of a belt tile that turns or merges, shared by every tile of the same speed and shape. */
+export function beltShapeMaterial(express: boolean, inputs: BeltInputs): MeshStandardMaterial {
+  const key = beltShapeKey(express, inputs);
+  if (!beltShapeMaterials.has(key)) {
+    const texture = paintedTexture(`belt-shape-${key}`, 128, 128, (context) =>
+      paintArt(context, beltBand(inputs, express, SOLID_BAND), 128),
+    );
+    beltShapeMaterials.set(
+      key,
+      new MeshStandardMaterial({
+        map: texture,
+        emissiveMap: texture,
+        emissive: '#ffffff',
+        emissiveIntensity: 0.35,
+        metalness: 0.3,
+        roughness: 0.7,
+        transparent: true,
+      }),
+    );
+  }
+  return beltShapeMaterials.get(key)!;
+}
+
+/** Every turning or merging belt surface of a speed made so far, so the belt driver can light them with the rest. */
+export function shapedBeltMaterials(express: boolean): MeshStandardMaterial[] {
+  const prefix = express ? 'express-' : 'regular-';
+  return [...beltShapeMaterials].filter(([key]) => key.startsWith(prefix)).map(([, material]) => material);
 }
 
 const sharedResources = new Map<string, unknown>();

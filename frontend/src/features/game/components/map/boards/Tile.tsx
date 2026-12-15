@@ -1,4 +1,5 @@
 import type { Direction, TileData } from '../../../types/Board';
+import type { BeltInputs } from '../../../data/conveyorBelts';
 import { Robot } from '../objects/Robot';
 import { Checkpoint } from '../objects/Checkpoint';
 import steelTileImage from '../../../../../assets/steel.png';
@@ -26,9 +27,11 @@ const getRotationDegrees = (dir: Direction): number => {
 
 interface TileProps {
   tile: TileData;
+  /** Which neighbouring belts feed this tile's belt, so a belt that turns is drawn as a corner. */
+  belt?: BeltInputs;
 }
 
-export function Tile({ tile }: TileProps) {
+export function Tile({ tile, belt }: TileProps) {
   return (
     <div className="relative flex h-12.5 w-12.5 items-center justify-center overflow-hidden border border-[#555] text-black">
       {tile.hasPit ? (
@@ -41,7 +44,7 @@ export function Tile({ tile }: TileProps) {
       {tile.hasAntenna && <Antenna />}
       {tile.isSpawnPoint && <SpawnPoint />}
       {tile.gear && <Gear rotation={tile.gear} />}
-      {tile.conveyor && <Conveyor {...tile.conveyor} />}
+      {tile.conveyor && <Conveyor {...tile.conveyor} inputs={belt} />}
       {tile.pushPanel && <PushPanel {...tile.pushPanel} />}
       {tile.rebootToken && <RebootToken {...tile.rebootToken} />}
       {tile.laser && <Laser {...tile.laser} />}

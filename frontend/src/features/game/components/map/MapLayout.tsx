@@ -13,6 +13,7 @@ import type { LaserBeamDto } from '../../types/GameStateDto';
 import { layoutBoard } from '../../data/board3d.ts';
 import { beamColor } from '../../data/laserBeams';
 import { staticLaserPaths } from '../../data/laserPaths.ts';
+import { beltInputsByTile, beltKey } from '../../data/conveyorBelts';
 import { StaticLaserBeams } from './StaticLaserBeams.tsx';
 
 const BOARD_CORNERS = [
@@ -41,9 +42,17 @@ export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayou
     [layout, validationErrors],
   );
 
+  // Belts are matched across the whole map, because a belt at a board's edge can be fed from the next board.
+  const belts = useMemo(
+    () => (validationErrors.length ? new Map() : beltInputsByTile(layoutBoard(layout).tiles)),
+    [layout, validationErrors],
+  );
+
   if (validationErrors.length) return <p role="alert">Map layout is invalid</p>;
 
   const bounds = mapBounds(layout.boards);
+  const beltAt = (board: (typeof layout.boards)[number]) => (x: number, y: number) =>
+    belts.get(beltKey(board.x - bounds.x + x, board.y - bounds.y + y));
 
   return (
     <section
@@ -74,9 +83,9 @@ export function MapLayout({ layout, robots = [], laserBeams, beamKey }: MapLayou
           style={{ left: (board.x - bounds.x) * TILE_PITCH, top: (board.y - bounds.y) * TILE_PITCH }}
         >
           {board.kind === 'start' ? (
-            <StartBoard layoutData={board.tiles} rotation={board.rotation} />
+            <StartBoard layoutData={board.tiles} rotation={board.rotation} beltInputsAt={beltAt(board)} />
           ) : (
-            <GameBoard layoutData={board.tiles} rotation={board.rotation} />
+            <GameBoard layoutData={board.tiles} rotation={board.rotation} beltInputsAt={beltAt(board)} />
           )}
         </section>
       ))}

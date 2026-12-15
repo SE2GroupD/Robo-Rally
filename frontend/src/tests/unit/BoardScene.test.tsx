@@ -5,7 +5,7 @@ import type * as Three from 'three';
 import type { Group, Mesh, MeshStandardMaterial, Sprite } from 'three';
 import { BoardScene, type SceneRobot } from '../../features/game/components/map/board-3d/BoardScene';
 import type { CameraHandle } from '../../features/game/components/map/board-3d/CameraRig';
-import { beltMaterial } from '../../features/game/components/map/board-3d/sceneKit';
+import { beltMaterial, shapedBeltMaterials } from '../../features/game/components/map/board-3d/sceneKit';
 import type { AvatarId } from '../../features/game/types/Board';
 import { directionYaw, gridBoard, layoutBoard } from '../../features/game/data/board3d';
 import { beamLength, beamReach, firedByRobot } from '../../features/game/data/laserBeams';
@@ -110,7 +110,7 @@ describe('BoardScene', () => {
 
     for (const name of [
       'pit',
-      'express conveyor east',
+      'express turning conveyor east',
       'regular conveyor north',
       'gear turning right',
       'gear turning left',
@@ -127,6 +127,16 @@ describe('BoardScene', () => {
       expect(find(name), name).toBeDefined();
     }
     expect(renderer.scene.findAllByProps({ name: 'wall south' })).toHaveLength(0);
+    await renderer.unmount();
+  });
+
+  it('builds a belt that is fed from the side as a corner, with rails round the outside of the bend', async () => {
+    const { renderer, find } = await renderScene();
+
+    const turning = find<Group>('express turning conveyor east');
+    // The belt surface, then the rails: the outer side and end of the bend, and the corners beside the openings.
+    expect(turning.children.length).toBeGreaterThan(2);
+    expect(find<Group>('regular conveyor north').children).toHaveLength(3);
     await renderer.unmount();
   });
 
@@ -190,6 +200,8 @@ describe('BoardScene', () => {
     await frames(1);
     expect(beltMaterial(true).emissiveIntensity).toBeGreaterThan(1);
     expect(beltMaterial(false).emissiveIntensity).toBeLessThan(1);
+    // The belt that turns lights up with the other express belts.
+    expect(shapedBeltMaterials(true)[0].emissiveIntensity).toBeGreaterThan(1);
 
     await rerender({ phase: 'BELT' });
     await frames(1);
