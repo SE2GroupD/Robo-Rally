@@ -11,11 +11,6 @@ import { signedInPilot } from "../support/pilots";
 test("a pilot who refreshes mid-game is put back into the same match and can keep playing", async ({
   browser,
 }) => {
-  // KNOWN BUG: the frontend keeps the active room only in memory, so a refresh sends the pilot
-  // to the main menu with no way back in, and the other pilots wait for them forever.
-  // Planned for Release 2 as US54 "Reconnect to a game". Marked as expected to fail until then;
-  // Playwright will flag it as soon as it starts passing, and the marker can be removed.
-  test.fail();
   const host = await signedInPilot(browser, "Steady Host");
   const guest = await signedInPilot(browser, "Refreshing Guest");
 

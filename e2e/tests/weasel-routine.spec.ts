@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { PLAIN_CARD, programAndLockIn, roundStatus } from "../support/game";
+import {
+  PLAIN_CARD,
+  programAndLockIn,
+  roundStatus,
+  watchSnapshots,
+} from "../support/game";
 import {
   chooseRobotAndStartTile,
   hostBattleRoom,
@@ -18,9 +23,16 @@ const TURN_RIGHT = {
 
 type ReplayState = BoardState & {
   lastResolution: {
+    round: number;
     steps: {
+      registerNumber: number;
       phases: {
-        robots: { playerId: string; card: string | null; direction: string }[];
+        robots: {
+          playerId: string;
+          card: string | null;
+          direction: string;
+          rebooted?: boolean;
+        }[];
       }[];
     }[];
   } | null;
@@ -32,13 +44,11 @@ test("the round stops at a Weasel Routine until its pilot picks a turn", async (
   test.setTimeout(4 * 60_000);
   const host = await signedInPilot(browser, "Weasel Host");
   const guest = await signedInPilot(browser, "Patient Guest");
-  const server: { state: ReplayState | null } = { state: null };
-  host.page.on("response", async (response) => {
-    if (!response.ok() || !new URL(response.url()).pathname.endsWith("/state"))
-      return;
-    // The game keeps polling, so a reply can still arrive while the test closes the page; it is no longer needed.
-    server.state = await response.json().catch(() => server.state);
-  });
+  const snapshot = watchSnapshots<ReplayState>(host);
+  let state: ReplayState | undefined;
+  async function refresh() {
+    state = (await snapshot())?.state;
+  }
 
   const roomCode = await hostBattleRoom(host, 2);
   await joinBattleRoom(guest, roomCode);
@@ -71,6 +81,16 @@ test("the round stops at a Weasel Routine until its pilot picks a turn", async (
     "a Weasel Routine should be dealt within three rounds",
   ).toBeLessThanOrEqual(3);
 
+  await expect
+    .poll(async () => {
+      await refresh();
+      return !!state?.robots.some((robot) => robot.playerId === host.id);
+    })
+    .toBe(true);
+  const facing = state!.robots.find(
+    (robot) => robot.playerId === host.id,
+  )!.direction;
+
   await test.step("the host puts the Weasel Routine in the first register", async () => {
     await weasel.click();
     for (let picked = 2; picked <= 5; picked++) {
@@ -81,20 +101,15 @@ test("the round stops at a Weasel Routine until its pilot picks a turn", async (
     await programAndLockIn(guest.page);
   });
 
-  const facing = server.state!.robots.find(
-    (robot) => robot.playerId === host.id,
-  )!.direction;
-
   await test.step("only the host is asked, and the guest sees who the round waits on", async () => {
     await expect(
       host.page.getByRole("dialog", { name: "Choose your turn" }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(
-      roundStatus(guest.page).getByText("to pick a turn"),
-    ).toBeVisible();
-    await expect(
-      roundStatus(guest.page).getByText("Weasel Host"),
-    ).toBeVisible();
+    const notice = guest.page.getByRole("complementary", {
+      name: "Waiting for a special card choice",
+    });
+    await expect(notice).toContainText("Weasel Host");
+    await expect(notice).toContainText("Weasel Routine");
     await expect(guest.page.getByRole("dialog")).toHaveCount(0);
   });
 
@@ -111,14 +126,34 @@ test("the round stops at a Weasel Routine until its pilot picks a turn", async (
     await expect(
       roundStatus(guest.page).getByText(`Round ${round + 1}`),
     ).toBeVisible({ timeout: 60_000 });
-    const firstCard =
-      server.state!.lastResolution!.steps[0].phases[0].robots.find(
-        (robot) => robot.playerId === host.id,
-      )!;
-    expect(firstCard).toMatchObject({
-      card: "WEASEL_ROUTINE",
-      direction: TURN_RIGHT[facing],
-    });
+    let firstCard:
+      | {
+          playerId: string;
+          card: string | null;
+          direction: string;
+          rebooted?: boolean;
+        }
+      | undefined;
+    await expect
+      .poll(async () => {
+        await refresh();
+        if (state?.lastResolution?.round !== round) return false;
+        firstCard = state.lastResolution.steps
+          .filter((step) => step.registerNumber === 1)
+          .flatMap((step) => step.phases)
+          .flatMap((phase) => phase.robots)
+          .find(
+            (robot) =>
+              robot.playerId === host.id && robot.card === "WEASEL_ROUTINE",
+          );
+        return !!firstCard;
+      })
+      .toBe(true);
+    expect(firstCard!.card).toBe("WEASEL_ROUTINE");
+    // Another robot can push this robot off the board in the same phase.
+    // Rebooting resets its direction, so the turn is observable only without a reboot.
+    if (!firstCard!.rebooted)
+      expect(firstCard!.direction).toBe(TURN_RIGHT[facing]);
   });
 
   await host.context.close();
