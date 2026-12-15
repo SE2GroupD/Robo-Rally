@@ -53,6 +53,19 @@ it('marks a corner piece as express when its belt is', () => {
   expect(belt).toHaveStyle({ transform: 'rotate(0deg)' });
 });
 
+it.each([
+  ['from behind and the left', { back: true, left: true, right: false }],
+  ['from behind and the right', { back: true, left: false, right: true }],
+  ['from both sides', { back: false, left: true, right: true }],
+  ['from behind and both sides', { back: true, left: true, right: true }],
+] as const)('draws a belt that other belts join %s as a joining piece', (_sides, belt) => {
+  render(<Tile tile={{ x: 0, y: 0, conveyor: { direction: 'SOUTH', isExpress: true } }} belt={belt} />);
+  const piece = screen.getByRole('img', { name: 'Express joining conveyor south' });
+  expect(piece).toHaveAttribute('src', expect.stringContaining('data:image/svg+xml'));
+  expect(piece).toHaveAttribute('data-express', 'true');
+  expect(piece).toHaveStyle({ transform: 'rotate(180deg)' });
+});
+
 it('keeps the straight artwork for a belt that runs on from the belt behind it', () => {
   render(<Tile tile={{ x: 0, y: 0, conveyor: { direction: 'EAST' } }} belt={{ back: true, left: false, right: false }} />);
   expect(screen.getByRole('img', { name: 'Regular conveyor east' })).toHaveAttribute(

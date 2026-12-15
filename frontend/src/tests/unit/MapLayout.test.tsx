@@ -228,6 +228,30 @@ describe('belts that turn', () => {
     expect(screen.getByRole('img', { name: 'Regular conveyor north' })).toBeInTheDocument();
   });
 
+  it('draws a belt as a joining piece when belts run into it from behind and from the side', () => {
+    const tiles: TileData[] = [
+      { x: 2, y: 2, conveyor: { direction: 'EAST' } },
+      { x: 3, y: 2, conveyor: { direction: 'EAST' } },
+      { x: 3, y: 3, conveyor: { direction: 'NORTH' } },
+    ];
+    render(<TileGrid width={6} height={6} layoutData={tiles} />);
+
+    expect(screen.getByRole('img', { name: 'Regular joining conveyor east' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Regular conveyor east' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Regular conveyor north' })).toBeInTheDocument();
+  });
+
+  it('draws a belt where two belts meet from both sides as a joining piece', () => {
+    const tiles: TileData[] = [
+      { x: 1, y: 2, conveyor: { direction: 'EAST' } },
+      { x: 3, y: 2, conveyor: { direction: 'WEST' } },
+      { x: 2, y: 2, conveyor: { direction: 'NORTH', isExpress: true } },
+    ];
+    render(<TileGrid width={6} height={6} layoutData={tiles} />);
+
+    expect(screen.getByRole('img', { name: 'Express joining conveyor north' })).toBeInTheDocument();
+  });
+
   it('follows belts across the edge between two boards', () => {
     const [startBoard, gameBoard] = defaultMapLayout.boards;
     const layout: MapLayoutData = {

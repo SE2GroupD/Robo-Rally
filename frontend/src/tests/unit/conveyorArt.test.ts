@@ -75,6 +75,51 @@ describe('the artwork of a belt that turns', () => {
   });
 });
 
+describe('the artwork of a belt that other belts join', () => {
+  const fromBehindAndLeft: BeltInputs = { back: true, left: true, right: false };
+  const fromBothSides: BeltInputs = { back: false, left: true, right: true };
+  const fromEverywhere: BeltInputs = { back: true, left: true, right: true };
+
+  it('lays an arm for every belt that feeds it', () => {
+    // The exit, the middle, then one arm for each feeder.
+    expect(surfaces(beltBand(fromBehindAndLeft, false, FLAT_BAND))).toHaveLength(4);
+    expect(surfaces(beltBand(fromBothSides, false, FLAT_BAND))).toHaveLength(4);
+    expect(surfaces(beltBand(fromEverywhere, false, FLAT_BAND))).toHaveLength(5);
+  });
+
+  it('draws an arrow in every arm, pointing in to the middle from the feeders', () => {
+    expect(arrows(beltBand(fromBothSides, false, SOLID_BAND))).toHaveLength(3);
+    expect(arrows(beltBand(fromEverywhere, false, SOLID_BAND))).toHaveLength(4);
+    expect(arrows(beltBand(fromEverywhere, true, SOLID_BAND))).toHaveLength(8);
+  });
+
+  it('puts rails only where no belt comes in or goes out', () => {
+    // Fed from both sides: only the bottom has no opening, plus the corner blocks beside each side opening.
+    const rails = beltRails(fromBothSides, SOLID_BAND);
+    expect(rails).toContainEqual({ x: 13, y: 87, width: 74, height: 13 });
+    expect(rails).toHaveLength(5);
+    // Fed from everywhere, only the corner blocks are left.
+    expect(beltRails(fromEverywhere, SOLID_BAND)).toHaveLength(4);
+  });
+
+  it('has no rail cells in the way of any belt', () => {
+    const cells = beltRailCells(fromEverywhere, false, FLAT_BAND);
+    const open = surfaces(beltBand(fromEverywhere, false, FLAT_BAND));
+    for (const cell of cells) {
+      const middle = { x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 };
+      const onBelt = open.some(
+        (belt) =>
+          belt.kind === 'rect' &&
+          middle.x >= belt.x &&
+          middle.x <= belt.x + belt.width &&
+          middle.y >= belt.y &&
+          middle.y <= belt.y + belt.height,
+      );
+      expect(onBelt).toBe(false);
+    }
+  });
+});
+
 describe('the rails of a belt that turns', () => {
   it('stand along the outside of the bend and in the corner inside it', () => {
     const rails = beltRails(fromLeft, SOLID_BAND);

@@ -66,4 +66,13 @@ describe('the shape of a belt', () => {
   ])('turns when it is fed only from one side %j', (inputs) => {
     expect(beltShape(inputs)).toBe('turn');
   });
+
+  it.each([
+    { back: true, left: true, right: false },
+    { back: true, left: false, right: true },
+    { back: false, left: true, right: true },
+    { back: true, left: true, right: true },
+  ])('is a join when it is fed from more than one side %j', (inputs) => {
+    expect(beltShape(inputs)).toBe('join');
+  });
 });

@@ -21,7 +21,7 @@ import {
 import type { Direction, TileData, WallConfig } from '../../../types/Board';
 import { directionYaw, TILE_FLOOR } from '../../../data/board3d';
 import { beltRails, SOLID_BAND } from '../../../data/conveyorArt';
-import { beltShape, type BeltInputs } from '../../../data/conveyorBelts';
+import { BELT_SHAPE_NAME, beltShape, type BeltInputs } from '../../../data/conveyorBelts';
 import {
   beltMaterial,
   beltShapeMaterial,
@@ -100,12 +100,22 @@ type ConveyorProps = NonNullable<TileData['conveyor']> & {
   inputs?: BeltInputs;
 };
 
-/** A belt that bends round a corner, with its rails along the outside of the bend. */
-function TurningConveyor({ direction, express, inputs }: { direction: Direction; express: boolean; inputs: BeltInputs }) {
+/** A belt that bends round a corner or has other belts joining it, with rails wherever no belt comes in or goes out. */
+function ShapedConveyor({
+  direction,
+  express,
+  inputs,
+  shape,
+}: {
+  direction: Direction;
+  express: boolean;
+  inputs: BeltInputs;
+  shape: 'turn' | 'join';
+}) {
   const unit = TILE_FLOOR / 100;
   return (
     <group
-      name={`${express ? 'express' : 'regular'} turning conveyor ${direction.toLowerCase()}`}
+      name={`${express ? 'express' : 'regular'} ${BELT_SHAPE_NAME[shape]} conveyor ${direction.toLowerCase()}`}
       rotation-y={directionYaw(direction)}
     >
       <mesh
@@ -133,8 +143,9 @@ function TurningConveyor({ direction, express, inputs }: { direction: Direction;
 }
 
 export function Conveyor({ direction, isExpress, inputs }: ConveyorProps) {
-  if (inputs && beltShape(inputs) !== 'straight') {
-    return <TurningConveyor direction={direction} express={Boolean(isExpress)} inputs={inputs} />;
+  const shape = beltShape(inputs);
+  if (inputs && shape !== 'straight') {
+    return <ShapedConveyor direction={direction} express={Boolean(isExpress)} inputs={inputs} shape={shape} />;
   }
   return (
     <group name={`${isExpress ? 'express' : 'regular'} conveyor ${direction.toLowerCase()}`} rotation-y={directionYaw(direction)}>

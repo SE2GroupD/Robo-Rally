@@ -140,6 +140,25 @@ describe('BoardScene', () => {
     await renderer.unmount();
   });
 
+  it('builds a belt that other belts run into as a joining piece with its own rails', async () => {
+    const merging = gridBoard(4, 3, [
+      { x: 0, y: 1, conveyor: { direction: 'EAST' } },
+      { x: 1, y: 1, conveyor: { direction: 'EAST' } },
+      { x: 1, y: 2, conveyor: { direction: 'NORTH' } },
+      { x: 3, y: 0, conveyor: { direction: 'SOUTH', isExpress: true } },
+      { x: 2, y: 0, conveyor: { direction: 'EAST', isExpress: true } },
+    ]);
+    const { renderer, find } = await renderScene({ board: merging, robots: [] });
+
+    // The belt at (1, 1) is fed from behind and from below.
+    const joining = find<Group>('regular joining conveyor east');
+    expect(joining.children.length).toBeGreaterThan(1);
+    expect(find('regular conveyor east')).toBeDefined();
+    expect(find('regular conveyor north')).toBeDefined();
+    expect(find('express turning conveyor south')).toBeDefined();
+    await renderer.unmount();
+  });
+
   it('shades the start board darker than the game boards', async () => {
     const { renderer } = await renderScene({ board: layoutBoard(defaultMapLayout), robots: [] });
     const floors = renderer.scene

@@ -7,8 +7,11 @@ export interface BeltInputs {
   right: boolean;
 }
 
-/** How a belt tile is drawn: a plain straight piece, or a custom one. */
-export type BeltShape = 'straight' | 'turn';
+/** How a belt tile is drawn: a plain straight piece, a corner, or a piece where other belts join in. */
+export type BeltShape = 'straight' | 'turn' | 'join';
+
+/** The word for a belt that is not straight, as heard by screen readers and seen in the 3D scene's names. */
+export const BELT_SHAPE_NAME = { turn: 'turning', join: 'joining' } as const;
 
 const STEP: Record<Direction, { x: number; y: number }> = {
   NORTH: { x: 0, y: -1 },
@@ -47,8 +50,13 @@ export function beltInputsByTile(tiles: readonly TileData[]): Map<string, BeltIn
   return inputs;
 }
 
-/** A belt that is fed only from one side bends round the corner; every other belt runs straight. */
+/**
+ * A belt that is fed only from one side bends round the corner. A belt that is fed from two or more sides, from
+ * behind and the side or from both sides, is where belts join. Every other belt runs straight.
+ */
 export function beltShape(inputs?: BeltInputs): BeltShape {
   if (!inputs) return 'straight';
-  return !inputs.back && inputs.left !== inputs.right ? 'turn' : 'straight';
+  const feeders = Number(inputs.back) + Number(inputs.left) + Number(inputs.right);
+  if (feeders >= 2) return 'join';
+  return !inputs.back && feeders === 1 ? 'turn' : 'straight';
 }
