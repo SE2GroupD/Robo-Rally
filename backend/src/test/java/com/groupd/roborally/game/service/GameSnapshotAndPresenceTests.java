@@ -141,6 +141,7 @@ class GameSnapshotAndPresenceTests {
         assertEquals(2, service.getGameState(gameId, "p1").round());
 
         // Deal round 2 hands and verify restart restores round 2 with identical hands and robot orientations.
+        service.finishActivation(gameId, "p1", 2);
         var round2HandP1 = service.getPlayerHand(gameId, "p1").cards();
         var stateBeforeRestart = service.getGameState(gameId, "p1");
 

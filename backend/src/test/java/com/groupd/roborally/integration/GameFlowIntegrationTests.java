@@ -116,7 +116,9 @@ class GameFlowIntegrationTests extends IntegrationTestBase {
         assertThat(replay.get("steps")).isNotEmpty();
         assertThat(replay.get("steps").get(0).get("registerNumber").asInt()).isEqualTo(1);
 
-        // Round 2 deals a fresh hand.
+        // Round 2's hand stays undealt until the player's client has finished showing the activation.
+        assertThat(hand(gameId, host)).isEmpty();
+        assertThat(post("/api/game/" + gameId + "/activation/2/finished", host, null).status()).isEqualTo(204);
         assertThat(hand(gameId, host)).hasSize(9);
     }
 
