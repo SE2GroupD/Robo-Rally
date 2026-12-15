@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import App from '../../App';
 import { createTestSocket } from '../fixtures/gameStream';
 import type * as GlobalSocket from '../../features/game/hooks/useGlobalSocket';
+import type * as ApiClient from '../../features/game/api/apiClient';
 import { deleteAccount } from '../../features/auth/api/deleteAccount';
 
 let socket: ReturnType<typeof createTestSocket>;
@@ -35,7 +36,7 @@ vi.mock('@neondatabase/neon-js/auth', () => {
 });
 vi.mock('../../features/auth/api/deleteAccount', () => ({ deleteAccount: vi.fn() }));
 vi.mock('../../features/game/api/apiClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../features/game/api/apiClient')>()),
+  ...(await importOriginal<typeof ApiClient>()),
   API_BASE_URL: 'http://localhost:8080/api',
 }));
 
