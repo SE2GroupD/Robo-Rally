@@ -34,6 +34,10 @@ vi.mock('@neondatabase/neon-js/auth', () => {
   };
 });
 vi.mock('../../features/auth/api/deleteAccount', () => ({ deleteAccount: vi.fn() }));
+vi.mock('../../features/game/api/apiClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../features/game/api/apiClient')>()),
+  API_BASE_URL: 'http://localhost:8080/api',
+}));
 
 function renderApp() {
   return render(

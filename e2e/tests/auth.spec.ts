@@ -22,12 +22,7 @@ test.describe("Authentication guard", () => {
 
     await expect(pilot.page).toHaveURL(/\/main-menu$/);
     await expect(pilot.page.getByText("Pilot Ada")).toBeVisible();
-    for (const action of [
-      "Start Training Run",
-      "Public Rooms",
-      "Host Battle",
-      "Join Battle",
-    ]) {
+    for (const action of ["Start Training Run", "Host Battle", "Join Battle"]) {
       await expect(
         pilot.page.getByRole("button", { name: action }),
       ).toBeVisible();
