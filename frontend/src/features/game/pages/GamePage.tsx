@@ -97,6 +97,7 @@ function ActiveGame({
   onLeft: () => void;
   onStepAway?: () => void;
 }) {
+  const [viewControlsTarget, setViewControlsTarget] = useState<HTMLDivElement | null>(null);
   const session = useRoomSession({ initialRoom, onLeft });
   const { room, busy, error, closed, kicked, leave, leaveWithoutRedirect } = session;
   const [departedState, setDepartedState] = useState<LiveGameState | null>(null);
@@ -356,6 +357,7 @@ function ActiveGame({
               {state?.layout?.name}
             </p>
           </div>
+          <div ref={setViewControlsTarget} className="shrink-0" />
           {state && (!raceOver || matchReplay.active) && (
             <PhaseTrack phase={isReplaying || matchReplay.active || state.pendingChoices.length > 0 ? 'activate' : 'program'} />
           )}
@@ -554,6 +556,7 @@ function ActiveGame({
               board={
                 <>
                   <Map
+                    viewControlsTarget={viewControlsTarget}
                     layout={state.layout}
                     width={state.width}
                     height={state.height}
