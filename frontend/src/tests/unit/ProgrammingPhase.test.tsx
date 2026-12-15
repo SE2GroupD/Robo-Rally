@@ -1,4 +1,4 @@
-import { act, render, screen, within, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProgrammingPhase } from '../../features/game/components/programming/ProgrammingPhase';
 import { fetchPlayerHand, submitProgramRegister } from '../../features/game/api/gameApi';
@@ -128,7 +128,6 @@ it('replaces a chosen register with the keyboard in a full program and submits t
   expect(replace).toHaveFocus();
   await user.keyboard('{Enter}');
   expect(replace).toHaveAttribute('aria-pressed', 'true');
-  await user.tab(); // Move / Swap
   await user.tab(); // Ready
   await user.tab(); // Clear
   await user.tab(); // First available card
@@ -155,67 +154,41 @@ it('replaces a chosen register with the keyboard in a full program and submits t
   expect(replace).toBeDisabled();
 });
 
-it('moves to an empty slot with the keyboard and swaps occupied slots before Ready', async () => {
-  const user = userEvent.setup();
+const dataTransfer = { setData: () => {}, effectAllowed: '', dropEffect: '' };
+const handItem = (index: number) => screen.getByRole('listitem', { name: `Hand slot ${index}` });
+const registerItem = (index: number) => screen.getByRole('listitem', { name: `Program Register slot ${index}` });
+function dragCard(from: HTMLElement, to: HTMLElement) {
+  fireEvent.dragStart(from, { dataTransfer });
+  fireEvent.dragOver(to, { dataTransfer });
+  fireEvent.drop(to, { dataTransfer });
+  fireEvent.dragEnd(from, { dataTransfer });
+}
+
+it('drags hand cards into chosen registers, swaps registers and drags a card back to the hand', async () => {
   render(<ProgrammingPhase roomId="room" round={1} />);
   await handSlot(1).findByRole('button');
-  for (const index of [1, 3]) await user.click(handSlot(index).getByRole('button'));
 
-  const move = screen.getByRole('button', { name: 'Move / Swap' });
-  move.focus();
-  await user.keyboard('{Enter}');
-  await user.tab();
-  const source = programSlot(1).getByRole('button', { name: 'Register 1: Move 1' });
-  expect(source).toHaveFocus();
-  await user.keyboard(' ');
-  expect(source).toHaveAttribute('aria-pressed', 'true');
-  await user.tab();
-  await user.tab();
-  expect(programSlot(3).getByRole('button', { name: 'Register 3: Empty' })).toHaveFocus();
-  await user.keyboard('{Enter}');
-  expect(move).toHaveFocus();
-  expect(move).toHaveAttribute('aria-pressed', 'false');
-  expect(programSlot(1).queryByRole('button')).toBeNull();
+  dragCard(handItem(1), registerItem(3));
   expect(programSlot(3).getByRole('button', { name: 'Move 1' })).toBeInTheDocument();
-  expect(handSlot(1).queryByRole('button')).toBeNull();
+  expect(programSlot(1).queryByRole('button')).toBeNull();
 
-  for (const index of [4, 5, 6]) await user.click(handSlot(index).getByRole('button'));
-  await user.click(move);
-  await user.click(programSlot(2).getByRole('button', { name: 'Register 2: Turn Left' }));
-  await user.click(programSlot(3).getByRole('button', { name: 'Register 3: Move 1' }));
-  expect(handSlot(3).queryByRole('button')).toBeNull();
-  expect(submitProgramRegister).not.toHaveBeenCalled();
-  await user.click(screen.getByRole('button', { name: 'Ready' }));
-  expect(submitProgramRegister).toHaveBeenCalledExactlyOnceWith('room', {
-    registers: ['TURN_RIGHT', 'MOVE_1', 'TURN_LEFT', 'MOVE_2', 'MOVE_3'],
-    expectedRound: 1,
-  });
-  expect(move).toBeDisabled();
+  dragCard(handItem(3), registerItem(1));
+  dragCard(registerItem(1), registerItem(3));
+  expect(programSlot(1).getByRole('button', { name: 'Move 1' })).toBeInTheDocument();
+  expect(programSlot(3).getByRole('button', { name: 'Turn Left' })).toBeInTheDocument();
+
+  dragCard(registerItem(3), screen.getByRole('list', { name: 'Programming Hand' }));
+  expect(handSlot(3).getByRole('button', { name: 'Turn Left' })).toBeInTheDocument();
+  expect(programSlot(3).queryByRole('button')).toBeNull();
 });
 
-it('keeps editing modes exclusive and cancels a register selection with Escape', async () => {
-  const user = userEvent.setup();
+it('does not let an Again be dragged into the first register', async () => {
   render(<ProgrammingPhase roomId="room" round={1} />);
-  await user.click(await handSlot(1).findByRole('button'));
-  const move = screen.getByRole('button', { name: 'Move / Swap' });
-  const replace = screen.getByRole('button', { name: 'Replace' });
+  await handSlot(8).findByRole('button');
 
-  await user.click(replace);
-  await user.click(move);
-  expect(replace).toHaveAttribute('aria-pressed', 'false');
-  await user.click(programSlot(1).getByRole('button', { name: 'Register 1: Move 1' }));
-  await user.click(replace);
-  expect(move).toHaveAttribute('aria-pressed', 'false');
-  expect(replace).toHaveAttribute('aria-pressed', 'true');
-  await user.click(move);
-  expect(programSlot(2).queryByRole('button')).toBeNull();
-  await user.click(programSlot(1).getByRole('button', { name: 'Register 1: Move 1' }));
-  await user.keyboard('{Escape}');
-  expect(move).toHaveFocus();
-  expect(move).toHaveAttribute('aria-pressed', 'false');
-  expect(programSlot(2).queryByRole('button')).toBeNull();
-  await user.click(programSlot(1).getByRole('button', { name: 'Move 1' }));
-  expect(handSlot(1).getByRole('button', { name: 'Move 1' })).toBeInTheDocument();
+  dragCard(handItem(8), registerItem(1));
+  expect(programSlot(1).queryByRole('button')).toBeNull();
+  expect(handSlot(8).getByRole('button', { name: 'Again' })).toBeInTheDocument();
 });
 
 it('keeps a failed submission editable and does not execute it', async () => {
@@ -290,7 +263,7 @@ it('shows server draw/discard counts beside the hand and refreshes them with the
   expect(within(screen.getByRole('region', { name: 'Draw pile' })).getByText('10 cards')).toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Discard pile' })).getByText('0 cards')).toBeInTheDocument();
   await user.click(handSlot(1).getByRole('button'));
-  expect(screen.getByText('8 cards · Select to fill a register')).toBeInTheDocument();
+  expect(screen.getByText('8 cards · Click or drag to a register')).toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Draw pile' })).getByText('10 cards')).toBeInTheDocument();
   vi.mocked(fetchPlayerHand).mockResolvedValueOnce({
     cards,
