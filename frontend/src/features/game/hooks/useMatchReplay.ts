@@ -17,6 +17,8 @@ export interface MatchReplayFrame {
   robots: RobotStateDto[];
   cards: Record<string, CardType>;
   replacements: Record<string, CardType>;
+  revealedRegisters: Record<string, CardType>[];
+  registerReplacements: Record<string, CardType>[];
   damage: Record<string, number>;
   rebooted: string[];
   beams: LaserBeamDto[];
@@ -50,6 +52,8 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
     });
 
   for (const round of rounds) {
+    let revealedRegisters: MatchReplayFrame['revealedRegisters'] = [];
+    let registerReplacements: MatchReplayFrame['registerReplacements'] = [];
     const current = new Map(round.startingRobots.map((robot) => [robot.playerId, { ...robot }]));
     frames.push({
       round: round.round,
@@ -58,6 +62,8 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
       robots: [...current.values()],
       cards: {},
       replacements: {},
+      revealedRegisters,
+      registerReplacements,
       damage: {},
       rebooted: [],
       beams: [],
@@ -66,11 +72,24 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
     });
 
     for (const register of round.steps) {
+      const index = register.registerNumber - 1;
+      if (round.revealedRegisters && index >= revealedRegisters.length) {
+        revealedRegisters = round.revealedRegisters.slice(0, register.registerNumber);
+      }
       for (const phase of register.phases) {
         const cards = Object.fromEntries(phase.robots.flatMap((robot) => (robot.card ? [[robot.playerId, robot.card]] : [])));
         const replacements = Object.fromEntries(
           phase.robots.flatMap((robot) => (robot.replacement ? [[robot.playerId, robot.replacement]] : [])),
         );
+        // A later phase can add a replacement to the same register. Keep earlier frames intact.
+        const known = registerReplacements[index];
+        const updates = Object.entries(replacements).filter(
+          ([id, card]) => revealedRegisters[index]?.[id] && known?.[id] !== card,
+        );
+        if (updates.length) {
+          registerReplacements = registerReplacements.slice();
+          registerReplacements[index] = { ...known, ...Object.fromEntries(updates) };
+        }
         const damage = Object.fromEntries(
           phase.robots.flatMap((robot) => (robot.damageTaken ? [[robot.playerId, robot.damageTaken]] : [])),
         );
@@ -108,6 +127,8 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
             robots: [...current.values()].map((robot) => ({ ...robot })),
             cards,
             replacements,
+            revealedRegisters,
+            registerReplacements,
             damage: isLast ? damage : {},
             rebooted: isLast ? rebooted : [],
             beams: isLast ? (phase.beams ?? []) : [],

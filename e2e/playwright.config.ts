@@ -47,7 +47,8 @@ export default defineConfig({
       // The real Spring Boot backend, with the test classpath for the in-memory H2 database.
       name: "backend",
       command:
-        "./mvnw -q spring-boot:run -Djacoco.skip=true -Dspring-boot.run.useTestClasspath=true",
+        (process.platform === "win32" ? "mvnw.cmd" : "./mvnw") +
+        " -q spring-boot:run -Djacoco.skip=true -Dspring-boot.run.useTestClasspath=true",
       cwd: "../backend",
       url: `${API_URL}`,
       timeout: 180_000,
@@ -58,7 +59,11 @@ export default defineConfig({
         AUTH_DB_USER: "sa",
         AUTH_DB_PASSWORD: "",
         SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.h2.Driver",
-        SPRING_DATASOURCE_GAME_URL: "jdbc:h2:mem:e2e-game",
+        // The lobby reads the map catalog and leaving a match saves its replay.
+        SPRING_DATASOURCE_GAME_URL:
+          "jdbc:h2:mem:e2e-game;MODE=PostgreSQL;INIT=" +
+          "RUNSCRIPT FROM 'classpath:db/schema-custom-maps.sql'\\;" +
+          "RUNSCRIPT FROM 'classpath:db/schema-history.sql'",
         GAME_DB_USER: "sa",
         GAME_DB_PASSWORD: "",
         SPRING_DATASOURCE_GAME_DRIVER_CLASS_NAME: "org.h2.Driver",

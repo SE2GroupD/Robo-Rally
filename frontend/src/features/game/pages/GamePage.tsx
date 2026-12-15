@@ -146,6 +146,7 @@ function ActiveGame({
   const liveCelebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const matchReplay = useMatchReplay(state?.matchReplay ?? EMPTY_MATCH_REPLAY);
   const replayFrame = matchReplay.active ? matchReplay.frame : null;
+  const visibleRegisters = matchReplay.active ? replayFrame?.revealedRegisters : state?.stopped ? undefined : revealedRegisters;
   const displayRobots = replayFrame?.robots ?? robots;
   const displayProgress = replayFrame?.checkpointProgress ?? progressState?.checkpointProgress ?? [];
   const displayPlayback =
@@ -497,8 +498,12 @@ function ActiveGame({
                 onKick={isHost && !raceOver && !isGamePaused ? setKickTargetId : undefined}
               />
             )}
-            {!matchReplay.active && !state?.stopped && !!revealedRegisters?.length && (
-              <RevealedRegisters registers={revealedRegisters} replacements={replacements} players={room.players} />
+            {!!visibleRegisters?.length && (
+              <RevealedRegisters
+                registers={visibleRegisters}
+                replacements={replayFrame ? replayFrame.registerReplacements : replacements}
+                players={room.players}
+              />
             )}
           </aside>
           {state ? (
