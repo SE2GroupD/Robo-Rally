@@ -9,6 +9,7 @@ import { Map } from '../components/map/Map';
 import { RaceProgress } from '../components/gameplay/race-progress/RaceProgress';
 import { GameHeading } from '../components/gameplay/GameHeading';
 import { MatchReplayControls } from '../components/gameplay/match-replay/MatchReplayControls';
+import { RevealedRegisters } from '../components/gameplay/RevealedRegisters';
 
 const EMPTY_ROUNDS = [] as const;
 
@@ -131,6 +132,9 @@ function ReplayViewer({ data, onBack }: { data: MatchReplayData; onBack: () => v
             lockedInPlayerIds={[]}
             readinessState={{}}
           />
+          {frame.revealedRegisters.length > 0 && (
+            <RevealedRegisters registers={frame.revealedRegisters} replacements={frame.registerReplacements} players={players} />
+          )}
         </aside>
         <section aria-label="Recorded match board" className="relative min-h-0 min-w-0 overflow-clip">
           <Map

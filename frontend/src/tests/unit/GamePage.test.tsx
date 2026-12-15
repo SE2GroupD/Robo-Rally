@@ -205,6 +205,9 @@ describe('active game', () => {
     expect(await screen.findByRole('dialog', { name: 'Choose your turn' })).toBeInTheDocument();
     expect(screen.queryByRole('complementary', { name: 'Waiting for a special card choice' })).not.toBeInTheDocument();
     const panel = within(await screen.findByRole('region', { name: 'Revealed registers' }));
+    expect(panel.getByText('Friend')).toBeVisible();
+    expect(panel.getAllByText('R2')).toHaveLength(2);
+    for (const card of panel.getAllByRole('button')) expect(card).toBeDisabled();
     expect(panel.getByRole('button', { name: 'SPAM' })).toBeVisible();
     expect(panel.getByRole('button', { name: 'Replaced by Weasel Routine' })).toBeVisible();
     expect(panel.getByRole('button', { name: 'Move 3' })).toBeVisible();
@@ -422,6 +425,47 @@ it('keeps the game open after a failed leave and allows retry', async () => {
   expect(onBack).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Leave Room' }));
   await waitFor(() => expect(onBack).toHaveBeenCalledOnce());
+});
+
+it('shows only recorded registers after a stop and resets them when reopening the replay', async () => {
+  const room = { ...host, status: 'STARTED' as const };
+  const robot = { playerId: 'host-1', x: 1, y: 1, direction: 'NORTH' as const };
+  vi.mocked(fetchRoom).mockResolvedValue(room);
+  vi.mocked(fetchBoardState).mockResolvedValue({
+    ...boardState,
+    stopped: true,
+    robots: [robot],
+    lastResolution: { round: 2, startingRobots: [robot], steps: [], revealedRegisters: [{ 'host-1': 'MOVE_3' }] },
+    matchReplay: [
+      {
+        round: 1,
+        startingRobots: [robot],
+        revealedRegisters: [{ 'host-1': 'SPAM' }],
+        steps: [
+          {
+            registerNumber: 1,
+            phases: [{ phase: 'CARD', robots: [{ ...robot, card: 'SPAM', replacement: 'MOVE_1' }] }],
+          },
+        ],
+      },
+    ],
+  });
+  render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+  const region = () => screen.queryByRole('region', { name: 'Revealed registers' });
+  const watch = await screen.findByRole('button', { name: 'Watch replay' });
+  expect(region()).toBeNull();
+  act(() => watch.click());
+  expect(region()).toBeNull();
+  act(() => screen.getByRole('button', { name: 'Next replay step' }).click());
+  const standings = within(screen.getByLabelText('Race standings'));
+  const panel = within(standings.getByRole('region', { name: 'Revealed registers' }));
+  expect(panel.getByRole('button', { name: 'SPAM' })).toBeDisabled();
+  expect(panel.getByRole('button', { name: 'Replaced by Move 1' })).toBeDisabled();
+  expect(panel.queryByRole('button', { name: 'Move 3' })).toBeNull();
+  act(() => screen.getByRole('button', { name: 'Exit replay' }).click());
+  expect(region()).toBeNull();
+  act(() => screen.getByRole('button', { name: 'Watch replay' }).click());
+  expect(region()).toBeNull();
 });
 
 it('keeps completed rounds available as a read-only replay after the player leaves', async () => {
