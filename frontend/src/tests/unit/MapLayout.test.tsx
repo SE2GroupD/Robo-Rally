@@ -252,6 +252,33 @@ describe('belts that turn', () => {
     expect(screen.getByRole('img', { name: 'Express joining conveyor north' })).toBeInTheDocument();
   });
 
+  it.each([
+    [0, 'east', 'north'],
+    [90, 'south', 'east'],
+    [180, 'west', 'south'],
+    [270, 'north', 'west'],
+  ] as const)('still bends a belt on a board turned by %i degrees', (rotation, bent, feeding) => {
+    const [startBoard, gameBoard] = defaultMapLayout.boards;
+    const layout: MapLayoutData = {
+      ...defaultMapLayout,
+      boards: [
+        startBoard,
+        {
+          ...gameBoard,
+          rotation,
+          tiles: [
+            { x: 4, y: 4, conveyor: { direction: 'NORTH' } },
+            { x: 4, y: 3, conveyor: { direction: 'EAST' } },
+          ],
+        },
+      ],
+    };
+    render(<MapLayout layout={layout} />);
+
+    expect(screen.getByRole('img', { name: `Regular turning conveyor ${bent}` })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: `Regular conveyor ${feeding}` })).toBeInTheDocument();
+  });
+
   it('follows belts across the edge between two boards', () => {
     const [startBoard, gameBoard] = defaultMapLayout.boards;
     const layout: MapLayoutData = {
