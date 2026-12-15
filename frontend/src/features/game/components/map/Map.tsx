@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 /* Scrollable map regions need focus for native keyboard scrolling and pointer handlers for panning. */
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */
 import { useMapViewport } from '../../hooks/useMapViewport';
@@ -9,7 +10,7 @@ import { TileGrid } from './boards/TileGrid';
 import { TILE_PITCH, validateMapLayout } from '../../data/boardGeometry';
 import { gridBoard, layoutBoard } from '../../data/board3d';
 import { useWebGLSupport } from '../../hooks/useWebGLSupport';
-import { Component, lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AvatarId, Direction, TileData } from '../../types/Board';
 import type { CardType } from '../../types/CardType';
 import type { LaserBeamDto, ResolutionPhase } from '../../types/GameStateDto';
@@ -43,6 +44,7 @@ export interface MapRobot {
 }
 
 interface MapProps {
+  viewControlsTarget?: HTMLElement | null;
   layout?: MapLayoutData;
   width: number;
   height: number;
@@ -85,6 +87,24 @@ function withRobots(tiles: TileData[], robots: MapRobot[], currentPlayerId?: str
 /** The 3D board where the browser can draw it, otherwise the flat one. */
 export function Map(props: MapProps) {
   const webgl = useWebGLSupport();
+  const [view, setView] = useState<'2d' | '3d'>(() => {
+    try {
+      return localStorage.getItem('roborally.mapView') === '2d' ? '2d' : '3d';
+    } catch {
+      return '3d';
+    }
+  });
+  const [failed3D, setFailed3D] = useState(false);
+  const canRender3D = webgl && !failed3D;
+  const showing3D = view === '3d' && canRender3D;
+  const selectView = (next: '2d' | '3d') => {
+    setView(next);
+    try {
+      localStorage.setItem('roborally.mapView', next);
+    } catch {
+      // The view still works when browser storage is unavailable.
+    }
+  };
   const { layout, width, height, tiles, robots, currentPlayerId, phase, laserBeams, beamKey, nextCheckpoint, onShown, revealed } =
     props;
   const board = useMemo(() => {
@@ -99,29 +119,65 @@ export function Map(props: MapProps) {
       <Shown onShown={onShown} />
     </>
   );
-  if (!webgl) return flat;
-  if (!board)
+  if (showing3D && !board)
     return (
       <>
         <p role="alert">Map layout is invalid</p>
         <Shown onShown={onShown} />
       </>
     );
+  const controls = (
+    <div
+      className={cn(
+        'flex shrink-0 gap-1 rounded-xl bg-slate-950/90 p-1.5 ring-1 ring-white/10 shadow-lg',
+        !props.viewControlsTarget && 'absolute right-32 top-4 z-30',
+      )}
+      aria-label="Board view"
+    >
+      {(['2d', '3d'] as const).map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-label={`${option.toUpperCase()} view`}
+          aria-pressed={option === (showing3D ? '3d' : '2d')}
+          disabled={option === '3d' && !canRender3D}
+          title={option === '3d' && !canRender3D ? '3D is unavailable in this browser' : `Switch to ${option.toUpperCase()}`}
+          onClick={() => selectView(option)}
+          className={cn(
+            'h-9 min-w-11 rounded-lg px-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-hazard disabled:cursor-not-allowed disabled:opacity-40',
+            option === (showing3D ? '3d' : '2d')
+              ? 'bg-hazard text-slate-950'
+              : 'bg-slate-800 text-metal-light hover:bg-slate-700',
+          )}
+        >
+          {option.toUpperCase()}
+        </button>
+      ))}
+      {!canRender3D && <output className="sr-only">3D is unavailable. Showing the 2D board.</output>}
+    </div>
+  );
   return (
-    <Without3D fallback={flat}>
-      <Suspense>
-        <Board3D
-          board={board}
-          robots={robots.map((robot) => ({ ...robot, isCurrentPlayer: robot.playerId === currentPlayerId }))}
-          phase={phase}
-          laserBeams={laserBeams}
-          beamKey={beamKey}
-          nextCheckpoint={nextCheckpoint}
-          onShown={onShown}
-          revealed={revealed}
-        />
-      </Suspense>
-    </Without3D>
+    <>
+      {props.viewControlsTarget ? createPortal(controls, props.viewControlsTarget) : controls}
+      {showing3D && board ? (
+        <Without3D fallback={flat} onFailure={() => setFailed3D(true)}>
+          <Suspense>
+            <Board3D
+              board={board}
+              robots={robots.map((robot) => ({ ...robot, isCurrentPlayer: robot.playerId === currentPlayerId }))}
+              phase={phase}
+              laserBeams={laserBeams}
+              beamKey={beamKey}
+              nextCheckpoint={nextCheckpoint}
+              onShown={onShown}
+              revealed={revealed}
+            />
+          </Suspense>
+        </Without3D>
+      ) : (
+        flat
+      )}
+    </>
   );
 }
 
@@ -132,11 +188,15 @@ function Shown({ onShown }: { onShown?: () => void }) {
 }
 
 /** Falls back to the flat board if the browser refuses to start 3D drawing after all. */
-class Without3D extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+class Without3D extends Component<{ fallback: ReactNode; children: ReactNode; onFailure: () => void }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onFailure();
   }
 
   render() {

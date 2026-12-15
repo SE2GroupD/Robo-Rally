@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { roomStartBlockReason } from '../data/roomReadiness';
+import { hasMissingSelections, roomStartBlockReason } from '../data/roomReadiness';
 import {
   startRoom,
+  fetchRoom,
+  IncompleteSelectionsError,
   setRoomVisibility,
   setMaxPlayers,
   setDeckOptions,
@@ -20,6 +22,7 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
   const { room, runAction, setError } = session;
   const [setupError, setSetupError] = useState('');
   const [robotNameError, setRobotNameError] = useState('');
+  const [confirmingStart, setConfirmingStart] = useState(false);
   const isHost = room.playerId === room.hostPlayerId;
   const currentPlayer = room.players.find((player) => player.playerId === room.playerId);
   const selectedAvatarId = currentPlayer?.avatarId ?? null;
@@ -37,15 +40,37 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     .filter((player) => player.playerId !== room.playerId && player.avatarId !== null)
     .map((player) => player.avatarId as number);
   const startBlockReason = roomStartBlockReason(room.players);
+  const missingSelections = hasMissingSelections(room.players);
+  if (confirmingStart && (startBlockReason || !missingSelections || room.status !== 'WAITING')) {
+    setConfirmingStart(false);
+  }
   // Updates the current player in a preview of the room.
   const withMe = (current: JoinedRoom, change: Partial<JoinedRoom['players'][number]>) => ({
     ...current,
     players: current.players.map((player) => (player.playerId === current.playerId ? { ...player, ...change } : player)),
   });
-  const start = () => {
-    if (!isHost || startBlockReason) return;
+  const start = (confirmed = false) => {
+    if (!isHost || startBlockReason || room.status !== 'WAITING' || session.busy) return;
+    if (missingSelections && !confirmed) {
+      setConfirmingStart(true);
+      return;
+    }
+    setConfirmingStart(false);
     return runAction(
-      () => startRoom(room),
+      async () => {
+        try {
+          return await (confirmed ? startRoom(room, true) : startRoom(room));
+        } catch (cause) {
+          if (confirmed || !(cause instanceof IncompleteSelectionsError)) throw cause;
+          // A selection changed after the host saw a complete lobby.
+          const current = await fetchRoom(room, AbortSignal.timeout(10000));
+          if (current.status === 'WAITING' && !roomStartBlockReason(current.players)) {
+            if (hasMissingSelections(current.players)) setConfirmingStart(true);
+            else setError('The selections changed. Everyone is ready now. Select Start Battle again.');
+          }
+          return current;
+        }
+      },
       () => setError('Could not start. Please try again.'),
     );
   };
@@ -151,6 +176,9 @@ export function useRoomSetup(session: ReturnType<typeof useRoomSession>) {
     suggestRobotName,
     setupError,
     startBlockReason,
+    missingSelections,
+    confirmingStart,
+    cancelStart: () => setConfirmingStart(false),
     start,
     changeVisibility,
     changeMaxPlayers,

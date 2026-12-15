@@ -1,21 +1,17 @@
 import type { JoinedRoom } from '../api/roomApi';
 
-/** Why the host cannot start yet, or null when at least two pilots have joined and every pilot is ready. */
+/** Why the host cannot start yet, even with automatic selections. */
 export function roomStartBlockReason(players: JoinedRoom['players']): string | null {
   const seats = 2;
   if (players.length < seats) {
     const missing = seats - players.length;
     return `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'} to join (${players.length}/${seats} players).`;
   }
-  const unready = players.filter((player) => player.avatarId == null || player.startPosition == null);
-  if (!unready.length) return null;
-  const details = unready.map((player) => {
-    const missing: string[] = [];
-    if (player.avatarId == null) missing.push('a robot');
-    if (player.startPosition == null) missing.push('a start tile');
-    return `${player.playerName} to select ${missing.join(' and ')}`;
-  });
-  return `Waiting for ${details.join(', ')}.`;
+  return null;
+}
+
+export function hasMissingSelections(players: JoinedRoom['players']): boolean {
+  return players.some((player) => player.avatarId == null || player.startPosition == null);
 }
 
 /** What a guest still has to choose before they are ready, or null when they are. */

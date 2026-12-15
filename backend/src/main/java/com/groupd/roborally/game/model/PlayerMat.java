@@ -29,6 +29,8 @@ public class PlayerMat {
     private final List<Card> discardPile;
     private final List<Card> currentHand;
     private boolean lockedIn;
+    /** The round has finished on the server, but the player's client is still showing its activation. */
+    private boolean watchingActivation;
     private List<Card> lockedRegisters;
     /**
      * Registers whose card already left the mat this round (discarded early, or a
@@ -139,7 +141,7 @@ public class PlayerMat {
 
     /** Again repeats the previous register, so the first register has nothing for it to repeat. */
     public static void validateFirstRegister(List<Card> registers) {
-        if (registers.get(0) instanceof Again) {
+        if (registers.getFirst() instanceof Again) {
             throw new IllegalArgumentException("Again cannot be programmed in the first register.");
         }
     }
@@ -302,6 +304,7 @@ public class PlayerMat {
         lockedRegisters.clear();
         java.util.Arrays.fill(settledRegisters, false);
         lockedIn = false;
+        watchingActivation = true;
     }
 
     // Getters
@@ -335,6 +338,14 @@ public class PlayerMat {
 
     public boolean isLockedIn() {
         return lockedIn;
+    }
+
+    public boolean isWatchingActivation() {
+        return watchingActivation;
+    }
+
+    public void finishWatchingActivation() {
+        watchingActivation = false;
     }
 
     private PlayerMat(

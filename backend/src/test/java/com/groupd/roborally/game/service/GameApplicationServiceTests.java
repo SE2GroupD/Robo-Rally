@@ -486,11 +486,27 @@ class GameApplicationServiceTests {
         assertEquals(2, state.lastResolution().startingRobots().size());
 
         // Played and unplayed cards are all in the discard pile for the next deal.
+        games.finishActivation(gameId, "a", 2);
         PlayerHandResultResponse next = games.getPlayerHand(gameId, "a");
         assertFalse(next.isLockedIn());
         assertEquals(9, next.cards().size());
         assertEquals(11, next.discardPileCount());
         assertEquals(4, next.drawPileCount());
+    }
+
+    @Test
+    void verifyTheNextHandIsDealtOnlyOnceThePlayersActivationIsFinished() {
+        startedWith("a", "b");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
+
+        assertEquals(List.of(), games.getPlayerHand(gameId, "a").cards());
+        assertEquals(List.of(), games.getRecoverySnapshot(gameId, "a").hand().cards());
+        assertThrows(IllegalStateException.class, () -> games.finishActivation(gameId, "a", 1));
+
+        games.finishActivation(gameId, "a", 2);
+        assertEquals(9, games.getPlayerHand(gameId, "a").cards().size());
+        assertEquals(List.of(), games.getPlayerHand(gameId, "b").cards());
     }
 
     @Test

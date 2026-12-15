@@ -44,6 +44,14 @@ public class GameController {
                 .ok(GameStateMapper.mapToPlayerHandResponse(gameService.getPlayerHand(roomId, jwt.getSubject())));
     }
 
+    /** Reports that the caller's client has shown the round's activation; only then is their next hand dealt. */
+    @PostMapping("/{roomId}/activation/{round}/finished")
+    public ResponseEntity<Void> activationFinished(@PathVariable UUID roomId, @PathVariable int round,
+            @AuthenticationPrincipal Jwt jwt) {
+        gameService.finishActivation(roomId, jwt.getSubject(), round);
+        return ResponseEntity.noContent().build();
+    }
+
     /**
      * Locks in registers. The round resolves automatically when the last player
      * locks in.

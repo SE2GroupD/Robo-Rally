@@ -321,6 +321,27 @@ describe('public rooms', () => {
 });
 
 describe('room lifecycle', () => {
+  it('sends the automatic assignment flag only on a confirmed start', async () => {
+    const api = await loadApi();
+    for (const confirmed of [false, true]) {
+      reply(200, { ...room, status: 'STARTED' });
+      await api.startRoom(room, confirmed);
+      expect(lastCall().url).toBe('https://api.test/api/games/g1/start');
+      expect(lastCall().init.method).toBe('POST');
+      expect(JSON.parse(lastCall().init.body as string)).toEqual(
+        confirmed ? { playerId: 'p1', autoAssignMissing: true } : { playerId: 'p1' },
+      );
+    }
+  });
+
+  it('distinguishes a stale selection from other start conflicts', async () => {
+    const api = await loadApi();
+    reply(409, { code: 'INCOMPLETE_SELECTIONS' });
+    await expect(api.startRoom(room)).rejects.toBeInstanceOf(api.IncompleteSelectionsError);
+    reply(409, {});
+    await expect(api.startRoom(room)).rejects.toMatchObject({ status: 409, message: 'Room request failed.' });
+  });
+
   it('fetches, starts and leaves a room', async () => {
     const api = await loadApi();
     reply(200, room);

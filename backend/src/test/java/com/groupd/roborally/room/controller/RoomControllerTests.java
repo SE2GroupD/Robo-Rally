@@ -236,6 +236,30 @@ class RoomControllerTests {
         }
 
         @Test
+        void onlyAnExplicitConfirmationAllowsAssignmentsInAnIncompleteBattleRoom() throws Exception {
+                var room = service.createRoom("Host", hostId, false, 2);
+                service.joinRoom(room.roomCode(), "Guest", guestId);
+                currentMockSubject = hostId;
+                String start = "/api/games/" + room.gameId() + "/start";
+
+                mvc.perform(post(start))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.code").value("INCOMPLETE_SELECTIONS"));
+                mvc.perform(post(start).contentType(MediaType.APPLICATION_JSON).content("{\"playerId\":\"guest\"}"))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.code").value("INCOMPLETE_SELECTIONS"));
+                mvc.perform(post(start).contentType(MediaType.APPLICATION_JSON).content("{\"autoAssignMissing\":false}"))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.code").value("INCOMPLETE_SELECTIONS"));
+                mvc.perform(post(start).contentType(MediaType.APPLICATION_JSON).content("{broken"))
+                        .andExpect(status().isBadRequest());
+                mvc.perform(get("/api/games/" + room.gameId()))
+                        .andExpect(jsonPath("$.status").value("WAITING"))
+                        .andExpect(jsonPath("$.players[0].avatarId").isEmpty())
+                        .andExpect(jsonPath("$.players[1].startPosition").isEmpty());
+        }
+
+        @Test
         void joinsRoomAndReturnsGuestIdentity() throws Exception {
                 var room = service.createRoom("Host", hostId);
 
