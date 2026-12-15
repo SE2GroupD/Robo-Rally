@@ -46,8 +46,7 @@ export default defineConfig({
     {
       // The real Spring Boot backend, with the test classpath for the in-memory H2 database.
       name: "backend",
-      command:
-        "./mvnw -q spring-boot:run -Djacoco.skip=true -Dspring-boot.run.useTestClasspath=true",
+      command: `${process.platform === "win32" ? "mvnw.cmd" : "./mvnw"} -q spring-boot:run -Djacoco.skip=true -Dspring-boot.run.useTestClasspath=true`,
       cwd: "../backend",
       url: `${API_URL}`,
       timeout: 180_000,
@@ -59,6 +58,16 @@ export default defineConfig({
         AUTH_DB_PASSWORD: "",
         SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.h2.Driver",
         SPRING_DATASOURCE_GAME_URL: "jdbc:h2:mem:e2e-game",
+        // The game persistence unit expects its schema to exist before serving requests.
+        SPRING_DATASOURCE_GAME_CONNECTIONINITSQL: [
+          "custom-maps",
+          "finished-public-rooms",
+          "game-snapshot",
+          "history",
+          "profile",
+        ]
+          .map((name) => `RUNSCRIPT FROM 'classpath:db/schema-${name}.sql'`)
+          .join("; "),
         GAME_DB_USER: "sa",
         GAME_DB_PASSWORD: "",
         SPRING_DATASOURCE_GAME_DRIVER_CLASS_NAME: "org.h2.Driver",

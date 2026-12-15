@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.groupd.roborally.room.exception.PlayerKickedException;
+import com.groupd.roborally.room.exception.IncompleteSelectionsException;
 import com.groupd.roborally.room.exception.RoomFullException;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.model.KickReason;
@@ -26,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,6 +50,7 @@ public class DefaultRoomService implements RoomService {
     private final Map<UUID, Map<String, KickReason>> kickedByGame = new ConcurrentHashMap<>();
     private final SecureRandom random = new SecureRandom();
     private static final String CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final List<Integer> ROBOT_IDS = List.of(1, 2, 3, 4, 5, 6);
     // The six robots from the rulebook, one per seat, so a free default always exists.
     static final List<String> DEFAULT_ROBOT_NAMES = List.of("Hammer Bot", "Hulk x90", "Smash Bot", "Spin Bot", "Twonky", "Zoom Bot");
     static final int MAX_ROBOT_NAME_LENGTH = 20;
@@ -78,7 +81,7 @@ public class DefaultRoomService implements RoomService {
         try {
             var profile = profileService.getProfile(playerId);
             Integer favourite = profile == null ? null : profile.favouriteRobot();
-            if (favourite == null || favourite < 1 || favourite > 6) return null;
+            if (favourite == null || !ROBOT_IDS.contains(favourite)) return null;
             return players.stream().anyMatch(player -> favourite.equals(player.avatarId())) ? null : favourite;
         } catch (RuntimeException exception) {
             LOGGER.warn("Could not load a favourite robot for a room player", exception);
@@ -219,8 +222,8 @@ public class DefaultRoomService implements RoomService {
         });
     }
 
-    // Changed UUID to String for playerId
-    public GameRoom startRoom(UUID gameId, String playerId) {
+    @Override
+    public GameRoom startRoom(UUID gameId, String playerId, boolean autoAssignMissing) {
         return coordinator.execute(gameId, () -> {
             GameRoom room = getRoom(gameId, playerId);
             if (!room.hostPlayerId().equals(playerId)) {
@@ -245,12 +248,10 @@ public class DefaultRoomService implements RoomService {
                 if (room.players().size() < 2) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "At least 2 players are required to start the battle.");
                 }
-                boolean unready = room.players().stream()
-                        .anyMatch(player -> player.avatarId() == null || player.startPosition() == null);
-                if (unready) {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT, "All players must select a robot and a start position before starting.");
+                if (room.players().size() > room.maxPlayers()) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "The room exceeds its configured player limit.");
                 }
-                players = room.players();
+                players = completeBattleSelections(room.players(), getSpawnPositions(room), autoAssignMissing);
             }
 
             GameRoom started = new GameRoom(room.gameId(), room.roomCode(), room.hostPlayerId(), players,
@@ -259,6 +260,45 @@ public class DefaultRoomService implements RoomService {
             publishRoomUpdated(started);
             return started;
         });
+    }
+
+    private List<RoomPlayer> completeBattleSelections(List<RoomPlayer> players, List<Position> spawns,
+                                                       boolean autoAssignMissing) {
+        var availableRobots = new ArrayList<>(ROBOT_IDS);
+        var availableTiles = new ArrayList<>(spawns.stream().distinct().toList());
+        int missingRobots = 0;
+        int missingTiles = 0;
+        for (RoomPlayer player : players) {
+            if (player.avatarId() == null) {
+                missingRobots++;
+            } else if (!availableRobots.remove(player.avatarId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "A selected robot is invalid or already taken.");
+            }
+            if (player.startPosition() == null) {
+                missingTiles++;
+            } else if (!availableTiles.remove(player.startPosition())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "A selected start tile is invalid or already taken.");
+            }
+        }
+        if (missingRobots == 0 && missingTiles == 0) {
+            return players;
+        }
+        if (missingRobots > availableRobots.size() || missingTiles > availableTiles.size()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Too few robots or start tiles for the players in this room.");
+        }
+        if (!autoAssignMissing) {
+            throw new IncompleteSelectionsException();
+        }
+
+        Collections.shuffle(availableRobots, random);
+        Collections.shuffle(availableTiles, random);
+        var completed = new ArrayList<RoomPlayer>(players.size());
+        for (RoomPlayer player : players) {
+            var robot = player.avatarId() == null ? availableRobots.removeLast() : player.avatarId();
+            var tile = player.startPosition() == null ? availableTiles.removeLast() : player.startPosition();
+            completed.add(new RoomPlayer(player.playerId(), player.playerName(), robot, tile, player.robotName()));
+        }
+        return completed;
     }
 
     // Changed UUID to String for playerId
@@ -371,7 +411,7 @@ public class DefaultRoomService implements RoomService {
 
     public GameRoom selectRobot(UUID gameId, String playerId, int avatarId) {
         return coordinator.execute(gameId, () -> {
-            if (avatarId < 1 || avatarId > 6) {
+            if (!ROBOT_IDS.contains(avatarId)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Avatar must be between 1 and 6.");
             }
             GameRoom room = getRoom(gameId, playerId);

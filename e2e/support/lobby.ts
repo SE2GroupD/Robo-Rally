@@ -30,7 +30,7 @@ export async function joinBattleRoom(guest: Pilot, roomCode: string) {
   await test.step("guest joins with the room code", async () => {
     await guest.page.getByRole("button", { name: "Join Battle" }).click();
     await guest.page.getByLabel("Room code").fill(roomCode);
-    await guest.page.getByRole("button", { name: "Join Room" }).click();
+    await guest.page.getByRole("button", { name: "Join Private Room" }).click();
     await expect(guest.page.getByText(roomCode)).toBeVisible();
     await expect(
       guest.page.getByText("Please choose a robot and a start tile."),
@@ -52,6 +52,13 @@ export async function chooseRobotAndStartTile(page: Page, robot: number) {
 
 export async function startBattle(host: Pilot, guest: Pilot) {
   await test.step("host starts the battle and both pilots enter the game", async () => {
+    // Start is enabled even before the guest's last selection reaches the host.
+    await expect(
+      host.page
+        .getByRole("listitem")
+        .filter({ hasText: guest.name })
+        .getByText("Ready", { exact: true }),
+    ).toBeVisible();
     const start = host.page.getByRole("button", { name: "Start Battle" });
     await expect(start).toBeEnabled();
     await start.click();
