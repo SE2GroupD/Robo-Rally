@@ -77,3 +77,16 @@ it('shows that the choice timer is paused and disables actions while a pause vot
   expect(screen.queryByText('Preparing your choice…')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Turn Left' })).toBeDisabled();
 });
+
+it('sends the active deadline and round with the selected action', async () => {
+  vi.mocked(submitChoice).mockResolvedValue();
+  const deadline = '2026-01-01T00:00:15Z';
+  const onSettled = vi.fn();
+  render(<RoutineChoice roomId="game-1" choice={{ ...choice, deadline }} expectedRound={2} onSettled={onSettled} />);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Turn Right' }));
+
+  expect(submitChoice).toHaveBeenCalledOnce();
+  expect(submitChoice).toHaveBeenCalledWith('game-1', 'TURN_RIGHT', 2, deadline);
+  expect(onSettled).toHaveBeenCalledOnce();
+});

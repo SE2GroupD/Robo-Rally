@@ -68,3 +68,18 @@ it('does not show a programming countdown while the replay is still finishing', 
   );
   expect(screen.queryByLabelText('30 seconds remaining')).not.toBeInTheDocument();
 });
+
+it('does not repeat the countdown sound while the displayed second stays the same', () => {
+  vi.setSystemTime(new Date('2026-01-01T00:00:10Z'));
+  render(<ChoiceTimer state={state} />);
+  expect(screen.getByLabelText('5 seconds remaining')).toBeInTheDocument();
+  expect(playSound).toHaveBeenCalledTimes(1);
+
+  act(() => vi.advanceTimersByTime(800));
+  expect(screen.getByLabelText('5 seconds remaining')).toBeInTheDocument();
+  expect(playSound).toHaveBeenCalledTimes(1);
+
+  act(() => vi.advanceTimersByTime(200));
+  expect(screen.getByLabelText('4 seconds remaining')).toBeInTheDocument();
+  expect(playSound).toHaveBeenCalledTimes(2);
+});

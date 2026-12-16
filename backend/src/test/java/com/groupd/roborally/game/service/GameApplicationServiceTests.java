@@ -289,6 +289,53 @@ class GameApplicationServiceTests {
     }
 
     @Test
+    void staleChoiceDeadlineDoesNotSubmitAnAction() {
+        beginInteractiveChoice();
+        var session = sessionRepository.find(gameId);
+        games.startChoiceTimer(gameId, "a", session.getChoicePresentationId());
+        var deadline = session.getChoiceDeadline();
+        assertThrows(IllegalStateException.class, () -> games.chooseAction(
+                gameId, "a", CardType.TURN_RIGHT, 1, deadline.expiresAt().minusSeconds(1)));
+        assertEquals(deadline, session.getChoiceDeadline());
+        assertFalse(games.getGameState(gameId, "a").pendingChoices().isEmpty());
+    }
+
+    @Test
+    void earlyTimerCallbacksLeaveProgrammingAndChoiceOpen() {
+        beginInteractiveChoice();
+        var session = sessionRepository.find(gameId);
+        var round = session.getActiveRound();
+        games.startChoiceTimer(gameId, "a", session.getChoicePresentationId());
+        var deadline = session.getChoiceDeadline();
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireChoice", gameId, session, round, deadline);
+        assertEquals(deadline, session.getChoiceDeadline());
+        assertFalse(games.getGameState(gameId, "a").pendingChoices().isEmpty());
+    }
+
+    @Test
+    void earlyProgrammingTimerCallbackDoesNotCompleteUnsubmittedPrograms() {
+        startedWith("a", "b");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        var session = sessionRepository.find(gameId);
+        var deadline = session.getProgrammingDeadline();
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireProgramming", gameId, session, 1, deadline);
+        assertEquals(deadline, session.getProgrammingDeadline());
+        assertFalse(session.getPlayerMat("b").isLockedIn());
+    }
+
+    @Test
+    void choiceFallbackWaitsWhileAPauseVoteIsOpen() {
+        beginInteractiveChoice();
+        var session = sessionRepository.find(gameId);
+        var id = session.getChoicePresentationId();
+        session.requestPause("a", List.of(), java.time.Instant.now());
+        assertTrue(session.isPauseVoteOpen());
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "fallbackChoiceTimer", gameId, session, id);
+        assertNull(session.getChoiceDeadline());
+        assertEquals(id, session.getChoicePresentationId());
+    }
+
+    @Test
     void expiredChoicePicksFirstOptionAndRejectsLateSubmission() {
         beginInteractiveChoice();
         GameSession session = sessionRepository.find(gameId);

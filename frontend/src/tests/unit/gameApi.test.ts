@@ -190,3 +190,15 @@ describe('game requests', () => {
     await expect(api.resumeGameEarly('g1')).rejects.toThrow('Failed to resume game early');
   });
 });
+
+it('starts the presented choice timer with authentication and reports a rejected request', async () => {
+  const api = await loadApi('https://api.test/api');
+  reply(204);
+  await api.startChoiceTimer('room /1', 'choice /1');
+  expect(lastCall().url).toBe('https://api.test/api/game/room%20%2F1/choice/choice%20%2F1/ready');
+  expect(lastCall().init).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer jwt' } });
+  expect(lastCall().init.signal).toBeInstanceOf(AbortSignal);
+
+  reply(409);
+  await expect(api.startChoiceTimer('room-1', 'choice-1')).rejects.toThrow('Could not start the choice timer');
+});
