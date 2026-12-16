@@ -181,6 +181,62 @@ describe('active game', () => {
     expect(startChoiceTimer).toHaveBeenCalledWith('game-1', 'choice-5');
   });
 
+  it('retries the presented choice timer after a temporary network failure', async () => {
+    vi.useFakeTimers();
+    vi.mocked(startChoiceTimer).mockResolvedValue(undefined);
+    const room = { ...host, status: 'STARTED' as const };
+    vi.mocked(fetchRoom).mockResolvedValue(room);
+    render(<GamePage room={room} isStarting={false} error="" onRetry={vi.fn()} onBack={vi.fn()} />);
+    await act(async () => {});
+    const previous = { playerId: 'host-1', x: 0, y: 0, direction: 'NORTH' as const };
+    const waiting = {
+      ...boardState,
+      revision: 2,
+      readyPlayers: {},
+      robots: [previous],
+      lastResolution: {
+        round: 1,
+        startingRobots: [previous],
+        steps: Array.from({ length: 4 }, (_, index) => ({
+          registerNumber: index + 1,
+          phases: [{ phase: 'CARD' as const, robots: [{ ...previous, card: 'MOVE_1' as const }] }],
+        })),
+      },
+      pendingChoices: [
+        {
+          playerId: 'host-1',
+          registerNumber: 5,
+          card: 'WEASEL_ROUTINE' as const,
+          options: ['TURN_LEFT' as const],
+          kind: 'CARD' as const,
+          presentationId: 'choice-5',
+          deadline: null,
+        },
+      ],
+    };
+    vi.mocked(fetchBoardState).mockResolvedValue(waiting);
+    vi.mocked(startChoiceTimer)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(async () => {
+        vi.mocked(fetchBoardState).mockResolvedValue({
+          ...waiting,
+          pendingChoices: [{ ...waiting.pendingChoices[0], deadline: '2026-01-01T00:00:15Z' }],
+        });
+      });
+    await act(async () => roomSocket.announceGameUpdate(waiting));
+    expect(startChoiceTimer).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Choose your turn' })).not.toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(startChoiceTimer).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(startChoiceTimer).toHaveBeenCalledTimes(2);
+    expect(startChoiceTimer).toHaveBeenLastCalledWith('game-1', 'choice-5');
+  });
+
   it('asks only the player the round is waiting on to choose their Weasel Routine turn', async () => {
     const guest = { playerId: 'guest', playerName: 'Friend', avatarId: null };
     const room = { ...host, status: 'STARTED' as const, players: [...host.players, guest] };

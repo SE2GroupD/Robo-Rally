@@ -40,3 +40,21 @@ describe('board view', () => {
     expect(localStorage.getItem('roborally.mapView')).toBe('3d');
   });
 });
+
+it('keeps the board usable when browser storage cannot be read or written', async () => {
+  const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('Storage unavailable');
+  });
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('Storage unavailable');
+  });
+  try {
+    render(<Map {...props} />);
+    expect(await screen.findByText('3D board')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '2D view' }));
+    expect(screen.getByRole('region', { name: 'Game map' })).toBeInTheDocument();
+  } finally {
+    getItem.mockRestore();
+    setItem.mockRestore();
+  }
+});
