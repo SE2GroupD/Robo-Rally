@@ -232,15 +232,19 @@ class GameApplicationServiceTests {
     }
 
     private void beginInteractiveChoice() {
+        beginInteractiveChoice(CardType.WEASEL_ROUTINE);
+    }
+
+    private void beginInteractiveChoice(CardType routine) {
         startedWith("a", "b");
         games.getPlayerHand(gameId, "a");
         var mat = sessionRepository.find(gameId).getPlayerMat("a");
         mat.getCurrentHand().clear();
         mat.getCurrentHand().addAll(com.groupd.roborally.game.model.Card.allOf(List.of(
-                CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_LEFT,
+                routine, CardType.TURN_LEFT, CardType.TURN_LEFT,
                 CardType.TURN_RIGHT, CardType.TURN_RIGHT)));
         games.submitPlayerRegisters(gameId, "a", new ProgramSubmission(List.of(
-                CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_LEFT,
+                routine, CardType.TURN_LEFT, CardType.TURN_LEFT,
                 CardType.TURN_RIGHT, CardType.TURN_RIGHT)));
         games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
     }
@@ -352,6 +356,23 @@ class GameApplicationServiceTests {
         assertTrue(games.getGameState(gameId, "b").pendingChoices().isEmpty());
         assertThrows(IllegalStateException.class,
                 () -> games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, deadline.expiresAt()));
+    }
+
+    @Test
+    void expiredSandboxChoiceSelectsMoveOneAndReportsItToOtherPlayers() {
+        beginInteractiveChoice(CardType.SANDBOX_ROUTINE);
+        GameSession session = sessionRepository.find(gameId);
+        var round = session.getActiveRound();
+        var deadline = new com.groupd.roborally.game.model.InteractiveChoiceDeadline(
+                "a", round.getNextRegister(), java.time.Instant.now().minusSeconds(1));
+        session.setChoiceDeadline(deadline);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireChoice", gameId, session, round, deadline);
+        var state = games.getGameState(gameId, "b");
+        assertEquals("a", state.timedOutChoicePlayerId());
+        assertEquals(CardType.MOVE_1, state.timedOutChoiceCard());
+        assertTrue(state.pendingChoices().isEmpty());
+        assertThrows(IllegalStateException.class,
+                () -> games.chooseAction(gameId, "a", CardType.MOVE_2, 1, deadline.expiresAt()));
     }
 
     @Test
