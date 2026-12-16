@@ -35,7 +35,11 @@ public interface RoomService {
 
     GameRoom getRoom(UUID gameId, String playerId);
 
-    GameRoom startRoom(UUID gameId, String playerId);
+    default GameRoom startRoom(UUID gameId, String playerId) {
+        return startRoom(gameId, playerId, false);
+    }
+
+    GameRoom startRoom(UUID gameId, String playerId, boolean autoAssignMissing);
 
     void leaveRoom(UUID gameId, String playerId);
 

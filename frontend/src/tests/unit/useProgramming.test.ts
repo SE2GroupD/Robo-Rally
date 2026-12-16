@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type * as GameApi from '../../features/game/api/gameApi';
-import { fetchPlayerHand, saveProgramDraft, submitProgramRegister } from '../../features/game/api/gameApi';
+import { fetchPlayerHand, finishActivation, saveProgramDraft, submitProgramRegister } from '../../features/game/api/gameApi';
 import { useProgramming } from '../../features/game/hooks/useProgramming';
 import type { PlayerHandDto } from '../../features/game/types/PlayerHandDto';
 import type { RecoveredHand } from '../../features/game/types/GameRecoveryResponse';
@@ -8,6 +8,7 @@ import type { RecoveredHand } from '../../features/game/types/GameRecoveryRespon
 vi.mock('../../features/game/api/gameApi', async (original) => ({
   ...(await original<typeof GameApi>()),
   fetchPlayerHand: vi.fn(),
+  finishActivation: vi.fn(),
   saveProgramDraft: vi.fn(),
   submitProgramRegister: vi.fn(),
 }));
@@ -36,6 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(fetchPlayerHand).mockResolvedValue(hand);
   vi.mocked(saveProgramDraft).mockResolvedValue(undefined);
+  vi.mocked(finishActivation).mockResolvedValue(undefined);
 });
 
 it('loads the hand and pile sizes for the round', async () => {
@@ -134,6 +136,35 @@ it('moves to an empty register and swaps complete card identities without touchi
   expect(result.current.hand[0]).toBe('MOVE_1');
   act(() => result.current.returnCardToHand(4));
   expect(result.current.hand).toEqual(cards);
+});
+
+it('places an Again in the first register that can hold it', async () => {
+  const { result } = await dealt();
+  pick(result, 8);
+  expect(result.current.registers).toEqual([null, 'AGAIN', null, null, null]);
+  expect(result.current.hand[8]).toBeNull();
+});
+
+it('refuses to replace the first register with an Again', async () => {
+  const { result } = await dealt();
+  pick(result, 0);
+  act(() => result.current.placeCardInRegister(8, 0));
+  expect(result.current.registers).toEqual(['MOVE_1', null, null, null, null]);
+  expect(result.current.hand[0]).toBeNull();
+  expect(result.current.hand[8]).toBe('AGAIN');
+});
+
+it('refuses to move or swap an Again into the first register', async () => {
+  const { result } = await dealt();
+  pick(result, 8, 0);
+  expect(result.current.registers).toEqual(['MOVE_1', 'AGAIN', null, null, null]);
+
+  act(() => result.current.moveRegisterCard(1, 0));
+  expect(result.current.registers).toEqual(['MOVE_1', 'AGAIN', null, null, null]);
+
+  act(() => result.current.moveRegisterCard(0, 2));
+  act(() => result.current.moveRegisterCard(1, 0));
+  expect(result.current.registers).toEqual([null, 'AGAIN', 'MOVE_1', null, null]);
 });
 
 it('ignores invalid register moves', async () => {
@@ -243,6 +274,19 @@ it('logs a failed hand request, but not one for a round that already ended', asy
   await act(async () => resolveStale(hand));
   expect(error).toHaveBeenCalledTimes(1);
   expect(result.current.hand.every((card) => card === null)).toBe(true);
+});
+
+it('asks for the hand to be dealt once the activation has been shown, then refreshes', async () => {
+  const onSettled = vi.fn();
+  renderHook(() => useProgramming('g1', 2, { round: 2, hand: { ...hand, cards: [] } }, true, onSettled));
+  await waitFor(() => expect(onSettled).toHaveBeenCalledOnce());
+  expect(finishActivation).toHaveBeenCalledWith('g1', 2);
+});
+
+it('does not ask for a hand that is already dealt or locked in', async () => {
+  renderHook(() => useProgramming('g1', 1, { round: 1, hand }));
+  renderHook(() => useProgramming('g1', 1, { round: 1, hand: { ...hand, cards: [], isLockedIn: true } }));
+  expect(finishActivation).not.toHaveBeenCalled();
 });
 
 it('uses a recovered private hand without refetching and preserves a draft across identical snapshots', async () => {

@@ -9,6 +9,7 @@ vi.mock('../../features/game/components/map/board-3d/BoardScene', () => ({
   BoardScene: ({ robots, interactive }: { robots: SceneRobot[]; interactive: boolean }) => (
     <output data-testid="scene" data-interactive={String(interactive)}>
       {robots[0].x}
+      <span data-testid="positions">{robots.map((robot) => `${robot.x},${robot.y}`).join('|')}</span>
     </output>
   ),
 }));
@@ -26,10 +27,14 @@ afterEach(() => {
 
 it('moves the robots through the decorative scene', () => {
   render(<MenuAttractScene />);
-  expect(screen.getByTestId('scene')).toHaveTextContent('1');
+  expect(screen.getByTestId('positions')).toHaveTextContent('1,2|6,2|2,5');
   expect(screen.getByTestId('scene')).toHaveAttribute('data-interactive', 'false');
-  act(() => vi.advanceTimersByTime(1600));
-  expect(screen.getByTestId('scene')).toHaveTextContent('2');
+  act(() => vi.advanceTimersByTime(1200));
+  expect(screen.getByTestId('positions')).toHaveTextContent('2,2|6,2|2,5');
+  act(() => vi.advanceTimersByTime(1200));
+  expect(screen.getByTestId('positions')).toHaveTextContent('2,2|6,3|2,5');
+  act(() => vi.advanceTimersByTime(1200));
+  expect(screen.getByTestId('positions')).toHaveTextContent('2,2|6,3|3,5');
 });
 
 it('uses the static background for reduced motion', () => {

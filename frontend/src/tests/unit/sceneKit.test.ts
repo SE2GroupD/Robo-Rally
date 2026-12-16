@@ -30,6 +30,23 @@ describe('sceneKit textures', () => {
     expect(kit.steelTexture()).toBe(kit.steelTexture());
   });
 
+  it('makes one material for each shape of turning belt and lists them by speed', async () => {
+    stubCanvas2d();
+    const kit = await freshKit();
+    const left = { back: false, left: true, right: false };
+    const right = { back: false, left: false, right: true };
+
+    const regular = kit.beltShapeMaterial(false, left);
+    expect(kit.beltShapeMaterial(false, left)).toBe(regular);
+    expect(kit.beltShapeMaterial(false, right)).not.toBe(regular);
+    expect(kit.beltShapeMaterial(true, left)).not.toBe(regular);
+    expect(regular.map).not.toBeNull();
+    expect(regular.transparent).toBe(true);
+
+    expect(kit.shapedBeltMaterials(false)).toHaveLength(2);
+    expect(kit.shapedBeltMaterials(true)).toHaveLength(1);
+  });
+
   it('leaves surfaces plain without a 2D canvas', async () => {
     stubCanvas2d(null);
     const kit = await freshKit();

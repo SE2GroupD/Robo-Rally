@@ -12,7 +12,6 @@ import com.groupd.roborally.room.service.PublicRoomService;
 import com.groupd.roborally.game.service.engine.GameEngine;
 import com.groupd.roborally.game.model.GameMap;
 import com.groupd.roborally.game.model.GameSession;
-import com.groupd.roborally.game.model.PlayerMat;
 import com.groupd.roborally.game.model.Card;
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.model.Direction;
@@ -349,14 +348,27 @@ public class GameApplicationService implements GameService {
     public PlayerHandResultResponse getPlayerHand(UUID gameId, String playerId) {
         return coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
-            boolean needsHand = !session.getPlayerMat(playerId).isLockedIn()
+            boolean withheld = !session.isOver() && session.getPlayerMat(playerId).isWatchingActivation();
+            boolean needsHand = !withheld && !session.getPlayerMat(playerId).isLockedIn()
                     && session.getPlayerMat(playerId).getCurrentHand().isEmpty();
-            var hand = gameEngine.dealHand(session, playerId);
+            var hand = withheld ? List.<Card>of() : gameEngine.dealHand(session, playerId);
             if (needsHand) {
                 saveDealtHandSnapshot(gameId, session);
                 publishChangedState(gameId, session);
             }
             return GameSnapshotFactory.createPlayerHandResult(playerId, session.getPlayerMat(playerId), hand, session);
+        });
+    }
+
+    @Override
+    public void finishActivation(UUID gameId, String playerId, int round) {
+        coordinator.execute(gameId, () -> {
+            GameSession session = getOrCreateSession(gameId, playerId);
+            requireCurrentRound(session, round);
+            session.getPlayerMat(playerId).finishWatchingActivation();
+            if (session.applyPendingPause(disconnectedPlayers(gameId), Instant.now())) {
+                publishChangedState(gameId, session);
+            }
         });
     }
 
@@ -406,7 +418,8 @@ public class GameApplicationService implements GameService {
         return coordinator.execute(gameId, () -> {
             GameSession session = getOrCreateSession(gameId, playerId);
             var playerMat = session.getPlayerMat(playerId);
-            if (!session.isOver() && !playerMat.isLockedIn() && playerMat.getCurrentHand().isEmpty()) {
+            if (!session.isOver() && !playerMat.isLockedIn() && !playerMat.isWatchingActivation()
+                    && playerMat.getCurrentHand().isEmpty()) {
                 gameEngine.dealHand(session, playerId);
                 saveDealtHandSnapshot(gameId, session);
                 publishChangedState(gameId, session);
@@ -420,6 +433,8 @@ public class GameApplicationService implements GameService {
     }
 
     private void publishChangedState(UUID gameId, GameSession session) {
+        List<String> disconnected = disconnectedPlayers(gameId);
+        session.applyPendingPause(disconnected, Instant.now());
         updateChoiceDeadline(gameId, session);
         session.advanceRevision();
 
@@ -458,12 +473,15 @@ public class GameApplicationService implements GameService {
                 }
             }
         }
-        var snapshot = GameSnapshotFactory.createGameStateResult(gameId, session, disconnectedPlayers(gameId));
+        var snapshot = GameSnapshotFactory.createGameStateResult(gameId, session, disconnected);
         coordinator.publishAfterSuccess(() -> eventPublisher.publishGameState(snapshot));
     }
 
     private void requireProgrammingOpen(GameSession session) {
         requireNotPaused(session);
+        if (session.isPausePending()) {
+            throw new IllegalStateException("Programming will open after the scheduled pause.");
+        }
         Instant deadline = session.getProgrammingDeadline();
         if (deadline != null && !Instant.now().isBefore(deadline)) {
             throw new IllegalStateException("Programming time has expired.");

@@ -21,14 +21,24 @@ function recordSocketFrames(frames: string[]) {
 }
 
 const readyEventFor = (frames: string[], pilot: Pilot) =>
-  frames.find(
-    (frame) =>
-      frame.includes("/ready-status") &&
-      frame.includes(pilot.id) &&
-      frame.includes('\\"isReady\\":true'),
-  );
+  frames.some((frame) => {
+    try {
+      const messages: string[] = frame.startsWith("a[")
+        ? JSON.parse(frame.slice(1))
+        : [frame];
+      return messages.some((message) => {
+        if (!message.includes("/state-update")) return false;
+        const body = message.split("\n\n")[1]?.replace(/\0$/, "");
+        return body
+          ? JSON.parse(body).readyPlayers?.[pilot.id] === true
+          : false;
+      });
+    } catch {
+      return false;
+    }
+  });
 
-test("each pilot is told over WebSocket when the other one locks in", async ({
+test("a pilot sees the other player lock in and both advance after the final submission", async ({
   browser,
 }) => {
   const hostFrames: string[] = [];
@@ -67,13 +77,19 @@ test("each pilot is told over WebSocket when the other one locks in", async ({
     await expect(
       guest.page
         .getByRole("complementary", { name: "Race standings" })
-        .getByRole("button", { name: /^Hammer Bot \(Swift Host\), .*Ready$/ }),
+        .getByRole("button", {
+          name: /^Hammer Bot \(Swift Host\), .*submitted$/,
+        }),
     ).toBeVisible();
   });
 
-  await test.step("the guest locks in and the host is told live", async () => {
+  await test.step("the final submission advances both pilots to the next round", async () => {
     await programAndLockIn(guest.page);
-    await expect.poll(() => readyEventFor(hostFrames, guest)).toBeTruthy();
+    for (const pilot of [host, guest]) {
+      await expect(
+        pilot.page.getByRole("banner").getByText("Round 2"),
+      ).toBeVisible({ timeout: 60_000 });
+    }
   });
 
   await host.context.close();

@@ -13,7 +13,7 @@ interface GamePausePanelProps {
   currentPlayerId: string;
   isHost: boolean;
   requestingPause: boolean;
-  /** True once a passed pause vote takes hold (after any currently acting robot finishes its action). */
+  /** True once the approved pause takes effect and local activation playback has finished. */
   isGamePaused: boolean;
   onRequestPause: (resumeAtEpochMs: number) => void;
   onCancelRequest: () => void;
@@ -290,6 +290,12 @@ export function GamePausePanel({
         </section>
       )}
 
+      {pauseState?.status === 'PENDING_ACTIVATION' && (
+        <output className="relative z-30 mx-6 mt-2 block rounded-xl bg-slate-900/90 px-4 py-2 text-sm text-hazard ring-1 ring-hazard/50">
+          Pause approved. The game will pause after activation finishes.
+        </output>
+      )}
+
       {pauseState?.status === 'FAILED' && (
         <output
           aria-label="Pause vote result"
@@ -336,7 +342,7 @@ export function GamePausePanel({
               {formatPauseCountdown(pauseSecondsLeft)}
             </output>
             <p id="game-paused-description" className="m-0 text-xs text-text-muted">
-              Timers and activation are paused. If fewer than 2 players rejoin on time, the match is deleted.
+              Game timers are paused. If fewer than 2 players rejoin on time, the match is deleted.
             </p>
             {pausedChoice && (
               <p className="m-0 rounded-lg bg-cyan-400/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-400/30">

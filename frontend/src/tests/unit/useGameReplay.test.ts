@@ -70,6 +70,21 @@ it('replays card movement tile by tile, then the belt phase, then settles on the
   expect(result.current.programmingRound).toBe(2);
 });
 
+it('counts as replaying from the first render in which an unplayed resolution arrives', () => {
+  const rounds: (number | null)[] = [];
+  const { rerender } = renderHook(
+    ({ s }) => {
+      const replay = useGameReplay(s);
+      rounds.push(replay.programmingRound);
+      return replay;
+    },
+    { initialProps: { s: before } },
+  );
+  rounds.length = 0;
+  rerender({ s: after });
+  expect(rounds[0]).toBeNull();
+});
+
 it('does not replay a resolution that was already there on first load', () => {
   const { result } = renderHook(() => useGameReplay(after));
   expect(result.current.isReplaying).toBe(false);
@@ -93,6 +108,35 @@ it('does not start a past animation when the next programming timer is already r
   expect(result.current.isReplaying).toBe(false);
   expect(result.current.programmingRound).toBe(2);
   expect(result.current.robots).toEqual(after.robots);
+});
+
+it('does not rewind robots when the authoritative resolution position is already visible', async () => {
+  const finalRobot = { ...start, x: 3 };
+  const delayedResolution: TurnResolutionDto = {
+    round: 1,
+    startingRobots: [start],
+    steps: [
+      {
+        registerNumber: 1,
+        phases: [{ phase: 'CARD', robots: [{ ...finalRobot, card: 'MOVE_2' }] }],
+      },
+    ],
+  };
+  const alreadySettled = { ...before, robots: [finalRobot] };
+  const withDelayedReplay = {
+    ...alreadySettled,
+    round: 2,
+    lastResolution: delayedResolution,
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), {
+    initialProps: { s: alreadySettled },
+  });
+
+  rerender({ s: withDelayedReplay });
+
+  expect(result.current.robots).toEqual([finalRobot]);
+  await tick();
+  expect(result.current.robots).toEqual([finalRobot]);
 });
 
 it('stops animating quietly when the game view closes mid-replay', async () => {
@@ -516,54 +560,30 @@ it('shows the card an Again played instead of repeating a Trojan Horse', async (
   expect(result.current.playback).toMatchObject({ cards: { A: 'AGAIN' }, replacements: { A: 'MOVE_2' } });
 });
 
-it('finishes the currently acting robot action before pausing activation, then continues on resume', async () => {
+it('plays every activation phase after a pause has been approved', async () => {
   const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
 
   rerender({ s: after });
   await tick();
   expect(result.current.robots[0]).toMatchObject({ x: 2, y: 1 }); // step 1 of MOVE_2
 
-  // Pause vote passes while MOVE_2 is halfway through its action:
-  const pausedAfter: BoardStateDto = {
-    ...after,
-    pauseState: {
-      round: 1,
-      requestedByPlayerId: 'A',
-      status: 'PASSED',
-      votes: { A: true },
-      pauseEndsAtEpochMs: Date.now() + 120_000,
-      resumeReadyPlayerIds: [],
-      pausedInCurrentRound: true,
-    },
-  };
-  rerender({ s: pausedAfter });
-  expect(result.current.isReplayPaused).toBe(false);
-
-  // Robot finishes the rest of its MOVE_2 action to (3, 1), then pauses before the BELT phase:
-  await tick();
-  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1 });
-  await tick();
-  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1, direction: 'EAST' });
-  expect(result.current.isReplayPaused).toBe(true);
-  expect(result.current.isReplaying).toBe(true);
-
-  // While paused, activation does not continue to the BELT phase:
-  await advance(1000);
-  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1, direction: 'EAST' });
-  expect(result.current.isReplayPaused).toBe(true);
-
-  // Resume game -> BELT phase executes and replay finishes:
   rerender({
     s: {
       ...after,
       pauseState: {
-        ...pausedAfter.pauseState!,
-        status: 'RESUMED',
+        round: 1,
+        requestedByPlayerId: 'A',
+        status: 'PENDING_ACTIVATION',
+        votes: { A: true },
+        resumeReadyPlayerIds: [],
+        pausedInCurrentRound: false,
       },
     },
   });
-  await advance(100);
-  expect(result.current.isReplayPaused).toBe(false);
+
+  await tick();
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1 });
+  await tick();
   expect(result.current.robots[0]).toMatchObject({ x: 3, y: 2, direction: 'SOUTH' });
   await tick();
   expect(result.current.isReplaying).toBe(false);

@@ -56,7 +56,6 @@ export function MainMenuPage({
   backgroundScene,
 }: MainMenuPageProps) {
   const hasOngoingList = Boolean(ongoingGames && ongoingGames.length > 0 && onRejoinGameById);
-  const hasAnyRejoin = hasOngoingList || Boolean(onRejoinGame);
   return (
     <MenuScreen
       img={roboRallyImage}
@@ -111,53 +110,126 @@ export function MainMenuPage({
           )
         )}
 
-        <p className="mb-0 mt-2 text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">Choose your next run</p>
-        <Button
-          className="w-full rounded-xl border-amber-300 bg-amber-400 px-5 py-4 text-left text-slate-950 shadow-[0_10px_28px_rgba(245,158,11,0.18)] hover:bg-amber-300"
-          onClick={onStartGame}
-          size="large"
-          variant={hasAnyRejoin ? 'secondary' : 'primary'}
-        >
-          <span className="flex items-center justify-between gap-3">
-            <span>Start Training Run</span>
-            <span className="text-xl" aria-hidden="true">
-              ↗
-            </span>
+        <div className="mt-1 flex items-center justify-between">
+          <p className="m-0 text-[10px] font-black uppercase tracking-[0.24em] text-cyan-300/80">Multiplayer</p>
+          <span aria-hidden="true" className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+            Choose your mission
           </span>
-        </Button>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <Button
-            className="rounded-xl border-white/15 bg-white/[0.04] py-4 text-slate-100 shadow-none hover:border-cyan-300/60 hover:bg-cyan-300/10"
+            aria-label="Host Battle"
+            className="group relative min-h-32 overflow-hidden rounded-xl border-amber-300/80 bg-linear-to-br from-amber-300 to-amber-500 p-4 text-left text-slate-950 shadow-[0_8px_24px_rgba(245,158,11,0.2)] transition-transform hover:-translate-y-0.5 hover:from-amber-200 hover:to-amber-400 motion-reduce:transform-none"
             onClick={onHostBattle}
-            size="large"
-            variant="secondary"
           >
-            Host Battle
+            <span className="flex h-full flex-col items-start justify-between gap-5">
+              <span
+                aria-hidden="true"
+                className="grid h-9 w-9 place-items-center rounded-lg border border-slate-900/20 bg-slate-950/10 text-xl font-black"
+              >
+                +
+              </span>
+              <span>
+                <span className="block text-base font-black">Host Battle</span>
+                <span aria-hidden="true" className="mt-1 block text-xs font-semibold text-slate-800/75">
+                  Create a room
+                </span>
+              </span>
+            </span>
+            <span aria-hidden="true" className="absolute bottom-4 right-4 text-xl transition-transform group-hover:translate-x-1">
+              ↗
+            </span>
           </Button>
           <Button
-            className="rounded-xl border-white/15 bg-white/[0.04] py-4 text-slate-100 shadow-none hover:border-cyan-300/60 hover:bg-cyan-300/10"
+            aria-label="Join Battle"
+            className="group relative min-h-32 overflow-hidden rounded-xl border-cyan-300/30 bg-linear-to-br from-slate-700/80 to-slate-900 p-4 text-left text-white shadow-[0_8px_24px_rgba(0,0,0,0.24)] transition-transform hover:-translate-y-0.5 hover:border-cyan-300/70 hover:bg-slate-700 motion-reduce:transform-none"
             onClick={onJoinBattle}
-            size="large"
             variant="secondary"
           >
-            Join Battle
+            <span className="flex h-full flex-col items-start justify-between gap-5">
+              <span
+                aria-hidden="true"
+                className="grid h-9 w-9 place-items-center rounded-lg border border-cyan-300/25 bg-cyan-300/10 text-xl font-black text-cyan-200"
+              >
+                →
+              </span>
+              <span>
+                <span className="block text-base font-black">Join Battle</span>
+                <span aria-hidden="true" className="mt-1 block text-xs font-semibold text-slate-400">
+                  Find a room
+                </span>
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="absolute bottom-4 right-4 text-xl text-cyan-200 transition-transform group-hover:translate-x-1"
+            >
+              ↗
+            </span>
           </Button>
         </div>
-        <div className="mt-1 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
-          <Button
-            className="rounded-lg border-transparent px-2 py-2 text-sm text-slate-400 shadow-none hover:bg-white/5 hover:text-white"
-            onClick={onMatchHistory}
-            variant="secondary"
-          >
-            Match History
-          </Button>
-          <Button
-            className="rounded-lg border-transparent px-2 py-2 text-sm text-slate-400 shadow-none hover:bg-white/5 hover:text-white"
-            onClick={onCreateMap}
-            variant="secondary"
-          >
-            Create Map
-          </Button>
+        <div className="mt-1 border-t border-white/10 pt-4">
+          <p className="m-0 mb-2 text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">More options</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <Button
+              className="min-h-16 rounded-lg border-white/10 bg-white/[0.03] px-2 py-2 text-sm text-slate-200 shadow-none hover:border-amber-300/40 hover:bg-white/[0.07] hover:text-white"
+              onClick={onStartGame}
+              variant="secondary"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                className="mx-auto mb-2 h-5 w-5 text-amber-300"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="5" />
+                <circle cx="12" cy="12" r="1" fill="currentColor" />
+              </svg>
+              Start Training Run
+            </Button>
+            <Button
+              className="min-h-16 rounded-lg border-white/10 bg-white/[0.03] px-2 py-2 text-sm text-slate-200 shadow-none hover:border-amber-300/40 hover:bg-white/[0.07] hover:text-white"
+              onClick={onMatchHistory}
+              variant="secondary"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="mx-auto mb-2 h-5 w-5 text-amber-300"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              Match History
+            </Button>
+            <Button
+              className="min-h-16 rounded-lg border-white/10 bg-white/[0.03] px-2 py-2 text-sm text-slate-200 shadow-none hover:border-amber-300/40 hover:bg-white/[0.07] hover:text-white"
+              onClick={onCreateMap}
+              variant="secondary"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="mx-auto mb-2 h-5 w-5 text-amber-300"
+              >
+                <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15" />
+              </svg>
+              Create Map
+            </Button>
+          </div>
         </div>
       </div>
     </MenuScreen>

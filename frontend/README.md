@@ -62,3 +62,11 @@ Each entry in `layout.boards` has a unique `id`, a `kind` (`start` or `game`), i
 A layout needs exactly one 3 × 10 start board and at least one 10 × 10 game board. The start exit faces right before rotation. Boards must connect through tile edges without overlap; only the exit edge may touch game boards. Connections can cover as little as one tile. Blank positions inside boards become floor tiles; space outside boards remains empty.
 
 `validateMapLayout` in `features/game/data/boardGeometry.ts` returns validation messages. `MapLayout` displays an accessible error for invalid layouts. `offsetMapLayout` demonstrates rotated and offset boards. These examples use illustrative tile contents, not official course reproductions. The live game still renders the existing backend grid through `TileGrid`; no backend migration or editor is included.
+
+### Choosing a 2D or 3D game board
+
+During a game, use the **2D** and **3D** buttons in the game header, next to the course name (or next to the zoom controls in saved replays). The selection only changes how the board is drawn: it does not affect the match or other players. The browser remembers your selection for future games on the same device. If browser storage is disabled, the selection lasts for the current page only.
+
+The game normally starts in 3D. If the browser does not support WebGL or the 3D renderer fails to start, it automatically displays the 2D board and disables the 3D button for that game. The existing preference is retained, so 3D can be used again in a compatible browser.
+
+To verify the compatibility fallback reproducibly, run `npx vitest run src/tests/unit/MapViewToggle.test.tsx src/tests/unit/Board3D.test.tsx` from the `frontend` folder. These tests simulate unavailable WebGL and a 3D renderer failure. For a manual browser check, disable hardware acceleration in your browser settings and restart the browser, then enter a game. Some browsers still provide software WebGL, so disabling hardware acceleration alone does not necessarily simulate an unsupported browser; check WebGL availability before drawing conclusions. Restore your browser setting afterwards.

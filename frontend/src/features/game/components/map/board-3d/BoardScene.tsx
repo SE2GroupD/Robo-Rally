@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, type Ref, type RefObject } from 'react';
 import { BoxGeometry, CylinderGeometry, Matrix4, MeshStandardMaterial, Vector3, type Group, type InstancedMesh } from 'three';
 import { PLATE_RIM, TILE_FLOOR, tileCenter, type Board3DData, type BoardTile3D } from '../../../data/board3d';
+import { beltInputsByTile, beltKey, type BeltInputs } from '../../../data/conveyorBelts';
 import type { AvatarId, Direction } from '../../../types/Board';
 import type { LaserBeamDto, ResolutionPhase } from '../../../types/GameStateDto';
 import { CameraRig, type CameraHandle, type ZoomRange } from './CameraRig';
@@ -101,6 +102,7 @@ export function BoardScene({
 }: BoardSceneProps) {
   const settings = useMemo(() => ({ still, phase }), [still, phase]);
   const staticBeams = useMemo(() => staticLaserPaths(board), [board]);
+  const belts = useMemo(() => beltInputsByTile(board.tiles), [board]);
   const robotGroups = useRef(new Map<string, Group>());
 
   return (
@@ -116,6 +118,7 @@ export function BoardScene({
           key={`${tile.x},${tile.y}`}
           tile={tile}
           position={tileCenter(tile.x, tile.y, board)}
+          belt={belts.get(beltKey(tile.x, tile.y))}
           nextCheckpoint={nextCheckpoint}
         />
       ))}
@@ -293,10 +296,12 @@ function FloorPlates({ board, start, tiles }: { board: Board3DData; start: boole
 function Tile3D({
   tile,
   position: [x, z],
+  belt,
   nextCheckpoint,
 }: {
   tile: BoardTile3D;
   position: [number, number];
+  belt?: BeltInputs;
   nextCheckpoint?: number;
 }) {
   return (
@@ -304,7 +309,7 @@ function Tile3D({
       {tile.hasPit && <Pit />}
       {tile.isSpawnPoint && <SpawnPad />}
       {tile.gear && <Gear rotation={tile.gear} />}
-      {tile.conveyor && <Conveyor {...tile.conveyor} />}
+      {tile.conveyor && <Conveyor {...tile.conveyor} inputs={belt} />}
       {tile.checkpointNumber !== undefined && (
         <Checkpoint num={tile.checkpointNumber} progress={checkpointProgress(tile.checkpointNumber, nextCheckpoint)} />
       )}

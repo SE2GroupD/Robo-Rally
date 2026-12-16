@@ -121,6 +121,14 @@ class GameControllerEndpointTests {
         }
 
         @Test
+        void verifyAFinishedActivationIsReportedForTheAuthenticatedPlayer() throws Exception {
+                mvc.perform(post("/api/game/" + roomId + "/activation/2/finished"))
+                                .andExpect(status().isNoContent());
+
+                verify(service).finishActivation(roomId, "player-1", 2);
+        }
+
+        @Test
         void verifyFilledRegistersAreReportedForTheAuthenticatedPlayer() throws Exception {
                 mvc.perform(put("/api/game/" + roomId + "/register-progress")
                                 .contentType(MediaType.APPLICATION_JSON)
