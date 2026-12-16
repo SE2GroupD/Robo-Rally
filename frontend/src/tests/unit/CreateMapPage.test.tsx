@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,5 +34,32 @@ describe('CreateMapPage', () => {
     await waitFor(() => expect(uploadCustomMap).toHaveBeenCalledWith(file));
     expect(await screen.findByText('Mine')).toBeInTheDocument();
     expect(screen.getByText('1 / 5 maps saved')).toBeInTheDocument();
+  });
+
+  it('ignores aborted initial fetches under StrictMode without displaying an error', async () => {
+    vi.mocked(fetchCustomMaps).mockImplementation(
+      (signal) =>
+        new Promise((resolve, reject) => {
+          if (signal?.aborted) {
+            reject(new DOMException('signal is aborted without reason', 'AbortError'));
+            return;
+          }
+          signal?.addEventListener('abort', () => reject(new DOMException('signal is aborted without reason', 'AbortError')), {
+            once: true,
+          });
+          queueMicrotask(() => {
+            if (!signal?.aborted) resolve([]);
+          });
+        }),
+    );
+
+    render(
+      <StrictMode>
+        <CreateMapPage onBack={vi.fn()} />
+      </StrictMode>,
+    );
+
+    expect(await screen.findByText('0 / 5 maps saved')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

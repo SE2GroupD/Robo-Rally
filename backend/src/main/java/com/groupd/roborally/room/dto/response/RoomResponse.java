@@ -1,5 +1,6 @@
 package com.groupd.roborally.room.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.model.ReservedRobotName;
 import com.groupd.roborally.room.model.RoomPlayer;
@@ -21,7 +22,10 @@ public record RoomResponse(
         int maxPlayers,
         List<ReservedRobotName> reservedRobotNames,
         boolean wormInStartingDecks,
-        boolean trojanHorseInStartingDecks) {
+        boolean trojanHorseInStartingDecks,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean training,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean paused,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Long pauseEndsAtEpochMs) {
 
     public static RoomResponse mapToRoomResponse(GameRoom room, String securePlayerId) {
         return mapToRoomResponse(room, securePlayerId, List.of());
@@ -50,6 +54,30 @@ public record RoomResponse(
                 room.maxPlayers(),
                 reservedRobotNames,
                 room.wormInStartingDecks(),
-                room.trojanHorseInStartingDecks());
+                room.trojanHorseInStartingDecks(),
+                null,
+                null,
+                null);
+    }
+
+    public static RoomResponse mapToActiveRoomResponse(GameRoom room, String securePlayerId, List<Tile> startBoardConfig, boolean publicRoom,
+                                         List<ReservedRobotName> reservedRobotNames, boolean paused, Long pauseEndsAtEpochMs) {
+        return new RoomResponse(
+                room.gameId(),
+                room.roomCode(),
+                securePlayerId,
+                room.hostPlayerId(),
+                room.status().name(),
+                room.players(),
+                room.mapId(),
+                startBoardConfig,
+                publicRoom,
+                room.maxPlayers(),
+                reservedRobotNames,
+                room.wormInStartingDecks(),
+                room.trojanHorseInStartingDecks(),
+                room.training(),
+                paused,
+                pauseEndsAtEpochMs);
     }
 }

@@ -90,7 +90,45 @@ docker-compose up -d game-db
 
 _This reads your `.env` file and creates a fresh database on `localhost:5432` matching your configured credentials._
 
-### 4. Run the Backend (Spring Boot)
+### 4. Initialize the Game Database Schema (Required)
+
+> **Important:** The backend does **not** run Hibernate DDL or execute SQL scripts automatically at startup. You **must** apply all database schema scripts in `backend/src/main/resources/db/` to your local game database (`GAME_DB_NAME`) before using the project locally; otherwise features such as player profiles, custom maps, public rooms, match history, and game snapshots will fail.
+
+Scripts to apply (all are idempotent and safe to re-run):
+
+- `backend/src/main/resources/db/schema-custom-maps.sql`
+- `backend/src/main/resources/db/schema-finished-public-rooms.sql`
+- `backend/src/main/resources/db/schema-game-snapshot.sql`
+- `backend/src/main/resources/db/schema-history.sql`
+- `backend/src/main/resources/db/schema-profile.sql`
+
+From the project root (with `game-db` running):
+
+- **Linux / macOS (Bash):**
+
+```bash
+for script in backend/src/main/resources/db/schema-*.sql; do
+  docker-compose exec -T game-db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$script"
+done
+```
+
+- **Windows (PowerShell):**
+
+```powershell
+Get-ChildItem backend/src/main/resources/db/schema-*.sql | ForEach-Object {
+  Get-Content $_.FullName -Raw | docker-compose exec -T game-db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+}
+```
+
+You can verify that all 6 tables (`custom_maps`, `finished_public_rooms`, `game_snapshots`, `match_players`, `matches`, `player_profiles`) were created with:
+
+```bash
+docker-compose exec game-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt"'
+```
+
+_(See [`backend/README.md`](backend/README.md) if you are running against an external PostgreSQL database with a separate runtime role.)_
+
+### 5. Run the Backend (Spring Boot)
 
 Open a terminal, ensure you are in the `backend` directory, and start the server:
 
@@ -112,7 +150,7 @@ mvnw.cmd spring-boot:run
 
 _The backend will run on `http://localhost:8080`._
 
-### 5. Run the Frontend (React / Vite)
+### 6. Run the Frontend (React / Vite)
 
 Open a second terminal, navigate to the `frontend` directory, and start the development server:
 

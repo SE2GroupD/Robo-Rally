@@ -5,6 +5,7 @@ import { Button } from '../../../foundation/components/button/Button';
 import { TextInput } from '../../../foundation/components/text-input/TextInput';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
+import { PausedGamesReminder } from '../components/room/PausedGamesReminder';
 import { ReadyHold, StartCountdown } from '../components/room/start-countdown/StartCountdown';
 import { useStartCountdown } from '../hooks/useStartCountdown';
 import { JoinAlert } from '../components/room/join-alert/JoinAlert';
@@ -34,9 +35,21 @@ interface JoinBattlePageProps {
   onJoined: (room: JoinedRoom) => void;
   onBack: () => void;
   onRoomChange?: (room: JoinedRoom) => void;
+  otherPausedRooms?: readonly JoinedRoom[];
+  onRejoinPausedGame?: (gameId: string) => void;
+  onRefreshPausedRooms?: () => void;
 }
 
-export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange }: JoinBattlePageProps) {
+export function JoinBattlePage({
+  username,
+  room,
+  onJoined,
+  onBack,
+  onRoomChange,
+  otherPausedRooms,
+  onRejoinPausedGame,
+  onRefreshPausedRooms,
+}: JoinBattlePageProps) {
   const [roomCode, setRoomCode] = useState('');
   const [privateError, setPrivateError] = useState('');
   const [errorTitle, setErrorTitle] = useState('');
@@ -173,6 +186,9 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
       panelClassName="max-w-6xl"
       variant="task"
     >
+      {otherPausedRooms && otherPausedRooms.length > 0 && onRejoinPausedGame && (
+        <PausedGamesReminder pausedRooms={otherPausedRooms} onRejoin={onRejoinPausedGame} onRefresh={onRefreshPausedRooms} />
+      )}
       {room ? (
         <RoomSession initialRoom={room} onLeft={onBack} onRoomChange={onRoomChange} />
       ) : (

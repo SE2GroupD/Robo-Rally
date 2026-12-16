@@ -2,8 +2,11 @@ import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { BrandLogo } from '../../../shared/components/menu-screen/BrandLogo';
+import { OngoingGamesSection, type OngoingGameSummary } from '../components/OngoingGamesSection';
 import { ProfileMenu } from '../components/ProfileMenu';
 import type { ReactNode } from 'react';
+
+export type { OngoingGameSummary };
 
 interface MainMenuPageProps {
   username: string;
@@ -16,7 +19,11 @@ interface MainMenuPageProps {
   onMatchHistory: () => void;
   onCreateMap?: () => void;
   onProfile: () => void;
-  /** Shown when the player stepped away from an ongoing match and can jump back in. */
+  /** Ongoing or paused matches the player can rejoin or quit independently. */
+  ongoingGames?: OngoingGameSummary[];
+  onRejoinGameById?: (gameId: string) => void;
+  onQuitGameById?: (gameId: string) => void;
+  /** Shown when the player stepped away from a single ongoing match and can jump back in. */
   rejoinRoomCode?: string;
   onRejoinGame?: () => void;
   onQuitGame?: () => void;
@@ -37,6 +44,9 @@ export function MainMenuPage({
   onMatchHistory,
   onCreateMap,
   onProfile,
+  ongoingGames,
+  onRejoinGameById,
+  onQuitGameById,
   rejoinRoomCode,
   onRejoinGame,
   onQuitGame,
@@ -45,6 +55,7 @@ export function MainMenuPage({
   username,
   backgroundScene,
 }: MainMenuPageProps) {
+  const hasOngoingList = Boolean(ongoingGames && ongoingGames.length > 0 && onRejoinGameById);
   return (
     <MenuScreen
       img={roboRallyImage}
@@ -82,17 +93,21 @@ export function MainMenuPage({
         </div>
       </header>
       <div className="flex flex-col gap-3">
-        {onRejoinGame && (
-          <div className="flex gap-2">
-            <Button className="flex-1" onClick={onRejoinGame} size="large">
-              {rejoinRoomCode ? `Rejoin Ongoing Game (${rejoinRoomCode})` : 'Rejoin Ongoing Game'}
-            </Button>
-            {onQuitGame && (
-              <Button onClick={onQuitGame} size="large" variant="secondary">
-                Quit
+        {hasOngoingList && ongoingGames && onRejoinGameById ? (
+          <OngoingGamesSection games={ongoingGames} onRejoin={onRejoinGameById} onQuit={onQuitGameById} />
+        ) : (
+          onRejoinGame && (
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={onRejoinGame} size="large">
+                {rejoinRoomCode ? `Rejoin Ongoing Game (${rejoinRoomCode})` : 'Rejoin Ongoing Game'}
               </Button>
-            )}
-          </div>
+              {onQuitGame && (
+                <Button onClick={onQuitGame} size="large" variant="secondary">
+                  Quit
+                </Button>
+              )}
+            </div>
+          )
         )}
 
         <div className="mt-1 flex items-center justify-between">

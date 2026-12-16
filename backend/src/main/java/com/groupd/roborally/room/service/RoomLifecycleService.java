@@ -1,10 +1,14 @@
 package com.groupd.roborally.room.service;
 
+import com.groupd.roborally.game.service.ActiveGameStatus;
 import com.groupd.roborally.game.service.GameService;
+import com.groupd.roborally.room.model.ActiveRoom;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.model.KickReason;
 import com.groupd.roborally.room.model.RoomStatus;
 import org.springframework.stereotype.Service;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 
 /** Coordinates lobby membership with its optional active Game (domainModel.md).
@@ -12,6 +16,11 @@ import java.util.UUID;
  */
 @Service
 public class RoomLifecycleService {
+    private static final Comparator<ActiveRoom> ACTIVE_ROOM_ORDER = Comparator
+            .comparing(ActiveRoom::paused).reversed()
+            .thenComparing(ActiveRoom::pauseEndsAt, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(entry -> entry.room().roomCode());
+
     private final RoomService roomService;
     private final GameService gameService;
     private final PublicRoomService publicRoomService;
@@ -21,6 +30,24 @@ public class RoomLifecycleService {
         this.gameService = gameService;
         this.publicRoomService = publicRoomService;
         this.coordinator = coordinator;
+    }
+
+    /**
+     * Lists all non-finished STARTED rooms the player belongs to, enriched with pause state
+     * and sorted with paused matches (soonest resume deadline first) at the top.
+     */
+    public List<ActiveRoom> listActiveRooms(String playerId) {
+        return roomService.findActiveRoomsForPlayer(playerId).stream()
+                .map(room -> {
+                    ActiveGameStatus status = gameService.getActiveGameStatus(room.gameId());
+                    if (status == null) {
+                        status = ActiveGameStatus.NOT_STARTED;
+                    }
+                    return status.over() ? null : new ActiveRoom(room, status.paused(), status.pauseEndsAt());
+                })
+                .filter(entry -> entry != null)
+                .sorted(ACTIVE_ROOM_ORDER)
+                .toList();
     }
     public void leave(UUID gameId, String playerId) {
         coordinator.execute(gameId, () -> {

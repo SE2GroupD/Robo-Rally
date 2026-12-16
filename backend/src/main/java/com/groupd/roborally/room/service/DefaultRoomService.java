@@ -349,6 +349,11 @@ public class DefaultRoomService implements RoomService {
     }
 
     @Override
+    public List<GameRoom> findActiveRoomsForPlayer(String playerId) {
+        return roomRepository.findAllActiveByPlayerId(playerId);
+    }
+
+    @Override
     public void deleteRoom(UUID gameId) {
         coordinator.execute(gameId, () -> {
             GameRoom room = roomRepository.findById(gameId);

@@ -76,4 +76,9 @@ public interface GameService {
     void resumePauseEarly(UUID gameId, String hostPlayerId);
 
     void tickPauseTimers(UUID gameId);
+
+    /** Returns read-only session status (over / paused / resume deadline) without creating a session or recording presence. */
+    default ActiveGameStatus getActiveGameStatus(UUID gameId) {
+        return ActiveGameStatus.NOT_STARTED;
+    }
 }

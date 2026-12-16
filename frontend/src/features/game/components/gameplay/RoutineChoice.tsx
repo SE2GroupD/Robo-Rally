@@ -35,11 +35,20 @@ interface RoutineChoiceProps {
   choice: PendingChoiceDto;
   expectedRound?: number;
   disabled?: boolean;
+  /** True while a pause vote is open; freezes the choice timer and prevents racing submissions. */
+  pauseVoteOpen?: boolean;
   onSettled?: () => void;
 }
 
 // Shown next to the board while the round waits for this player's Weasel or Sandbox Routine.
-export function RoutineChoice({ roomId, choice, expectedRound, disabled = false, onSettled }: RoutineChoiceProps) {
+export function RoutineChoice({
+  roomId,
+  choice,
+  expectedRound,
+  disabled = false,
+  pauseVoteOpen = false,
+  onSettled,
+}: RoutineChoiceProps) {
   const [picked, setPicked] = useState<CardType | null>(null);
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -141,8 +150,13 @@ export function RoutineChoice({ roomId, choice, expectedRound, disabled = false,
           <p className={cn('m-0 text-sm text-text-light', isCompact ? 'mt-1' : 'mt-2')}>
             It's your robot's turn. Check the board, then pick the action it performs this register.
           </p>
-          {choice.presentationId && !choice.deadline && (
-            <output className="m-0 mt-2 block text-sm text-text-muted">Preparing your choice…</output>
+          {pauseVoteOpen ? (
+            <output className="m-0 mt-2 block text-sm font-semibold text-hazard">
+              Pause vote in progress — your choice timer is paused.
+            </output>
+          ) : (
+            choice.presentationId &&
+            !choice.deadline && <output className="m-0 mt-2 block text-sm text-text-muted">Preparing your choice…</output>
           )}
           {isCompact && <div className="mt-2">{actions}</div>}
           {picked && (

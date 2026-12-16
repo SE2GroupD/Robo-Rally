@@ -170,9 +170,15 @@ function App() {
                 onMatchHistory={() => navigate('/history')}
                 onCreateMap={() => navigate('/create-map')}
                 onProfile={() => navigate('/profile')}
-                rejoinRoomCode={roomManager.rejoinRoom?.roomCode}
-                onRejoinGame={roomManager.rejoinRoom ? roomManager.rejoinActiveGame : undefined}
-                onQuitGame={roomManager.rejoinRoom ? () => void roomManager.quitActiveGame() : undefined}
+                ongoingGames={roomManager.rejoinRooms.map((room) => ({
+                  gameId: room.gameId,
+                  roomCode: room.roomCode,
+                  paused: room.paused,
+                  pauseEndsAtEpochMs: room.pauseEndsAtEpochMs,
+                  training: room.training,
+                }))}
+                onRejoinGameById={roomManager.rejoinActiveGame}
+                onQuitGameById={(gameId) => void roomManager.quitActiveGame(gameId)}
                 pictureSrc={profilePictureSrc}
                 onChangePassword={() => navigate('/change-password')}
                 onLogout={handleLogout}
@@ -237,6 +243,9 @@ function App() {
               onRetry={roomManager.startSoloGame}
               onBack={roomManager.returnToMenu}
               onStepAway={roomManager.stepAwayToMenu}
+              otherPausedRooms={roomManager.otherPausedRooms}
+              onRejoinPausedGame={roomManager.rejoinActiveGame}
+              onRefreshPausedRooms={() => void roomManager.refreshActiveRooms()}
             />
           ) : (
             loginRedirect
@@ -255,6 +264,9 @@ function App() {
               onCreate={roomManager.createHostRoom}
               onBack={roomManager.returnToMenu}
               onRoomChange={roomManager.setHostRoom}
+              otherPausedRooms={roomManager.otherPausedRooms}
+              onRejoinPausedGame={roomManager.rejoinActiveGame}
+              onRefreshPausedRooms={() => void roomManager.refreshActiveRooms()}
             />
           ) : (
             loginRedirect
@@ -272,6 +284,9 @@ function App() {
               onJoined={roomManager.joinPublicRoom}
               onBack={roomManager.returnToMenu}
               onRoomChange={roomManager.setJoinedRoom}
+              otherPausedRooms={roomManager.otherPausedRooms}
+              onRejoinPausedGame={roomManager.rejoinActiveGame}
+              onRefreshPausedRooms={() => void roomManager.refreshActiveRooms()}
             />
           ) : (
             loginRedirect

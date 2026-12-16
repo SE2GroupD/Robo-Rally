@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useGameReplay } from '../../features/game/hooks/useGameReplay';
+import { useProgramming } from '../../features/game/hooks/useProgramming';
+import type { RecoveredHand } from '../../features/game/types/GameRecoveryResponse';
 import type { BoardStateDto, TurnResolutionDto } from '../../features/game/types/GameStateDto';
 
 const start = { playerId: 'A', x: 1, y: 1, direction: 'EAST' as const };
@@ -635,4 +637,65 @@ it('plays every activation phase after a pause has been approved', async () => {
   expect(result.current.robots[0]).toMatchObject({ x: 3, y: 2, direction: 'SOUTH' });
   await tick();
   expect(result.current.isReplaying).toBe(false);
+});
+
+it('keeps locked registers visible during execution instead of clearing them for the next round early', async () => {
+  const round1Hand: RecoveredHand = {
+    round: 1,
+    hand: {
+      playerId: 'A',
+      cards: [],
+      drawPileCount: 10,
+      discardPileCount: 0,
+      lockedRegisters: ['MOVE_2', 'TURN_LEFT', 'MOVE_1', 'POWER_UP', 'TURN_RIGHT'],
+      isLockedIn: true,
+    },
+  };
+  const round2Hand: RecoveredHand = {
+    round: 2,
+    hand: {
+      playerId: 'A',
+      cards: ['U_TURN', 'TURN_RIGHT', 'MOVE_3', 'MOVE_2', 'MOVE_1', 'MOVE_2', 'POWER_UP', 'TURN_LEFT', 'BACK_UP'],
+      drawPileCount: 1,
+      discardPileCount: 5,
+      lockedRegisters: [],
+      isLockedIn: false,
+    },
+  };
+
+  const seenProgrammingRounds: (number | null)[] = [];
+  const { result, rerender } = renderHook(
+    ({ state, hand }: { state: BoardStateDto; hand: RecoveredHand }) => {
+      const replay = useGameReplay(state);
+      seenProgrammingRounds.push(replay.programmingRound);
+      const programming = useProgramming('g', replay.programmingRound, hand, true);
+      return { replay, programming };
+    },
+    { initialProps: { state: before, hand: round1Hand } },
+  );
+
+  expect(result.current.programming.registers).toEqual(['MOVE_2', 'TURN_LEFT', 'MOVE_1', 'POWER_UP', 'TURN_RIGHT']);
+  seenProgrammingRounds.length = 0;
+
+  // Server resolves Round 1 and delivers Round 2 state + Round 2 hand atomically in the same render.
+  rerender({ state: after, hand: round2Hand });
+
+  // programmingRound must NEVER flash to 2 before the replay finishes, so the 5 locked cards stay visible.
+  expect(seenProgrammingRounds).not.toContain(2);
+  expect(result.current.replay.isReplaying).toBe(true);
+  expect(result.current.replay.programmingRound).toBeNull();
+  expect(result.current.programming.registers).toEqual(['MOVE_2', 'TURN_LEFT', 'MOVE_1', 'POWER_UP', 'TURN_RIGHT']);
+
+  // Cards stay visible across the replay steps.
+  await tick();
+  expect(result.current.programming.registers).toEqual(['MOVE_2', 'TURN_LEFT', 'MOVE_1', 'POWER_UP', 'TURN_RIGHT']);
+  await tick();
+  await tick();
+  await tick();
+
+  // Only once execution finishes do the registers clear and Round 2's 9 cards appear in hand.
+  expect(result.current.replay.isReplaying).toBe(false);
+  expect(result.current.replay.programmingRound).toBe(2);
+  expect(result.current.programming.registers).toEqual([null, null, null, null, null]);
+  expect(result.current.programming.hand).toEqual(round2Hand.hand.cards);
 });
