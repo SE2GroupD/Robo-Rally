@@ -69,4 +69,14 @@ describe('PausedGamesReminder', () => {
       vi.useRealTimers();
     }
   });
+
+  it('hides completely when dismissed', async () => {
+    const soon = Date.now() + 4 * 60_000;
+    const { container } = render(<PausedGamesReminder pausedRooms={[pausedRoom('g1', 'PAUS01', soon)]} onRejoin={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Rejoin PAUS01' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide paused match reminder' }));
+
+    expect(container).toBeEmptyDOMElement();
+  });
 });

@@ -462,11 +462,6 @@ function ActiveGame({
             {detachedState ? 'Back to Menu' : 'Leave Room'}
           </Button>
         </header>
-        {otherPausedRooms && otherPausedRooms.length > 0 && onRejoinPausedGame && (
-          <div className="relative z-20 shrink-0 px-6 pt-2">
-            <PausedGamesReminder pausedRooms={otherPausedRooms} onRejoin={onRejoinPausedGame} onRefresh={onRefreshPausedRooms} />
-          </div>
-        )}
         {!raceOver && (
           <GamePausePanel
             pauseState={pauseState}
@@ -627,6 +622,15 @@ function ActiveGame({
                     revealed={revealed}
                     nextCheckpoint={displayProgress.find((entry) => entry.playerId === room.playerId)?.nextCheckpoint}
                   />
+                  {otherPausedRooms && otherPausedRooms.length > 0 && onRejoinPausedGame && (
+                    <div className="pointer-events-none absolute inset-x-4 top-3 z-40 flex justify-center">
+                      <PausedGamesReminder
+                        pausedRooms={otherPausedRooms}
+                        onRejoin={onRejoinPausedGame}
+                        onRefresh={onRefreshPausedRooms}
+                      />
+                    </div>
+                  )}
                   {!matchReplay.active && (
                     <>
                       {!isGamePaused && <ChoiceTimer state={state} programmingAvailable={!isReplaying} />}

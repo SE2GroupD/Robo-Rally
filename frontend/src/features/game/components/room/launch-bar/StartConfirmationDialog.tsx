@@ -28,7 +28,7 @@ export function StartConfirmationDialog({ onCancel, onConfirm }: StartConfirmati
       <p id="confirm-start-message" className="m-0 text-lg font-bold">
         Are you sure you want to start the game now? Not all players have selected a robot and a start tile.
       </p>
-      <div className="mt-5 flex flex-wrap gap-3">
+      <div className="mt-5 flex flex-wrap justify-center gap-3">
         <Button variant="secondary" onClick={onCancel}>
           Cancel, don't start yet
         </Button>

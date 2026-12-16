@@ -23,9 +23,19 @@ export function CreateMapPage({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     const controller = new AbortController();
     void fetchCustomMaps(controller.signal)
-      .then(setMaps)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load your maps.'))
-      .finally(() => setLoading(false));
+      .then((loaded) => {
+        if (!controller.signal.aborted) {
+          setMaps(loaded);
+          setError('');
+        }
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(cause instanceof Error ? cause.message : 'Could not load your maps.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, []);
 
@@ -82,7 +92,7 @@ export function CreateMapPage({ onBack }: { onBack: () => void }) {
         </section>
 
         <section aria-labelledby="upload-map-title">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="upload-map-title" className="m-0 text-xl font-bold text-text-light">
                 Your maps
