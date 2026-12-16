@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BoardStateDto, LaserBeamDto, ResolutionPhase, RobotStateDto, TurnResolutionDto } from '../types/GameStateDto';
 import type { CardType } from '../types/CardType';
 import { playSound } from './useSound';
@@ -44,6 +44,15 @@ function tilesBetween(from: { x: number; y: number }, to: { x: number; y: number
   return tiles;
 }
 
+function sameRobotPositions(left: RobotStateDto[], right: RobotStateDto[]) {
+  if (left.length !== right.length) return false;
+  const positions = new Map(right.map((robot) => [robot.playerId, robot]));
+  return left.every((robot) => {
+    const other = positions.get(robot.playerId);
+    return other?.x === robot.x && other.y === robot.y && other.direction === robot.direction;
+  });
+}
+
 /**
  * Turns the server's state into what to draw. When a new round resolves, it
  * replays the server's results phase by phase (card, belts, push panels, gears, lasers) as an
@@ -54,6 +63,7 @@ function tilesBetween(from: { x: number; y: number }, to: { x: number; y: number
 export function useGameReplay(state: BoardStateDto | null) {
   const [progressState, setProgressState] = useState<BoardStateDto | null>(null);
   const [robots, setRobots] = useState<RobotStateDto[]>([]);
+  const visibleRobots = useRef<RobotStateDto[]>([]);
   const [isReplaying, setIsReplaying] = useState(false);
   const [playback, setPlayback] = useState<Playback | null>(null);
   const [robotFx, setRobotFx] = useState<Record<string, RobotFx>>({});
@@ -64,7 +74,16 @@ export function useGameReplay(state: BoardStateDto | null) {
   const replaying = useRef(false);
   const skipReplay = useRef(false);
   const mounted = useRef(true);
-  const latestState = useRef<BoardStateDto | null>(null);
+  const latestState = useRef<BoardStateDto | null>(state);
+  const showRobots = useCallback((next: RobotStateDto[]) => {
+    visibleRobots.current = next;
+    setRobots(next);
+  }, []);
+
+  // Async replay work must see the newest committed state before passive replay effects run.
+  useLayoutEffect(() => {
+    latestState.current = state;
+  }, [state]);
 
   useEffect(() => {
     mounted.current = true;
@@ -74,7 +93,6 @@ export function useGameReplay(state: BoardStateDto | null) {
   }, []);
 
   useEffect(() => {
-    latestState.current = state;
     if (!state) return;
     // Another player may have finished the animation and submitted the next
     // program already. Do not keep this player watching while their time runs.
@@ -89,7 +107,7 @@ export function useGameReplay(state: BoardStateDto | null) {
       animatedRound.current = resolution?.round ?? 0;
       animatedSteps.current = resolution?.steps.length ?? 0;
       setShown({ round: animatedRound.current, steps: animatedSteps.current });
-      setRobots(state.robots);
+      showRobots(state.robots);
       setProgressState(state);
       return;
     }
@@ -110,7 +128,7 @@ export function useGameReplay(state: BoardStateDto | null) {
         if (!mounted.current) return;
         const settled = latestState.current?.lastResolution;
         if (settled) setShown({ round: settled.round, steps: settled.steps.length });
-        setRobots(latestState.current?.robots ?? []); // settle on the server's final state
+        showRobots(latestState.current?.robots ?? []); // settle on the server's final state
         setProgressState(latestState.current);
         setPlayback(null);
         setCursor(null);
@@ -126,7 +144,7 @@ export function useGameReplay(state: BoardStateDto | null) {
       setShown({ round: resolution.round, steps: resolution.steps.length });
     }
 
-    setRobots(state.robots);
+    showRobots(state.robots);
     setProgressState(state);
 
     // A choice can be answered on another client while this one is still animating.
@@ -147,8 +165,18 @@ export function useGameReplay(state: BoardStateDto | null) {
     async function replay(played: TurnResolutionDto, fromStep: number) {
       // Every register ends with all robots in it, so a resumed replay starts where the last one left them.
       const start = fromStep === 0 ? played.startingRobots : played.steps[fromStep - 1].phases.at(-1)!.robots;
+      const authoritative = latestState.current?.robots ?? [];
+      // A delayed replay can arrive after its authoritative end position is already on screen. Rewinding to
+      // startingRobots here produces the brief backwards teleport; the replay is obsolete for this client.
+      if (
+        visibleRobots.current.length > 0 &&
+        sameRobotPositions(visibleRobots.current, authoritative) &&
+        !sameRobotPositions(visibleRobots.current, start)
+      ) {
+        return;
+      }
       const current = new Map(start.map(({ playerId, x, y, direction }) => [playerId, { playerId, x, y, direction }]));
-      setRobots([...current.values()].map((r) => ({ ...r })));
+      showRobots([...current.values()].map((r) => ({ ...r })));
       let register = played.steps[fromStep]?.registerNumber ?? played.revealedRegisters?.length ?? 0;
       setCursor({ replay: played, register, stepsPlayed: fromStep });
       await sleep(STEP_DELAY_MS);
@@ -203,7 +231,7 @@ export function useGameReplay(state: BoardStateDto | null) {
               current.set(s.playerId, { playerId: s.playerId, x: tile.x, y: tile.y, direction: s.direction });
             }
             if (!mounted.current || skipReplay.current) return;
-            setRobots([...current.values()].map((r) => ({ ...r })));
+            showRobots([...current.values()].map((r) => ({ ...r })));
             await sleep(STEP_DELAY_MS);
           }
 
@@ -216,7 +244,7 @@ export function useGameReplay(state: BoardStateDto | null) {
             if (!mounted.current || skipReplay.current) return;
             for (const s of fallen) current.set(s.playerId, { playerId: s.playerId, x: s.x, y: s.y, direction: s.direction });
             if (!mounted.current) return;
-            setRobots([...current.values()].map((r) => ({ ...r })));
+            showRobots([...current.values()].map((r) => ({ ...r })));
             setRobotFx(Object.fromEntries(fallen.map((s) => [s.playerId, 'dropping' as const])));
             await sleep(DROP_MS);
             setRobotFx({});
@@ -225,7 +253,7 @@ export function useGameReplay(state: BoardStateDto | null) {
         }
       }
     }
-  }, [state]);
+  }, [state, showRobots]);
 
   // A resolution that has arrived but not started playing yet still counts as replaying, so nothing treats the
   // activation as over before the animation has been shown.
