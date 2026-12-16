@@ -9,6 +9,7 @@ import { AUTH_URL, NEON_AUTH_URL } from "../playwright.config";
 export interface Pilot {
   id: string;
   name: string;
+  token: string;
   context: BrowserContext;
   page: Page;
 }
@@ -34,7 +35,7 @@ export async function signedInPilot(
   beforeLoad?.(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Main Menu" })).toBeVisible();
-  return { id, name, context, page };
+  return { id, name, token, context, page };
 }
 
 /** A browser with no session at all. */

@@ -158,6 +158,35 @@ it('does not start a past animation when the next programming timer is already r
   expect(result.current.robots).toEqual(after.robots);
 });
 
+it('does not rewind robots when the authoritative resolution position is already visible', async () => {
+  const finalRobot = { ...start, x: 3 };
+  const delayedResolution: TurnResolutionDto = {
+    round: 1,
+    startingRobots: [start],
+    steps: [
+      {
+        registerNumber: 1,
+        phases: [{ phase: 'CARD', robots: [{ ...finalRobot, card: 'MOVE_2' }] }],
+      },
+    ],
+  };
+  const alreadySettled = { ...before, robots: [finalRobot] };
+  const withDelayedReplay = {
+    ...alreadySettled,
+    round: 2,
+    lastResolution: delayedResolution,
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), {
+    initialProps: { s: alreadySettled },
+  });
+
+  rerender({ s: withDelayedReplay });
+
+  expect(result.current.robots).toEqual([finalRobot]);
+  await tick();
+  expect(result.current.robots).toEqual([finalRobot]);
+});
+
 it('stops animating quietly when the game view closes mid-replay', async () => {
   const { result, rerender, unmount } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
   rerender({ s: after });

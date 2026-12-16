@@ -120,10 +120,8 @@ export function useProgramming(
       if (!card) return current;
       const registerIndex =
         targetIndex ?? current.registers.findIndex((slot, index) => slot === null && canProgramInRegister(card, index));
+      if (registerIndex === -1 || !canProgramInRegister(card, registerIndex)) return current;
       const previous = current.registers[registerIndex];
-      if (registerIndex === -1 || (targetIndex !== undefined && !previous) || !canProgramInRegister(card, registerIndex)) {
-        return current;
-      }
       const hand = [...current.hand];
       const registers = [...current.registers];
       hand[handIndex] = null;

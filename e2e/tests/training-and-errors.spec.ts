@@ -30,7 +30,7 @@ test("joining with a room code that does not exist shows an error", async ({
 
   await pilot.page.getByRole("button", { name: "Join Battle" }).click();
   await pilot.page.getByLabel("Room code").fill("ZZZZZZ");
-  await pilot.page.getByRole("button", { name: "Join Room" }).click();
+  await pilot.page.getByRole("button", { name: "Join Private Room" }).click();
 
   await expect(pilot.page.getByRole("alert")).toBeVisible();
   await expect(
@@ -49,7 +49,7 @@ test("leaving as host closes the room for the guest", async ({ browser }) => {
     .textContent())!.trim();
   await guest.page.getByRole("button", { name: "Join Battle" }).click();
   await guest.page.getByLabel("Room code").fill(roomCode);
-  await guest.page.getByRole("button", { name: "Join Room" }).click();
+  await guest.page.getByRole("button", { name: "Join Private Room" }).click();
   await expect(
     guest.page.getByText("Please choose a robot and a start tile."),
   ).toBeVisible();

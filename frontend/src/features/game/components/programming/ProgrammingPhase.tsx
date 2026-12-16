@@ -1,5 +1,5 @@
 import type { RecoveredHand } from '../../types/GameRecoveryResponse';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ProgramRegisters } from './register/ProgramRegisters';
 import { RegisterButtons } from './register/RegisterButtons';
 import { CardPiles } from './CardPiles';
@@ -41,7 +41,6 @@ export function ProgrammingPhase({
   footer,
 }: ProgrammingPhaseProps) {
   const root = useRef<HTMLDivElement>(null);
-  const moveButton = useRef<HTMLButtonElement>(null);
   const {
     hand,
     registers,
@@ -60,46 +59,45 @@ export function ProgrammingPhase({
 
   const isDisabled = completed || isLockedIn || isUnavailable || isSubmitting;
   const selectedCount = registers.filter(Boolean).length;
-  const canMove = !isDisabled && !pendingAction && selectedCount > 0;
-  const canReplace = canMove && hand.some(Boolean);
+  const canReplace = !isDisabled && !pendingAction && selectedCount > 0 && hand.some(Boolean);
   const programmingKey = `${roomId}/${round}`;
-  const [edit, setEdit] = useState<{ mode: 'replace' | 'move'; key: string; hand: typeof hand; index: number | null } | null>(
-    null,
-  );
-  const activeEdit =
-    edit?.key === programmingKey && edit.hand === hand && (edit.mode === 'replace' ? canReplace : canMove) ? edit : null;
-  if (edit && !activeEdit) setEdit(null);
-  const activeReplacement = activeEdit?.mode === 'replace' ? activeEdit : null;
-  const activeMove = activeEdit?.mode === 'move' ? activeEdit : null;
+  const [edit, setEdit] = useState<{ key: string; hand: typeof hand; index: number | null } | null>(null);
+  const activeReplacement = edit?.key === programmingKey && edit.hand === hand && canReplace ? edit : null;
+  if (edit && !activeReplacement) setEdit(null);
   const replacementIndex = activeReplacement?.index ?? null;
-  const isMoving = activeMove !== null;
 
-  useEffect(() => {
-    const controls = root.current;
-    if (!isMoving || !controls) return;
-    const cancelMove = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      setEdit(null);
-      moveButton.current?.focus();
-    };
-    controls.addEventListener('keydown', cancelMove);
-    return () => controls.removeEventListener('keydown', cancelMove);
-  }, [isMoving]);
+  // A card being dragged, from the hand or from a register.
+  const [drag, setDrag] = useState<{ from: 'hand' | 'register'; index: number } | null>(null);
+  const canDrag = !isDisabled && !pendingAction && !activeReplacement;
 
-  const toggleEdit = (mode: 'replace' | 'move') => {
-    setEdit(activeEdit?.mode === mode ? null : { mode, key: programmingKey, hand, index: null });
+  const canDropOn = (target: number) => {
+    if (!drag) return false;
+    if (drag.from === 'hand') {
+      const card = hand[drag.index];
+      return !!card && canProgramInRegister(card, target);
+    }
+    const moving = registers[drag.index];
+    const other = registers[target];
+    // A swap sends the other card back to where the dragged one came from, so both must be allowed there.
+    return (
+      !!moving &&
+      drag.index !== target &&
+      canProgramInRegister(moving, target) &&
+      (!other || canProgramInRegister(other, drag.index))
+    );
   };
 
-  const selectMoveRegister = (index: number, keyboard: boolean) => {
-    if (!activeMove) return;
-    if (activeMove.index === null) {
-      setEdit({ ...activeMove, index });
-    } else if (activeMove.index !== index) {
-      moveRegisterCard(activeMove.index, index);
-      setEdit(null);
-      if (keyboard) moveButton.current?.focus();
-    }
+  const dropOnRegister = (target: number) => {
+    if (!drag || !canDropOn(target)) return;
+    if (drag.from === 'hand') placeCardInRegister(drag.index, target);
+    else moveRegisterCard(drag.index, target);
+    setDrag(null);
+    playSound('snap');
+  };
+
+  const dropOnHand = () => {
+    if (drag?.from === 'register') returnCardToHand(drag.index);
+    setDrag(null);
   };
 
   const selectHandCard = (index: number, keyboard: boolean) => {
@@ -200,30 +198,23 @@ export function ProgrammingPhase({
                 type="button"
                 aria-pressed={activeReplacement !== null}
                 disabled={!canReplace}
-                onClick={() => toggleEdit('replace')}
+                onClick={() => setEdit(activeReplacement ? null : { key: programmingKey, hand, index: null })}
                 className="ml-auto shrink-0 rounded-md border border-hazard bg-hazard px-3 py-1.5 text-xs font-bold text-text-dark enabled:cursor-pointer enabled:hover:bg-hazard/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard disabled:border-white/10 disabled:bg-slate-800 disabled:text-text-muted aria-pressed:ring-2 aria-pressed:ring-cyan-300"
               >
                 Replace
-              </button>
-              <button
-                ref={moveButton}
-                type="button"
-                aria-pressed={isMoving}
-                disabled={!canMove}
-                onClick={() => toggleEdit('move')}
-                className="shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-slate-800 px-3 py-1.5 text-xs font-bold text-text-light enabled:cursor-pointer enabled:hover:border-cyan-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:text-text-muted aria-pressed:border-cyan-300 aria-pressed:bg-cyan-300 aria-pressed:text-text-dark"
-              >
-                Move / Swap
               </button>
             </header>
             <div className="flex min-h-0 flex-1 items-center justify-center">
               <ProgramRegisters
                 cards={registers}
                 disabled={isDisabled || (activeReplacement !== null && replacementIndex === null)}
-                waitingIndex={isDisabled || activeEdit ? undefined : registers.indexOf(null)}
+                waitingIndex={isDisabled || activeReplacement ? undefined : registers.indexOf(null)}
                 activeIndex={activeRegister === undefined ? undefined : activeRegister - 1}
-                onMoveCard={activeMove ? selectMoveRegister : undefined}
-                moveSourceIndex={activeMove?.index}
+                dragEnabled={canDrag}
+                canDropOn={canDropOn}
+                onCardDragStart={(index) => setDrag({ from: 'register', index })}
+                onCardDragEnd={() => setDrag(null)}
+                onDropCard={dropOnRegister}
                 onRemoveCard={(index, keyboard) => restoreFocus(() => returnCardToHand(index), keyboard)}
                 onReplaceCard={
                   replacementIndex === null
@@ -256,22 +247,22 @@ export function ProgrammingPhase({
               <div className="flex min-w-0 items-center gap-3 text-xs">
                 <GameHeading className="shrink-0">Your hand</GameHeading>
                 <span aria-live="polite" className="truncate text-text-muted">
-                  {activeMove
-                    ? activeMove.index === null
-                      ? 'Choose a source register'
-                      : `Register ${activeMove.index + 1} selected · Choose a destination`
-                    : activeReplacement
-                      ? replacementIndex === null
-                        ? 'Choose a card from your hand'
-                        : 'Choose a filled register'
-                      : `${hand.filter(Boolean).length} cards · Select to fill a register`}
+                  {activeReplacement
+                    ? replacementIndex === null
+                      ? 'Choose a card from your hand'
+                      : 'Choose a filled register'
+                    : `${hand.filter(Boolean).length} cards · Click or drag to a register`}
                 </span>
               </div>
               <DrawRegister
                 cards={hand}
-                disabled={isDisabled || isMoving}
+                disabled={isDisabled}
                 replacementIndex={activeReplacement ? replacementIndex : undefined}
                 onSelectCard={selectHandCard}
+                dragEnabled={canDrag}
+                onCardDragStart={(index) => setDrag({ from: 'hand', index })}
+                onCardDragEnd={() => setDrag(null)}
+                onReturnDrop={drag?.from === 'register' ? dropOnHand : undefined}
               />
               <div className="col-start-2 row-span-2 row-start-1 flex">
                 <CardPiles drawPileCount={drawPileCount} discardPileCount={discardPileCount} />
