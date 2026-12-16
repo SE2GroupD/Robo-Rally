@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import App from '../../App';
 import { createTestSocket } from '../fixtures/gameStream';
 import type * as GlobalSocket from '../../features/game/hooks/useGlobalSocket';
+import type * as ApiClient from '../../features/game/api/apiClient';
 import { deleteAccount } from '../../features/auth/api/deleteAccount';
 
 let socket: ReturnType<typeof createTestSocket>;
@@ -34,6 +35,10 @@ vi.mock('@neondatabase/neon-js/auth', () => {
   };
 });
 vi.mock('../../features/auth/api/deleteAccount', () => ({ deleteAccount: vi.fn() }));
+vi.mock('../../features/game/api/apiClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()),
+  API_BASE_URL: 'http://localhost:8080/api',
+}));
 
 function renderApp() {
   return render(
@@ -175,6 +180,18 @@ beforeEach(() => {
       const body = init?.body ? JSON.parse(String(init.body)) : { x: 0, y: 1 };
       hostRoom.players[0].startPosition = { x: body.x, y: body.y };
       return createResponse(hostRoom);
+    }
+    if (endpoint.endsWith('/games/active/list')) {
+      return {
+        ok: false,
+        status: 404,
+        clone() {
+          return this;
+        },
+        text: async () => '',
+        headers: new Headers(),
+        json: async () => null,
+      };
     }
     if (endpoint.endsWith('/games/active')) {
       return {
@@ -529,6 +546,225 @@ describe('room routes after the navigation merge', () => {
     await user.click(rejoinBtn);
     await expectPath('/game');
     await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'));
+  });
+
+  it('lets a player with a paused battle play a training run or host another battle and still rejoin the paused battle on time', async () => {
+    const pausedBattle = {
+      gameId: 'paused-room',
+      roomCode: 'PAUS01',
+      playerId: 'host-id',
+      hostPlayerId: 'host-id',
+      status: 'STARTED',
+      paused: true,
+      pauseEndsAtEpochMs: Date.now() + 5 * 60_000,
+      training: false,
+      maxPlayers: 2,
+      players: [
+        { playerId: 'host-id', playerName: 'pilot', startPosition: { x: 0, y: 1 }, avatarId: 1 },
+        { playerId: 'guest-id', playerName: 'guest', startPosition: { x: 0, y: 2 }, avatarId: 2 },
+      ],
+    };
+    const trainingRoom = {
+      gameId: 'training-room',
+      roomCode: 'SOLO02',
+      playerId: 'host-id',
+      hostPlayerId: 'host-id',
+      status: 'WAITING',
+      training: true,
+      maxPlayers: 6,
+      players: [{ playerId: 'host-id', playerName: 'pilot', startPosition: { x: 0, y: 1 }, avatarId: 1 }],
+    };
+
+    let trainingActive = false;
+    const baseImpl = mockFetch.getMockImplementation()!;
+    mockFetch.mockImplementation(async (url, init) => {
+      const endpoint = String(url);
+      const okJson = (body: unknown) => ({
+        ok: true,
+        status: 200,
+        clone() {
+          return this;
+        },
+        text: async () => JSON.stringify(body),
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => body,
+      });
+
+      if (endpoint.endsWith('/games/active/list')) {
+        return okJson(trainingActive ? [pausedBattle, { ...trainingRoom, status: 'STARTED', paused: false }] : [pausedBattle]);
+      }
+      if (endpoint.endsWith('/games') && init?.method === 'POST' && String(init.body).includes('"training":true')) {
+        return okJson(trainingRoom);
+      }
+      if (endpoint.endsWith('/games/training-room/start')) {
+        trainingActive = true;
+        return okJson({ ...trainingRoom, status: 'STARTED' });
+      }
+      if (endpoint.endsWith('/games/training-room/leave')) {
+        trainingActive = false;
+        return okJson({});
+      }
+      if (endpoint.includes('/games/training-room?')) {
+        return okJson({ ...trainingRoom, status: 'STARTED' });
+      }
+      if (endpoint.includes('/games/paused-room?')) {
+        return okJson(pausedBattle);
+      }
+      if (endpoint.endsWith('/game/training-room/snapshot') || endpoint.endsWith('/game/paused-room/snapshot')) {
+        const isPausedGame = endpoint.includes('paused-room');
+        return okJson({
+          hand: {
+            cards: ['MOVE_1', 'POWER_UP', 'POWER_UP', 'POWER_UP', 'POWER_UP'],
+            drawPileCount: 5,
+            discardPileCount: 0,
+            playerId: 'host-id',
+            lockedRegisters: [],
+            isLockedIn: false,
+          },
+          state: {
+            revision: 1,
+            readyPlayers: {},
+            gameId: isPausedGame ? 'paused-room' : 'training-room',
+            width: 13,
+            height: 10,
+            layout: defaultMapLayout,
+            winner: null,
+            robots: [{ playerId: 'host-id', x: isPausedGame ? 2 : 0, y: 1, direction: 'EAST' }],
+            tiles: [],
+            round: 1,
+            lockedInPlayerIds: [],
+            checkpointProgress: [{ playerId: 'host-id', nextCheckpoint: 1, completedCheckpoints: [] }],
+            totalCheckpoints: 4,
+            lastResolution: null,
+            pendingChoices: [],
+            pauseState: isPausedGame
+              ? {
+                  round: 1,
+                  requestedByPlayerId: 'host-id',
+                  status: 'PASSED',
+                  votes: { 'host-id': true, 'guest-id': true },
+                  pauseEndsAtEpochMs: pausedBattle.pauseEndsAtEpochMs,
+                  resumeReadyPlayerIds: [],
+                  pausedInCurrentRound: true,
+                }
+              : null,
+          },
+        });
+      }
+      return baseImpl(url, init);
+    });
+
+    window.history.replaceState(null, '', '/main-menu');
+    const user = userEvent.setup();
+    renderApp();
+
+    // Paused battle appears on Main Menu with its room code and countdown.
+    expect(await screen.findByRole('button', { name: 'Rejoin Paused Game (PAUS01)' })).toBeInTheDocument();
+
+    // Start a training run while PAUS01 is paused.
+    await user.click(screen.getByRole('button', { name: 'Start Training Run' }));
+    await expectPath('/game');
+    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('0,1'));
+
+    // Inside the training run, the paused-match reminder banner is shown so the player can jump back on time.
+    expect(await screen.findByText('Paused match (PAUS01)')).toBeInTheDocument();
+
+    // Leaving the training run returns to Main Menu with PAUS01 still ready to rejoin.
+    await user.click(screen.getByRole('button', { name: 'Leave Room' }));
+    await expectPath('/main-menu');
+    const rejoinPausedBtn = await screen.findByRole('button', { name: 'Rejoin Paused Game (PAUS01)' });
+
+    // Rejoining PAUS01 opens the paused battle directly with its board state intact.
+    await user.click(rejoinPausedBtn);
+    await expectPath('/game');
+    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('2,1'));
+  });
+
+  it('shows the paused-match reminder while hosting or joining another battle and switches back on time cleanly', async () => {
+    const pausedBattle = {
+      gameId: 'paused-room',
+      roomCode: 'PAUS01',
+      playerId: 'host-id',
+      hostPlayerId: 'host-id',
+      status: 'STARTED',
+      paused: true,
+      pauseEndsAtEpochMs: Date.now() + 2 * 60_000,
+      training: false,
+      maxPlayers: 2,
+      players: [
+        { playerId: 'host-id', playerName: 'pilot', startPosition: { x: 0, y: 1 }, avatarId: 1 },
+        { playerId: 'guest-id', playerName: 'guest', startPosition: { x: 0, y: 2 }, avatarId: 2 },
+      ],
+    };
+
+    const baseImpl = mockFetch.getMockImplementation()!;
+    mockFetch.mockImplementation(async (url, init) => {
+      const endpoint = String(url);
+      const okJson = (body: unknown) => ({
+        ok: true,
+        status: 200,
+        clone() {
+          return this;
+        },
+        text: async () => JSON.stringify(body),
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => body,
+      });
+
+      if (endpoint.endsWith('/games/active/list')) return okJson([pausedBattle]);
+      if (endpoint.includes('/games/paused-room?')) return okJson(pausedBattle);
+      if (endpoint.endsWith('/game/paused-room/snapshot')) {
+        return okJson({
+          hand: {
+            cards: ['MOVE_1', 'POWER_UP', 'POWER_UP', 'POWER_UP', 'POWER_UP'],
+            drawPileCount: 5,
+            discardPileCount: 0,
+            playerId: 'host-id',
+            lockedRegisters: [],
+            isLockedIn: false,
+          },
+          state: {
+            revision: 1,
+            readyPlayers: {},
+            gameId: 'paused-room',
+            width: 13,
+            height: 10,
+            layout: defaultMapLayout,
+            winner: null,
+            robots: [{ playerId: 'host-id', x: 3, y: 1, direction: 'EAST' }],
+            tiles: [],
+            round: 1,
+            lockedInPlayerIds: [],
+            checkpointProgress: [{ playerId: 'host-id', nextCheckpoint: 1, completedCheckpoints: [] }],
+            totalCheckpoints: 4,
+            lastResolution: null,
+            pendingChoices: [],
+          },
+        });
+      }
+      return baseImpl(url, init);
+    });
+
+    window.history.replaceState(null, '', '/main-menu');
+    const user = userEvent.setup();
+    renderApp();
+
+    // Wait for paused match discovery, then open Host Battle.
+    await screen.findByRole('button', { name: 'Rejoin Paused Game (PAUS01)' });
+    await user.click(screen.getByRole('button', { name: 'Host Battle' }));
+    await expectPath('/host-battle');
+    await screen.findByText('ABC234');
+
+    // Inside the hosted lobby, the paused-match reminder lets the player switch straight back to PAUS01,
+    // leaving the waiting lobby cleanly on the server.
+    const reminderRejoin = await screen.findByRole('button', { name: 'Rejoin PAUS01' });
+    await user.click(reminderRejoin);
+    await expectPath('/game');
+    await waitFor(() => expect(screen.getByLabelText('Robot position')).toHaveTextContent('3,1'));
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/games/real-room/leave'),
+      expect.objectContaining({ method: 'POST' }),
+    );
   });
 });
 

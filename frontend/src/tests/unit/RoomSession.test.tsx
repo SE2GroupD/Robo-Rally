@@ -12,6 +12,7 @@ import { useRoomSession } from '../../features/game/hooks/useRoomSession';
 import { fetchBoardState } from '../../features/game/api/gameApi';
 import {
   fetchRoom,
+  IncompleteSelectionsError,
   startRoom,
   setRoomVisibility,
   setDeckOptions,
@@ -286,6 +287,7 @@ describe('room lifecycle', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start Battle' }));
     await waitFor(() => expect(onRoomChange).toHaveBeenCalledWith(started));
     expect(startRoom).toHaveBeenCalledWith(readyRoom);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(fetchBoardState).not.toHaveBeenCalled();
     expect(screen.queryByText('Game board')).not.toBeInTheDocument();
   });
@@ -300,15 +302,14 @@ describe('room lifecycle', () => {
     expect(screen.getByText('Not ready')).toBeInTheDocument();
   });
 
-  it('keeps Start Battle disabled until every seat the host opened is filled', async () => {
+  it('lets the host start below the player limit once everyone is ready', async () => {
     render(<RoomSession initialRoom={{ ...readyRoom, maxPlayers: 3 }} onLeft={vi.fn()} />);
 
-    expect(screen.getByText('Waiting for 1 more player to join (2/3 players).')).toBeInTheDocument();
-    expect(screen.queryByText('All pilots are ready. Start when you are.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
+    expect(screen.getByText('All pilots are ready. Start when you are.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Battle' })).toBeEnabled();
   });
 
-  it('disables Start Battle and lists players missing robot or start tile', async () => {
+  it('can cancel, reopen and confirm a start when the host and guest each have a partial selection', async () => {
     const unreadyRoom: JoinedRoom = {
       ...host,
       players: [
@@ -320,8 +321,102 @@ describe('room lifecycle', () => {
 
     render(<RoomSession initialRoom={unreadyRoom} onLeft={vi.fn()} />);
 
-    expect(screen.getByText('Waiting for Host to select a start tile, Alice to select a robot.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
+    const launch = screen.getByRole('button', { name: 'Start Battle' });
+    await userEvent.click(launch);
+    const dialog = screen.getByRole('dialog', {
+      name: 'Are you sure you want to start the game now? Not all players have selected a robot and a start tile.',
+    });
+    expect(startRoom).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: "Cancel, don't start yet" }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(launch).toHaveFocus();
+    expect(screen.getAllByText('No tile')).toHaveLength(1);
+    expect(screen.getAllByText('No robot')).toHaveLength(1);
+    expect(startRoom).not.toHaveBeenCalled();
+
+    await userEvent.click(launch);
+    vi.mocked(startRoom).mockRejectedValueOnce(new RoomRequestError('Conflict', 409));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, start the game' }));
+    expect(startRoom).toHaveBeenCalledExactlyOnceWith(unreadyRoom, true);
+    expect(await screen.findByText('Could not start. Please try again.')).toBeInTheDocument();
+    expect(launch).toBeEnabled();
+  });
+
+  it('refreshes a stale ready lobby and asks before assigning a newly missing selection', async () => {
+    const belowLimit = { ...readyRoom, maxPlayers: 4 };
+    const incomplete = { ...belowLimit, players: [belowLimit.players[0], { ...belowLimit.players[1], startPosition: null }] };
+    vi.mocked(fetchRoom).mockResolvedValueOnce(belowLimit).mockResolvedValueOnce(incomplete);
+    vi.mocked(startRoom)
+      .mockRejectedValueOnce(new IncompleteSelectionsError())
+      .mockResolvedValueOnce({ ...belowLimit, status: 'STARTED' });
+    const onRoomChange = vi.fn();
+    render(<RoomSession initialRoom={belowLimit} onLeft={vi.fn()} onRoomChange={onRoomChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Start Battle' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(startRoom).toHaveBeenCalledExactlyOnceWith(belowLimit);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, start the game' }));
+    expect(startRoom).toHaveBeenLastCalledWith(incomplete, true);
+    expect(onRoomChange).toHaveBeenLastCalledWith({ ...belowLimit, status: 'STARTED' });
+  });
+
+  it('keeps confirmation with two remaining pilots and withdraws it when only the host remains', async () => {
+    const incomplete = {
+      ...readyRoom,
+      maxPlayers: 3,
+      players: readyRoom.players.map((player) => ({ ...player, avatarId: null })),
+    };
+    const threePilots = {
+      ...incomplete,
+      players: [...incomplete.players, { playerId: 'guest-2', playerName: 'Another pilot', avatarId: null }],
+    };
+    vi.mocked(fetchRoom)
+      .mockResolvedValueOnce(threePilots)
+      .mockResolvedValueOnce(incomplete)
+      .mockResolvedValueOnce({ ...host, maxPlayers: 3 })
+      .mockResolvedValueOnce(incomplete);
+    render(<RoomSession initialRoom={threePilots} onLeft={vi.fn()} />);
+    const launch = screen.getByRole('button', { name: 'Start Battle' });
+    await userEvent.click(launch);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await act(async () => roomSocket.announceRoomUpdate());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await act(async () => roomSocket.announceRoomUpdate());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(launch).toBeDisabled();
+    await act(async () => roomSocket.announceRoomUpdate());
+    expect(launch).toBeEnabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(startRoom).not.toHaveBeenCalled();
+  });
+
+  it('explains how to retry if a stale lobby is already ready again when refreshed', async () => {
+    vi.mocked(fetchRoom).mockResolvedValue(readyRoom);
+    vi.mocked(startRoom).mockRejectedValueOnce(new IncompleteSelectionsError());
+    render(<RoomSession initialRoom={readyRoom} onLeft={vi.fn()} />);
+    const launch = screen.getByRole('button', { name: 'Start Battle' });
+    await userEvent.click(launch);
+    expect(
+      await screen.findByText('The selections changed. Everyone is ready now. Select Start Battle again.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.click(launch);
+    expect(startRoom).toHaveBeenCalledTimes(2);
+    expect(startRoom).toHaveBeenLastCalledWith(readyRoom);
+  });
+
+  it('permits a full lobby on a map with fewer start tiles than the configured seat limit', async () => {
+    const smallerMap = {
+      ...readyRoom,
+      maxPlayers: 4,
+      startBoardConfig: [
+        { x: 0, y: 1 },
+        { x: 0, y: 2 },
+      ],
+    };
+    vi.mocked(fetchRoom).mockResolvedValue(smallerMap);
+    render(<RoomSession initialRoom={smallerMap} onLeft={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Start Battle' }));
+    expect(startRoom).toHaveBeenCalledExactlyOnceWith(smallerMap);
   });
 
   it('displays readiness badges for all players in the lobby', async () => {
@@ -471,7 +566,7 @@ it.each(['host', 'guest'])('takes the %s straight into a room that had already s
   expect(screen.getByText('Active game route')).toBeInTheDocument();
 });
 
-it('updates readiness when the server announces a change and disables starting again after a player loses their selection', async () => {
+it('updates readiness when a player loses their selection and keeps the host start action available', async () => {
   vi.useFakeTimers();
   vi.mocked(fetchRoom)
     .mockResolvedValueOnce(readyRoom)
@@ -482,7 +577,8 @@ it('updates readiness when the server announces a change and disables starting a
   expect(screen.getByRole('button', { name: 'Start Battle' })).toBeEnabled();
   expect(screen.getAllByText('Ready')).toHaveLength(2);
   await act(async () => roomSocket.announceRoomUpdate());
-  expect(screen.getByRole('button', { name: 'Start Battle' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Start Battle' })).toBeEnabled();
+  expect(screen.getByText('Starting now will randomly assign missing robots and start tiles.')).toBeInTheDocument();
   expect(screen.getAllByText('No tile')).toHaveLength(2);
   expect(startRoom).not.toHaveBeenCalled();
 });

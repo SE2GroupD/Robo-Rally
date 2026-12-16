@@ -21,6 +21,17 @@ export async function fetchPlayerHand(roomId: string): Promise<PlayerHandDto> {
   return response.json();
 }
 
+/** Tell the server the round's activation has been shown; it deals the next hand only after that. */
+export async function finishActivation(roomId: string, round: number): Promise<void> {
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL}/game/${encodeURIComponent(roomId)}/activation/${round}/finished`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error('Could not finish the activation');
+}
+
 export async function submitProgramRegister(roomId: string, payload: ProgramRegisterDto): Promise<void> {
   const token = await getValidToken();
 

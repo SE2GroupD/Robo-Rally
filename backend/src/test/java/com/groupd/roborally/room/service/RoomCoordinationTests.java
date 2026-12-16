@@ -177,7 +177,8 @@ class RoomCoordinationTests {
         GameRoom room = createBattleRoom();
         rooms.startRoom(room.gameId(), "host");
         var program = new ProgramSubmission(games.getPlayerHand(room.gameId(), "guest").cards().stream()
-                .filter(card -> card != CardType.WEASEL_ROUTINE && card != CardType.SANDBOX_ROUTINE).limit(5).toList());
+                .filter(card -> card != CardType.WEASEL_ROUTINE && card != CardType.SANDBOX_ROUTINE
+                        && card != CardType.AGAIN).limit(5).toList());
         CountDownLatch submitting = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         doAnswer(invocation -> {

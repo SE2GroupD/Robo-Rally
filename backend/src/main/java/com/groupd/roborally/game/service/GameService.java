@@ -14,6 +14,9 @@ public interface GameService {
     /** The player's current hand (dealt on first request each round). */
     PlayerHandResultResponse getPlayerHand(UUID gameId, String playerId);
 
+    /** The player's client has shown the round's activation, so their next hand may be dealt. */
+    void finishActivation(UUID gameId, String playerId, int round);
+
     /**
      * Locks in the player's registers; resolves the round when the last player
      * locks in.
@@ -73,4 +76,9 @@ public interface GameService {
     void resumePauseEarly(UUID gameId, String hostPlayerId);
 
     void tickPauseTimers(UUID gameId);
+
+    /** Returns read-only session status (over / paused / resume deadline) without creating a session or recording presence. */
+    default ActiveGameStatus getActiveGameStatus(UUID gameId) {
+        return ActiveGameStatus.NOT_STARTED;
+    }
 }

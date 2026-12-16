@@ -12,7 +12,7 @@ import java.util.Set;
  */
 public class PauseState {
 
-    private final int round;
+    private int round;
     private final String requestedByPlayerId;
     private PauseVoteStatus status;
     private final Map<String, Boolean> votes = new LinkedHashMap<>();
@@ -71,7 +71,13 @@ public class PauseState {
         votes.put(playerId, approve);
     }
 
-    public void markPassed(Instant pausedAt, Instant pauseEndsAt) {
+    public void waitForActivation() {
+        this.status = PauseVoteStatus.PENDING_ACTIVATION;
+        this.voteEndsAt = null;
+    }
+
+    public void markPassed(int round, Instant pausedAt, Instant pauseEndsAt) {
+        this.round = round;
         this.status = PauseVoteStatus.PASSED;
         this.voteEndsAt = null;
         this.pausedAt = pausedAt;

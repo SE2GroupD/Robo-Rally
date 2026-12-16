@@ -35,7 +35,11 @@ public interface RoomService {
 
     GameRoom getRoom(UUID gameId, String playerId);
 
-    GameRoom startRoom(UUID gameId, String playerId);
+    default GameRoom startRoom(UUID gameId, String playerId) {
+        return startRoom(gameId, playerId, false);
+    }
+
+    GameRoom startRoom(UUID gameId, String playerId, boolean autoAssignMissing);
 
     void leaveRoom(UUID gameId, String playerId);
 
@@ -72,5 +76,11 @@ public interface RoomService {
     /** Returns the ongoing STARTED room the player belongs to, or null if none. */
     default GameRoom findActiveRoomForPlayer(String playerId) {
         return null;
+    }
+
+    /** Returns all ongoing STARTED rooms the player belongs to. */
+    default List<GameRoom> findActiveRoomsForPlayer(String playerId) {
+        GameRoom active = findActiveRoomForPlayer(playerId);
+        return active == null ? List.of() : List.of(active);
     }
 }

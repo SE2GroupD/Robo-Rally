@@ -23,6 +23,7 @@ public class GameSession {
 
     public static final Duration PAUSE_VOTE_DURATION = Duration.ofSeconds(15);
     public static final Duration PAUSE_DURATION = Duration.ofMinutes(2);
+    private static final Duration ACTIVATION_ACK_TIMEOUT = Duration.ofMinutes(1);
 
     private final GameMap gameMap;
     private final Map<String, Robot> robots = new LinkedHashMap<>();
@@ -49,6 +50,7 @@ public class GameSession {
     private boolean stopped; // too few players left to race
     private boolean historyRecorded;
     private PauseState pauseState;
+    private Instant activationAckDeadline;
     private Integer pausedInRound;
     private Instant programmingTimerDeadline;
     private Long frozenProgrammingTimerRemainingMs;
@@ -139,6 +141,9 @@ public class GameSession {
         stopped = true;
         setProgrammingDeadline(null);
         activeRound = null;
+        clearChoiceDeadlines();
+        pauseState = null;
+        activationAckDeadline = null;
     }
 
     public Map<String, Robot> getRobots() {
@@ -191,6 +196,15 @@ public class GameSession {
         if (pauseState != null) {
             pauseState.removePlayer(playerId);
         }
+        if (choiceDeadline != null && playerId.equals(choiceDeadline.playerId())) {
+            choiceDeadline = null;
+            choicePresentationId = null;
+        }
+        if (frozenInteractiveChoiceDeadline != null && playerId.equals(frozenInteractiveChoiceDeadline.playerId())) {
+            frozenInteractiveChoiceDeadline = null;
+            frozenInteractiveChoiceRemainingMs = null;
+            choicePresentationId = null;
+        }
     }
 
     public PlayerMat getPlayerMat(String playerId) {
@@ -223,6 +237,7 @@ public class GameSession {
         if (registers == null || registers.size() != PlayerMat.REGISTER_COUNT) {
             throw new IllegalArgumentException("A draft must have exactly five slots.");
         }
+        PlayerMat.validateFirstRegister(registers);
         List<Card> available = new java.util.ArrayList<>(mat.getCurrentHand());
         for (Card card : registers) {
             if (card != null && !available.remove(card)) {
@@ -356,9 +371,19 @@ public class GameSession {
         replayHistory.add(resolution);
         submittedRegisters.clear();
         registerProgress.clear();
-        pauseState = null;
+        if (isOver() || (pauseState != null && pauseState.getStatus() != PauseVoteStatus.OPEN && !isPausePending())) {
+            pauseState = null;
+        }
         programDrafts.clear();
+        clearChoiceDeadlines();
         round++;
+    }
+
+    private void clearChoiceDeadlines() {
+        choiceDeadline = null;
+        choicePresentationId = null;
+        frozenInteractiveChoiceDeadline = null;
+        frozenInteractiveChoiceRemainingMs = null;
     }
 
     public PauseState getPauseState() {
@@ -367,6 +392,18 @@ public class GameSession {
 
     public boolean isPaused() {
         return pauseState != null && pauseState.getStatus() == PauseVoteStatus.PASSED;
+    }
+
+    public boolean isPausePending() {
+        return pauseState != null && pauseState.getStatus() == PauseVoteStatus.PENDING_ACTIVATION;
+    }
+
+    public boolean isPauseVoteOpen() {
+        return pauseState != null && pauseState.getStatus() == PauseVoteStatus.OPEN;
+    }
+
+    public boolean isPauseBlockingTimers() {
+        return isPaused() || isPauseVoteOpen();
     }
 
     public boolean hasPausedInCurrentRound() {
@@ -445,6 +482,9 @@ public class GameSession {
         if (isPaused()) {
             throw new IllegalStateException("The game is already paused.");
         }
+        if (isPausePending()) {
+            throw new IllegalStateException("A pause has already been approved for the end of activation.");
+        }
         if (pauseState != null && pauseState.getStatus() == PauseVoteStatus.OPEN) {
             throw new IllegalStateException("A pause vote is already open.");
         }
@@ -456,6 +496,9 @@ public class GameSession {
             throw new IllegalArgumentException("Resume time must be in the future.");
         }
         pauseState = new PauseState(round, playerId, now.plus(PAUSE_VOTE_DURATION), targetResumeAt);
+        // Freeze live timers immediately while the pause vote is open so a special-card choice
+        // or programming timer cannot expire and auto-pick while players are voting.
+        freezeTimers(now);
         evaluateOpenPauseVote(disconnectedPlayerIds, now, false);
     }
 
@@ -523,6 +566,9 @@ public class GameSession {
             boolean expired = pauseState.getVoteEndsAt() != null && !now.isBefore(pauseState.getVoteEndsAt());
             return evaluateOpenPauseVote(disconnectedPlayerIds, now, expired);
         }
+        if (isPausePending()) {
+            return applyPendingPause(disconnectedPlayerIds, now);
+        }
         if (pauseState.getStatus() == PauseVoteStatus.PASSED) {
             if (areAllPlayersRejoinedAndReady(disconnectedPlayerIds) || isPauseScheduleExpired(now)) {
                 resumeFromPause(now);
@@ -550,18 +596,49 @@ public class GameSession {
         long unvotedConnected = Math.max(0L, totalConnected - yesVotes - noVotes);
 
         if (yesVotes * 2 > totalConnected) {
-            enterPause(now);
+            if (activeRound != null || hasActivationViewers(disconnectedPlayerIds)) {
+                pauseState.waitForActivation();
+                restoreFrozenTimers(now);
+                applyPendingPause(disconnectedPlayerIds, now);
+            } else {
+                enterPause(now);
+            }
             return true;
         }
         if (forceExpire || (yesVotes + unvotedConnected) * 2 <= totalConnected) {
             pauseState.markFailed();
+            restoreFrozenTimers(now);
             return true;
         }
         return false;
     }
 
-    private void enterPause(Instant now) {
-        pausedInRound = round;
+    public boolean applyPendingPause(Collection<String> disconnectedPlayerIds, Instant now) {
+        if (!isPausePending() || isOver() || activeRound != null) {
+            return false;
+        }
+        // Start the fallback once the final replay is ready, so an interactive choice can take its full time.
+        if (activationAckDeadline == null) {
+            activationAckDeadline = now.plus(ACTIVATION_ACK_TIMEOUT);
+        }
+        if (now.isBefore(activationAckDeadline) && hasActivationViewers(disconnectedPlayerIds)) {
+            return false;
+        }
+        activationAckDeadline = null;
+        enterPause(now);
+        return true;
+    }
+
+    private boolean hasActivationViewers(Collection<String> disconnectedPlayerIds) {
+        // Once the programming countdown starts (even if frozen during an open pause vote),
+        // clients have already moved on from the replay.
+        Collection<String> disconnected = disconnectedPlayerIds == null ? List.of() : disconnectedPlayerIds;
+        return programmingTimerDeadline == null && frozenProgrammingTimerRemainingMs == null
+                && playerMats.entrySet().stream()
+                        .anyMatch(entry -> !disconnected.contains(entry.getKey()) && entry.getValue().isWatchingActivation());
+    }
+
+    private void freezeTimers(Instant now) {
         if (programmingTimerDeadline != null) {
             frozenProgrammingTimerRemainingMs = Math.max(0L, Duration.between(now, programmingTimerDeadline).toMillis());
             programmingTimerDeadline = null;
@@ -575,14 +652,9 @@ public class GameSession {
             frozenInteractiveChoiceRemainingMs = Math.max(0L, Duration.between(now, choiceDeadline.expiresAt()).toMillis());
             choiceDeadline = null;
         }
-        Instant targetEnd = pauseState.getRequestedResumeAt();
-        if (targetEnd == null || !targetEnd.isAfter(now)) {
-            targetEnd = now.plus(PAUSE_DURATION);
-        }
-        pauseState.markPassed(now, targetEnd);
     }
 
-    public void resumeFromPause(Instant now) {
+    private void restoreFrozenTimers(Instant now) {
         if (frozenProgrammingTimerRemainingMs != null) {
             programmingTimerDeadline = now.plusMillis(frozenProgrammingTimerRemainingMs);
             frozenProgrammingTimerRemainingMs = null;
@@ -592,13 +664,34 @@ public class GameSession {
             frozenChoiceTimerRemainingMs = null;
         }
         if (frozenInteractiveChoiceDeadline != null && frozenInteractiveChoiceRemainingMs != null) {
-            choiceDeadline = new InteractiveChoiceDeadline(
-                    frozenInteractiveChoiceDeadline.playerId(),
-                    frozenInteractiveChoiceDeadline.registerNumber(),
-                    now.plusMillis(frozenInteractiveChoiceRemainingMs));
+            String choicePlayerId = frozenInteractiveChoiceDeadline.playerId();
+            Robot choiceRobot = robots.get(choicePlayerId);
+            boolean stillValidChoice = !isOver()
+                    && choiceRobot != null
+                    && (activeRound == null || activeRound.isWaitingForCardChoice(choiceRobot));
+            if (stillValidChoice) {
+                choiceDeadline = new InteractiveChoiceDeadline(
+                        choicePlayerId,
+                        frozenInteractiveChoiceDeadline.registerNumber(),
+                        now.plusMillis(frozenInteractiveChoiceRemainingMs));
+            }
             frozenInteractiveChoiceDeadline = null;
             frozenInteractiveChoiceRemainingMs = null;
         }
+    }
+
+    private void enterPause(Instant now) {
+        pausedInRound = round;
+        freezeTimers(now);
+        Instant targetEnd = pauseState.getRequestedResumeAt();
+        if (targetEnd == null || !targetEnd.isAfter(now)) {
+            targetEnd = now.plus(PAUSE_DURATION);
+        }
+        pauseState.markPassed(round, now, targetEnd);
+    }
+
+    public void resumeFromPause(Instant now) {
+        restoreFrozenTimers(now);
         if (pauseState != null) {
             pauseState.markResumed();
         }

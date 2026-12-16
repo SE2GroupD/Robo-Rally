@@ -128,6 +128,62 @@ describe('MainMenuPage profile menu', () => {
     expect(onQuitGame).toHaveBeenCalledTimes(1);
   });
 
+  it('lists multiple paused and ongoing games independently while keeping new-game actions enabled', async () => {
+    const onRejoinGameById = vi.fn();
+    const onQuitGameById = vi.fn();
+    const onHostBattle = vi.fn();
+    const onJoinBattle = vi.fn();
+    render(
+      <MainMenuPage
+        username="Ada"
+        onLogout={vi.fn()}
+        onChangePassword={vi.fn()}
+        onDeleteAccount={vi.fn()}
+        onStartGame={vi.fn()}
+        onHostBattle={onHostBattle}
+        onJoinBattle={onJoinBattle}
+        onMatchHistory={vi.fn()}
+        onProfile={vi.fn()}
+        ongoingGames={[
+          {
+            gameId: 'g-paused',
+            roomCode: 'PAUS01',
+            paused: true,
+            pauseEndsAtEpochMs: Date.now() + 4 * 60_000,
+            training: false,
+          },
+          {
+            gameId: 'g-active',
+            roomCode: 'ACTV02',
+            paused: false,
+            training: true,
+          },
+        ]}
+        onRejoinGameById={onRejoinGameById}
+        onQuitGameById={onQuitGameById}
+      />,
+    );
+
+    expect(screen.getByText('Your ongoing games (2)')).toBeInTheDocument();
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(screen.getByText(/You can host, join, or train in another game while paused/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Rejoin Paused Game (PAUS01)' }));
+    expect(onRejoinGameById).toHaveBeenCalledWith('g-paused');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Rejoin Ongoing Game (ACTV02)' }));
+    expect(onRejoinGameById).toHaveBeenCalledWith('g-active');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Quit PAUS01' }));
+    expect(onQuitGameById).toHaveBeenCalledWith('g-paused');
+
+    // Host Battle and Join Battle remain usable while another game is paused.
+    await userEvent.click(screen.getByRole('button', { name: 'Host Battle' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join Battle' }));
+    expect(onHostBattle).toHaveBeenCalledTimes(1);
+    expect(onJoinBattle).toHaveBeenCalledTimes(1);
+  });
+
   it('has Delete Account in the profile menu, not in the list of menu buttons', async () => {
     const onDeleteAccount = vi.fn();
     renderMenu({ onDeleteAccount });

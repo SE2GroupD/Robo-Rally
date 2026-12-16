@@ -9,6 +9,7 @@ import type {
   TurnResolutionDto,
 } from '../types/GameStateDto';
 import { playSound } from './useSound';
+import { motionFrameCount, positionAtMotionFrame, synchronizePushMotion, tilesBetween } from '../data/replayMotion';
 
 export interface MatchReplayFrame {
   round: number;
@@ -17,6 +18,8 @@ export interface MatchReplayFrame {
   robots: RobotStateDto[];
   cards: Record<string, CardType>;
   replacements: Record<string, CardType>;
+  revealedRegisters: Record<string, CardType>[];
+  registerReplacements: Record<string, CardType>[];
   damage: Record<string, number>;
   rebooted: string[];
   beams: LaserBeamDto[];
@@ -25,19 +28,6 @@ export interface MatchReplayFrame {
 }
 
 const BASE_DELAY_MS = 700;
-
-function tilesBetween(from: RobotStateDto, to: RobotStateDto) {
-  const tiles: Pick<RobotStateDto, 'x' | 'y'>[] = [];
-  let { x, y } = from;
-  const dx = Math.sign(to.x - x);
-  const dy = Math.sign(to.y - y);
-  while (x !== to.x || y !== to.y) {
-    if (x !== to.x) x += dx;
-    else y += dy;
-    tiles.push({ x, y });
-  }
-  return tiles;
-}
 
 export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): MatchReplayFrame[] {
   const frames: MatchReplayFrame[] = [];
@@ -50,6 +40,8 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
     });
 
   for (const round of rounds) {
+    let revealedRegisters: MatchReplayFrame['revealedRegisters'] = [];
+    let registerReplacements: MatchReplayFrame['registerReplacements'] = [];
     const current = new Map(round.startingRobots.map((robot) => [robot.playerId, { ...robot }]));
     frames.push({
       round: round.round,
@@ -58,6 +50,8 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
       robots: [...current.values()],
       cards: {},
       replacements: {},
+      revealedRegisters,
+      registerReplacements,
       damage: {},
       rebooted: [],
       beams: [],
@@ -66,28 +60,49 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
     });
 
     for (const register of round.steps) {
+      const index = register.registerNumber - 1;
+      if (round.revealedRegisters && index >= revealedRegisters.length) {
+        revealedRegisters = round.revealedRegisters.slice(0, register.registerNumber);
+      }
       for (const phase of register.phases) {
         const cards = Object.fromEntries(phase.robots.flatMap((robot) => (robot.card ? [[robot.playerId, robot.card]] : [])));
         const replacements = Object.fromEntries(
           phase.robots.flatMap((robot) => (robot.replacement ? [[robot.playerId, robot.replacement]] : [])),
         );
+        // A later phase can add a replacement to the same register. Keep earlier frames intact.
+        const known = registerReplacements[index];
+        const updates = Object.entries(replacements).filter(
+          ([id, card]) => revealedRegisters[index]?.[id] && known?.[id] !== card,
+        );
+        if (updates.length) {
+          registerReplacements = registerReplacements.slice();
+          registerReplacements[index] = { ...known, ...Object.fromEntries(updates) };
+        }
         const damage = Object.fromEntries(
           phase.robots.flatMap((robot) => (robot.damageTaken ? [[robot.playerId, robot.damageTaken]] : [])),
         );
         const rebooted = phase.robots.filter((robot) => robot.rebooted).map((robot) => robot.playerId);
-        const paths = phase.robots.map((robot) => ({
-          robot,
-          tiles:
-            robot.rebooted && robot.fellX != null && robot.fellY != null
-              ? tilesBetween(current.get(robot.playerId) ?? robot, { ...robot, x: robot.fellX, y: robot.fellY })
-              : tilesBetween(current.get(robot.playerId) ?? robot, robot),
-        }));
-        const frameCount = Math.max(1, ...paths.map(({ tiles }) => tiles.length));
+        const paths = synchronizePushMotion(
+          phase.robots.map((robot) => {
+            const previous = current.get(robot.playerId) ?? robot;
+            return {
+              target: robot,
+              start: previous,
+              tiles:
+                robot.rebooted && robot.fellX != null && robot.fellY != null
+                  ? tilesBetween(previous, { ...robot, x: robot.fellX, y: robot.fellY })
+                  : tilesBetween(previous, robot),
+              synchronizePushes: !robot.rebooted,
+            };
+          }),
+        );
+        const frameCount = motionFrameCount(paths);
 
         for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
           const isLast = frameIndex === frameCount - 1;
-          for (const { robot, tiles } of paths) {
-            const tile = isLast && robot.rebooted ? robot : (tiles[Math.min(frameIndex, tiles.length - 1)] ?? robot);
+          for (const path of paths) {
+            const robot = path.target;
+            const tile = isLast && robot.rebooted ? robot : positionAtMotionFrame(path, frameIndex);
             current.set(robot.playerId, {
               playerId: robot.playerId,
               x: tile.x,
@@ -108,6 +123,8 @@ export function buildMatchReplayFrames(rounds: readonly TurnResolutionDto[]): Ma
             robots: [...current.values()].map((robot) => ({ ...robot })),
             cards,
             replacements,
+            revealedRegisters,
+            registerReplacements,
             damage: isLast ? damage : {},
             rebooted: isLast ? rebooted : [],
             beams: isLast ? (phase.beams ?? []) : [],

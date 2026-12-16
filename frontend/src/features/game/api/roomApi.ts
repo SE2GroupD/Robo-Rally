@@ -29,6 +29,12 @@ export interface CreatedRoom extends DeckOptions {
   }[];
   /** Robot names each player has saved or been offered, so no two robots share one. */
   reservedRobotNames?: ReservedRobotName[];
+  /** Present on active-room responses: true when this is a solo training run. */
+  training?: boolean;
+  /** Present on active-room responses: true when this match is currently paused by vote. */
+  paused?: boolean;
+  /** Present on active-room responses: scheduled resume time in epoch ms while paused. */
+  pauseEndsAtEpochMs?: number | null;
 }
 
 export interface ReservedRobotName {
@@ -125,6 +131,9 @@ export interface JoinedRoom extends DeckOptions {
     robotName?: string | null;
   }[];
   reservedRobotNames?: ReservedRobotName[];
+  training?: boolean;
+  paused?: boolean;
+  pauseEndsAtEpochMs?: number | null;
 }
 
 export async function joinRoom(roomCode: string, playerName: string): Promise<JoinedRoom> {
@@ -248,6 +257,32 @@ export async function fetchActiveRoom(signal?: AbortSignal): Promise<JoinedRoom 
 
   const room = await response.json();
   return validateRoom(room, true) && room.status === 'STARTED' ? room : null;
+}
+
+/**
+ * Fetches all ongoing STARTED matches for the current account, including pause deadlines.
+ * Returns null if the multi-room endpoint is unavailable and no active room was discovered via fallback,
+ * so callers do not discard locally tracked rooms against older servers.
+ */
+export async function fetchActiveRooms(signal?: AbortSignal): Promise<JoinedRoom[] | null> {
+  if (!API_BASE_URL) return null;
+
+  const token = await getValidToken();
+  const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/games/active/list`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+  });
+
+  if (response.ok && response.status !== 204) {
+    const body = await response.json().catch(() => null);
+    if (Array.isArray(body)) {
+      return body.filter((room): room is JoinedRoom => validateRoom(room, true) && room.status === 'STARTED');
+    }
+  }
+
+  // Fallback for older servers that only implement GET /api/games/active.
+  const single = await fetchActiveRoom(signal);
+  return single ? [single] : null;
 }
 
 export async function listPublicRooms(signal?: AbortSignal): Promise<PublicRoom[]> {
@@ -380,6 +415,12 @@ export class RoomRequestError extends Error {
   }
 }
 
+export class IncompleteSelectionsError extends RoomRequestError {
+  constructor() {
+    super('Some players still need a robot or start tile.', 409);
+  }
+}
+
 /** Why the host removed a player from the lobby. */
 export type KickReason = 'INACTIVE' | 'NOT_READY' | 'INAPPROPRIATE_NAME' | 'OTHER';
 
@@ -413,8 +454,11 @@ async function kickedError(response: Response): Promise<KickedError | null> {
 async function roomRequest(
   room: JoinedRoom,
   action?: 'start' | 'leave',
-  signal?: AbortSignal,
-  keepalive = false,
+  {
+    signal,
+    keepalive = false,
+    autoAssignMissing = false,
+  }: { signal?: AbortSignal; keepalive?: boolean; autoAssignMissing?: boolean } = {},
 ): Promise<Response> {
   if (!API_BASE_URL) throw new Error('Room service is unavailable.');
 
@@ -433,11 +477,15 @@ async function roomRequest(
   const response = await fetch(url, {
     method: action ? 'POST' : 'GET',
     headers,
-    body: action ? JSON.stringify({ playerId: room.playerId }) : undefined,
+    body: action ? JSON.stringify({ playerId: room.playerId, ...(autoAssignMissing && { autoAssignMissing }) }) : undefined,
     keepalive,
     signal: keepalive ? undefined : signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
   });
   if (response.status === 403) throw (await kickedError(response)) ?? new RoomRequestError('Room request failed.', 403);
+  if (action === 'start' && response.status === 409) {
+    const body = await response.json().catch(() => null);
+    if (body?.code === 'INCOMPLETE_SELECTIONS') throw new IncompleteSelectionsError();
+  }
   if (!response.ok) throw new RoomRequestError('Room request failed.', response.status);
   return response;
 }
@@ -468,15 +516,15 @@ async function readRoom(response: Response, expected: JoinedRoom): Promise<Joine
 }
 
 export async function fetchRoom(room: JoinedRoom, signal: AbortSignal): Promise<JoinedRoom> {
-  return readRoom(await roomRequest(room, undefined, signal), room);
+  return readRoom(await roomRequest(room, undefined, { signal }), room);
 }
 
-export async function startRoom(room: JoinedRoom): Promise<JoinedRoom> {
-  return readRoom(await roomRequest(room, 'start'), room);
+export async function startRoom(room: JoinedRoom, autoAssignMissing = false): Promise<JoinedRoom> {
+  return readRoom(await roomRequest(room, 'start', { autoAssignMissing }), room);
 }
 
 export async function leaveRoom(room: JoinedRoom, options?: { keepalive?: boolean }): Promise<void> {
-  await roomRequest(room, 'leave', undefined, options?.keepalive);
+  await roomRequest(room, 'leave', options);
 }
 
 /** Host only: removes a guest from the lobby, optionally saying why. */

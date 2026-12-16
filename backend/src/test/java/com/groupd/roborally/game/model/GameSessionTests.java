@@ -55,6 +55,13 @@ class GameSessionTests {
     }
 
     @Test
+    void rejectsAgainInTheFirstRegisterOfADraft() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+        assertThrows(IllegalArgumentException.class,
+                () -> session.setProgramDraft("a", java.util.Arrays.asList(Card.AGAIN, null, null, null, null)));
+    }
+
+    @Test
     void verifyUnknownPlayersAreRejected() {
         assertThrows(IllegalStateException.class, () -> session.getPlayerMat("ghost"));
         assertThrows(IllegalStateException.class, () -> session.submitRegisters("ghost", PROGRAM));

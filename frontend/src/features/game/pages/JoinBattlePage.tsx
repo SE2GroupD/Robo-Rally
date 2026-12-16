@@ -5,6 +5,7 @@ import { Button } from '../../../foundation/components/button/Button';
 import { TextInput } from '../../../foundation/components/text-input/TextInput';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
+import { PausedGamesReminder } from '../components/room/PausedGamesReminder';
 import { ReadyHold, StartCountdown } from '../components/room/start-countdown/StartCountdown';
 import { useStartCountdown } from '../hooks/useStartCountdown';
 import { JoinAlert } from '../components/room/join-alert/JoinAlert';
@@ -34,9 +35,21 @@ interface JoinBattlePageProps {
   onJoined: (room: JoinedRoom) => void;
   onBack: () => void;
   onRoomChange?: (room: JoinedRoom) => void;
+  otherPausedRooms?: readonly JoinedRoom[];
+  onRejoinPausedGame?: (gameId: string) => void;
+  onRefreshPausedRooms?: () => void;
 }
 
-export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange }: JoinBattlePageProps) {
+export function JoinBattlePage({
+  username,
+  room,
+  onJoined,
+  onBack,
+  onRoomChange,
+  otherPausedRooms,
+  onRejoinPausedGame,
+  onRefreshPausedRooms,
+}: JoinBattlePageProps) {
   const [roomCode, setRoomCode] = useState('');
   const [privateError, setPrivateError] = useState('');
   const [errorTitle, setErrorTitle] = useState('');
@@ -44,7 +57,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
   const [rooms, setRooms] = useState<PublicRoom[]>([]);
   const [publicError, setPublicError] = useState('');
   const [joinError, setJoinError] = useState('');
-  const [statusFilter, setStatusFilter] = useState<PublicRoomStatus | 'ALL'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<PublicRoomStatus | 'ALL'>('OPEN');
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
   const [joiningGameId, setJoiningGameId] = useState<string | null>(null);
   const mounted = useRef(true);
@@ -173,6 +186,9 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
       panelClassName="max-w-6xl"
       variant="task"
     >
+      {otherPausedRooms && otherPausedRooms.length > 0 && onRejoinPausedGame && (
+        <PausedGamesReminder pausedRooms={otherPausedRooms} onRejoin={onRejoinPausedGame} onRefresh={onRefreshPausedRooms} />
+      )}
       {room ? (
         <RoomSession initialRoom={room} onLeft={onBack} onRoomChange={onRoomChange} />
       ) : (
@@ -228,7 +244,7 @@ export function JoinBattlePage({ username, room, onJoined, onBack, onRoomChange 
 
                 {!isLoadingRooms && visibleRooms.length === 0 && (
                   <p className="m-0 text-text-muted">
-                    {statusFilter === 'ALL' ? 'No public rooms.' : 'No public rooms with this status.'}
+                    {rooms.length === 0 ? 'No public rooms.' : 'No public rooms with this status.'}
                   </p>
                 )}
 

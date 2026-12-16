@@ -321,6 +321,27 @@ describe('public rooms', () => {
 });
 
 describe('room lifecycle', () => {
+  it('sends the automatic assignment flag only on a confirmed start', async () => {
+    const api = await loadApi();
+    for (const confirmed of [false, true]) {
+      reply(200, { ...room, status: 'STARTED' });
+      await api.startRoom(room, confirmed);
+      expect(lastCall().url).toBe('https://api.test/api/games/g1/start');
+      expect(lastCall().init.method).toBe('POST');
+      expect(JSON.parse(lastCall().init.body as string)).toEqual(
+        confirmed ? { playerId: 'p1', autoAssignMissing: true } : { playerId: 'p1' },
+      );
+    }
+  });
+
+  it('distinguishes a stale selection from other start conflicts', async () => {
+    const api = await loadApi();
+    reply(409, { code: 'INCOMPLETE_SELECTIONS' });
+    await expect(api.startRoom(room)).rejects.toBeInstanceOf(api.IncompleteSelectionsError);
+    reply(409, {});
+    await expect(api.startRoom(room)).rejects.toMatchObject({ status: 409, message: 'Room request failed.' });
+  });
+
   it('fetches, starts and leaves a room', async () => {
     const api = await loadApi();
     reply(200, room);
@@ -347,6 +368,26 @@ describe('room lifecycle', () => {
     await expect(api.fetchActiveRoom()).resolves.toBeNull();
     reply(500);
     await expect(api.fetchActiveRoom()).resolves.toBeNull();
+
+    // Multi-game active room listing preserves pause metadata and filters out non-started entries.
+    const pausedRoom = { ...joined, gameId: 'g1', status: 'STARTED', paused: true, pauseEndsAtEpochMs: 1_900_000_000_000 };
+    const runningRoom = { ...room, gameId: 'g2', roomCode: 'XYZ789', status: 'STARTED', paused: false, training: true };
+    reply(200, [pausedRoom, { ...room, status: 'WAITING' }, runningRoom]);
+    await expect(api.fetchActiveRooms()).resolves.toEqual([pausedRoom, runningRoom]);
+    expect(lastCall().url).toBe('https://api.test/api/games/active/list');
+
+    reply(200, []);
+    await expect(api.fetchActiveRooms()).resolves.toEqual([]);
+
+    // Falls back to /games/active when /games/active/list is unavailable on an older server.
+    reply(404);
+    reply(200, pausedRoom);
+    await expect(api.fetchActiveRooms()).resolves.toEqual([pausedRoom]);
+    expect(lastCall().url).toBe('https://api.test/api/games/active');
+
+    reply(404);
+    reply(204);
+    await expect(api.fetchActiveRooms()).resolves.toBeNull();
 
     reply(204);
     await api.leaveRoom(room, { keepalive: true });

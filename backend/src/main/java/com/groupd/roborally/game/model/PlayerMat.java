@@ -29,6 +29,8 @@ public class PlayerMat {
     private final List<Card> discardPile;
     private final List<Card> currentHand;
     private boolean lockedIn;
+    /** The round has finished on the server, but the player's client is still showing its activation. */
+    private boolean watchingActivation;
     private List<Card> lockedRegisters;
     /**
      * Registers whose card already left the mat this round (discarded early, or a
@@ -125,6 +127,25 @@ public class PlayerMat {
         return drawPile.isEmpty() ? null : drawPile.removeFirst();
     }
 
+    /** Draws the card for an empty register. An Again drawn for the first register stays on top of the deck for the next one. */
+    private Card drawForRegister(int registerIndex) {
+        List<Card> skipped = new ArrayList<>();
+        Card card = drawTopCard();
+        while (registerIndex == 0 && card instanceof Again) {
+            skipped.add(card);
+            card = drawTopCard();
+        }
+        putOnTopOfDrawPile(skipped);
+        return card != null ? card : drawTopCard();
+    }
+
+    /** Again repeats the previous register, so the first register has nothing for it to repeat. */
+    public static void validateFirstRegister(List<Card> registers) {
+        if (registers.getFirst() instanceof Again) {
+            throw new IllegalArgumentException("Again cannot be programmed in the first register.");
+        }
+    }
+
     public void discardRemainingHand(List<Card> playedCards) {
         // 1. Create a temporary working copy to validate against
         List<Card> remainingToDiscard = new ArrayList<>(currentHand);
@@ -173,7 +194,7 @@ public class PlayerMat {
         currentHand.clear();
         List<Card> completed = new ArrayList<>(registers);
         for (int i = 0; i < completed.size(); i++) {
-            if (completed.get(i) == null) completed.set(i, drawTopCard());
+            if (completed.get(i) == null) completed.set(i, drawForRegister(i));
         }
         lockedRegisters = new ArrayList<>(completed);
         java.util.Arrays.fill(settledRegisters, false);
@@ -283,6 +304,7 @@ public class PlayerMat {
         lockedRegisters.clear();
         java.util.Arrays.fill(settledRegisters, false);
         lockedIn = false;
+        watchingActivation = true;
     }
 
     // Getters
@@ -316,6 +338,14 @@ public class PlayerMat {
 
     public boolean isLockedIn() {
         return lockedIn;
+    }
+
+    public boolean isWatchingActivation() {
+        return watchingActivation;
+    }
+
+    public void finishWatchingActivation() {
+        watchingActivation = false;
     }
 
     private PlayerMat(

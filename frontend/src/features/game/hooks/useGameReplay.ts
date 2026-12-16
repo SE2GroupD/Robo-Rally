@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BoardStateDto, LaserBeamDto, ResolutionPhase, RobotStateDto, TurnResolutionDto } from '../types/GameStateDto';
 import type { CardType } from '../types/CardType';
 import { playSound } from './useSound';
+import { motionFrameCount, positionAtMotionFrame, synchronizePushMotion, tilesBetween } from '../data/replayMotion';
 
 /** What the replay is showing right now: the register, its phase, and the cards robots just played. */
 export interface Playback {
@@ -29,19 +30,13 @@ const BEAM_MS = 650;
 const STEP_DELAY_MS = 350;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Tiles a robot passes through going from `from` to `to` (straight lines only,
-// which holds for a single card, belt step or push).
-function tilesBetween(from: { x: number; y: number }, to: { x: number; y: number }) {
-  const tiles: { x: number; y: number }[] = [];
-  let { x, y } = from;
-  const dx = Math.sign(to.x - x);
-  const dy = Math.sign(to.y - y);
-  while (x !== to.x || y !== to.y) {
-    if (x !== to.x) x += dx;
-    else y += dy;
-    tiles.push({ x, y });
-  }
-  return tiles;
+function sameRobotPositions(left: RobotStateDto[], right: RobotStateDto[]) {
+  if (left.length !== right.length) return false;
+  const positions = new Map(right.map((robot) => [robot.playerId, robot]));
+  return left.every((robot) => {
+    const other = positions.get(robot.playerId);
+    return other?.x === robot.x && other.y === robot.y && other.direction === robot.direction;
+  });
 }
 
 /**
@@ -54,17 +49,27 @@ function tilesBetween(from: { x: number; y: number }, to: { x: number; y: number
 export function useGameReplay(state: BoardStateDto | null) {
   const [progressState, setProgressState] = useState<BoardStateDto | null>(null);
   const [robots, setRobots] = useState<RobotStateDto[]>([]);
+  const visibleRobots = useRef<RobotStateDto[]>([]);
   const [isReplaying, setIsReplaying] = useState(false);
-  const [isReplayPaused, setIsReplayPaused] = useState(false);
   const [playback, setPlayback] = useState<Playback | null>(null);
   const [robotFx, setRobotFx] = useState<Record<string, RobotFx>>({});
   const [cursor, setCursor] = useState<{ replay: TurnResolutionDto; register: number; stepsPlayed: number } | null>(null);
   const animatedRound = useRef<number | null>(null);
   const animatedSteps = useRef(0);
+  const [shown, setShown] = useState<{ round: number; steps: number } | null>(null);
   const replaying = useRef(false);
   const skipReplay = useRef(false);
   const mounted = useRef(true);
-  const latestState = useRef<BoardStateDto | null>(null);
+  const latestState = useRef<BoardStateDto | null>(state);
+  const showRobots = useCallback((next: RobotStateDto[]) => {
+    visibleRobots.current = next;
+    setRobots(next);
+  }, []);
+
+  // Async replay work must see the newest committed state before passive replay effects run.
+  useLayoutEffect(() => {
+    latestState.current = state;
+  }, [state]);
 
   useEffect(() => {
     mounted.current = true;
@@ -74,7 +79,6 @@ export function useGameReplay(state: BoardStateDto | null) {
   }, []);
 
   useEffect(() => {
-    latestState.current = state;
     if (!state) return;
     // Another player may have finished the animation and submitted the next
     // program already. Do not keep this player watching while their time runs.
@@ -88,7 +92,8 @@ export function useGameReplay(state: BoardStateDto | null) {
     if (animatedRound.current === null) {
       animatedRound.current = resolution?.round ?? 0;
       animatedSteps.current = resolution?.steps.length ?? 0;
-      setRobots(state.robots);
+      setShown({ round: animatedRound.current, steps: animatedSteps.current });
+      showRobots(state.robots);
       setProgressState(state);
       return;
     }
@@ -99,6 +104,7 @@ export function useGameReplay(state: BoardStateDto | null) {
       const fromStep = resumed ? animatedSteps.current : 0;
       animatedRound.current = resolution.round;
       animatedSteps.current = resolution.steps.length;
+      setShown({ round: resolution.round, steps: resolution.steps.length });
       replaying.current = true;
       skipReplay.current = false;
       setIsReplaying(true);
@@ -106,7 +112,9 @@ export function useGameReplay(state: BoardStateDto | null) {
         replaying.current = false;
         skipReplay.current = false;
         if (!mounted.current) return;
-        setRobots(latestState.current?.robots ?? []); // settle on the server's final state
+        const settled = latestState.current?.lastResolution;
+        if (settled) setShown({ round: settled.round, steps: settled.steps.length });
+        showRobots(latestState.current?.robots ?? []); // settle on the server's final state
         setProgressState(latestState.current);
         setPlayback(null);
         setCursor(null);
@@ -119,9 +127,10 @@ export function useGameReplay(state: BoardStateDto | null) {
     if (resolution && state.programmingDeadline) {
       animatedRound.current = resolution.round;
       animatedSteps.current = resolution.steps.length;
+      setShown({ round: resolution.round, steps: resolution.steps.length });
     }
 
-    setRobots(state.robots);
+    showRobots(state.robots);
     setProgressState(state);
 
     // A choice can be answered on another client while this one is still animating.
@@ -134,6 +143,7 @@ export function useGameReplay(state: BoardStateDto | null) {
       if (next.round > played.round || (sameRound && next.steps.length > played.steps.length)) {
         animatedRound.current = next.round;
         animatedSteps.current = next.steps.length;
+        setShown({ round: next.round, steps: next.steps.length });
         await playUpdates(next, sameRound ? played.steps.length : 0);
       }
     }
@@ -141,8 +151,18 @@ export function useGameReplay(state: BoardStateDto | null) {
     async function replay(played: TurnResolutionDto, fromStep: number) {
       // Every register ends with all robots in it, so a resumed replay starts where the last one left them.
       const start = fromStep === 0 ? played.startingRobots : played.steps[fromStep - 1].phases.at(-1)!.robots;
+      const authoritative = latestState.current?.robots ?? [];
+      // A delayed replay can arrive after its authoritative end position is already on screen. Rewinding to
+      // startingRobots here produces the brief backwards teleport; the replay is obsolete for this client.
+      if (
+        visibleRobots.current.length > 0 &&
+        sameRobotPositions(visibleRobots.current, authoritative) &&
+        !sameRobotPositions(visibleRobots.current, start)
+      ) {
+        return;
+      }
       const current = new Map(start.map(({ playerId, x, y, direction }) => [playerId, { playerId, x, y, direction }]));
-      setRobots([...current.values()].map((r) => ({ ...r })));
+      showRobots([...current.values()].map((r) => ({ ...r })));
       let register = played.steps[fromStep]?.registerNumber ?? played.revealedRegisters?.length ?? 0;
       setCursor({ replay: played, register, stepsPlayed: fromStep });
       await sleep(STEP_DELAY_MS);
@@ -174,30 +194,35 @@ export function useGameReplay(state: BoardStateDto | null) {
             rebooted,
             ...(beams.length ? { beams } : {}),
           });
-          const paths = phase.robots.map((s) => {
-            const previous = current.get(s.playerId) ?? s;
-            // A robot that falls first slides to the pit (or over the edge); the jump to its reboot space
-            // comes after the fall. Without a fall position it stays where it was until then.
-            const fellInto = s.rebooted && s.fellX != null && s.fellY != null ? { x: s.fellX, y: s.fellY } : null;
-            return {
-              step: s,
-              tiles: s.rebooted ? (fellInto ? tilesBetween(previous, fellInto) : []) : tilesBetween(previous, s),
-            };
-          });
-          const frames = Math.max(1, ...paths.map((p) => p.tiles.length));
+          const paths = synchronizePushMotion(
+            phase.robots.map((s) => {
+              const previous = current.get(s.playerId) ?? s;
+              // A robot that falls first slides to the pit (or over the edge); the jump to its reboot space
+              // comes after the fall. Without a fall position it stays where it was until then.
+              const fellInto = s.rebooted && s.fellX != null && s.fellY != null ? { x: s.fellX, y: s.fellY } : null;
+              return {
+                target: s,
+                start: previous,
+                tiles: s.rebooted ? (fellInto ? tilesBetween(previous, fellInto) : []) : tilesBetween(previous, s),
+                synchronizePushes: !s.rebooted,
+              };
+            }),
+          );
+          const frames = motionFrameCount(paths);
           for (let frame = 0; frame < frames; frame++) {
             if (!mounted.current || skipReplay.current) return;
-            const moving = paths.some(({ step: s }) => {
+            const moving = paths.some(({ target: s }) => {
               const previous = current.get(s.playerId) ?? s;
               return previous.x !== s.x || previous.y !== s.y || previous.direction !== s.direction;
             });
             if (moving) playSound('step');
-            for (const { step: s, tiles } of paths) {
-              const tile = tiles[Math.min(frame, tiles.length - 1)] ?? current.get(s.playerId) ?? { x: s.x, y: s.y };
+            for (const path of paths) {
+              const s = path.target;
+              const tile = positionAtMotionFrame(path, frame);
               current.set(s.playerId, { playerId: s.playerId, x: tile.x, y: tile.y, direction: s.direction });
             }
             if (!mounted.current || skipReplay.current) return;
-            setRobots([...current.values()].map((r) => ({ ...r })));
+            showRobots([...current.values()].map((r) => ({ ...r })));
             await sleep(STEP_DELAY_MS);
           }
 
@@ -210,26 +235,28 @@ export function useGameReplay(state: BoardStateDto | null) {
             if (!mounted.current || skipReplay.current) return;
             for (const s of fallen) current.set(s.playerId, { playerId: s.playerId, x: s.x, y: s.y, direction: s.direction });
             if (!mounted.current) return;
-            setRobots([...current.values()].map((r) => ({ ...r })));
+            showRobots([...current.values()].map((r) => ({ ...r })));
             setRobotFx(Object.fromEntries(fallen.map((s) => [s.playerId, 'dropping' as const])));
             await sleep(DROP_MS);
             setRobotFx({});
           }
           if (beams.length) await sleep(BEAM_MS - STEP_DELAY_MS);
-          if (latestState.current?.pauseState?.status === 'PASSED') {
-            setIsReplayPaused(true);
-            while (mounted.current && latestState.current?.pauseState?.status === 'PASSED') {
-              await sleep(100);
-            }
-            if (!mounted.current) return;
-            setIsReplayPaused(false);
-          }
         }
       }
     }
-  }, [state]);
+  }, [state, showRobots]);
 
-  const paused = !isReplaying && progressState?.pendingChoices.length ? progressState : null;
+  // A resolution that has arrived but not started playing yet still counts as replaying, so nothing treats the
+  // activation as over before the animation has been shown.
+  const latest = state?.lastResolution;
+  const unplayed =
+    !!state &&
+    !!latest &&
+    !!shown &&
+    !state.programmingDeadline &&
+    (latest.round > shown.round || (latest.round === shown.round && latest.steps.length > shown.steps));
+  const replayingNow = isReplaying || unplayed;
+  const paused = !replayingNow && progressState?.pendingChoices.length ? progressState : null;
   const visibleReplay = cursor?.replay ?? paused?.lastResolution;
   const revealed = visibleReplay?.revealedRegisters?.slice(0, cursor?.register);
   const replacements: Record<string, CardType>[] = (revealed ?? []).map(() => ({}));
@@ -256,12 +283,11 @@ export function useGameReplay(state: BoardStateDto | null) {
     replacements,
     robots,
     progressState,
-    isReplaying,
-    isReplayPaused,
+    isReplaying: replayingNow,
     playback,
     /** Robots that are falling or dropping in right now, by player. */
     robotFx,
     /** The round the player may program now, or null while a replay is playing. */
-    programmingRound: isReplaying || !state ? null : state.round,
+    programmingRound: replayingNow || !state ? null : state.round,
   };
 }

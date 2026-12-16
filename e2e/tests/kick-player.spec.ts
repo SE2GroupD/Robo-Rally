@@ -72,6 +72,7 @@ test("the host kicks pilots mid-race: the race goes on with the rest and stops w
   await chooseRobotAndStartTile(second.page, 3);
 
   await test.step("the host starts the battle with three pilots", async () => {
+    await expect(host.page.getByText("Ready", { exact: true })).toHaveCount(3);
     await host.page.getByRole("button", { name: "Start Battle" }).click();
     for (const pilot of [host, first, second]) {
       await expect(pilot.page).toHaveURL(/\/game$/);

@@ -7,6 +7,7 @@ import com.groupd.roborally.room.dto.request.SelectMapRequest;
 import com.groupd.roborally.room.dto.response.RoomResponse;
 import com.groupd.roborally.room.dto.request.RoomVisibilityRequest;
 import com.groupd.roborally.room.dto.request.SelectStartRequest;
+import com.groupd.roborally.room.dto.request.StartRoomRequest;
 import com.groupd.roborally.room.dto.request.RobotNameRequest;
 import com.groupd.roborally.room.dto.request.JoinRoomRequest;
 import com.groupd.roborally.room.dto.request.CreateRoomRequest;
@@ -15,8 +16,10 @@ import com.groupd.roborally.room.dto.request.DeckOptionsRequest;
 import com.groupd.roborally.room.dto.request.MaxPlayersRequest;
 import com.groupd.roborally.room.dto.request.JoinPublicRoomRequest;
 import com.groupd.roborally.room.exception.PlayerKickedException;
+import com.groupd.roborally.room.exception.IncompleteSelectionsException;
 import com.groupd.roborally.room.exception.PublicRoomStatusException;
 import com.groupd.roborally.room.exception.RoomFullException;
+import com.groupd.roborally.room.model.ActiveRoom;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.service.RoomLifecycleService;
 import com.groupd.roborally.room.service.PublicRoomService;
@@ -61,11 +64,19 @@ public class RoomController {
     @GetMapping("/active")
     public ResponseEntity<RoomResponse> getActiveRoom(@AuthenticationPrincipal Jwt jwt) {
         String playerId = jwt.getSubject();
-        GameRoom room = roomService.findActiveRoomForPlayer(playerId);
-        if (room == null) {
+        List<ActiveRoom> activeRooms = lifecycle.listActiveRooms(playerId);
+        if (activeRooms.isEmpty()) {
             return ResponseEntity.noContent().build();
         }
-        return ResponseEntity.ok(createRoomResponse(room, playerId));
+        return ResponseEntity.ok(createActiveRoomResponse(activeRooms.getFirst(), playerId));
+    }
+
+    @GetMapping("/active/list")
+    public List<RoomResponse> listActiveRooms(@AuthenticationPrincipal Jwt jwt) {
+        String playerId = jwt.getSubject();
+        return lifecycle.listActiveRooms(playerId).stream()
+                .map(active -> createActiveRoomResponse(active, playerId))
+                .toList();
     }
 
     @GetMapping("/public")
@@ -146,10 +157,12 @@ public class RoomController {
     @PostMapping("/{gameId}/start")
     public RoomResponse startRoom(
             @PathVariable UUID gameId,
+            @RequestBody(required = false) StartRoomRequest request,
             @AuthenticationPrincipal Jwt jwt) {
 
         String securePlayerId = jwt.getSubject();
-        return createRoomResponse(roomService.startRoom(gameId, securePlayerId), securePlayerId);
+        boolean autoAssignMissing = request != null && Boolean.TRUE.equals(request.autoAssignMissing());
+        return createRoomResponse(roomService.startRoom(gameId, securePlayerId, autoAssignMissing), securePlayerId);
     }
 
     @PostMapping("/{gameId}/leave")
@@ -223,6 +236,12 @@ public class RoomController {
         return createRoomResponse(
                 roomService.selectMap(gameId, jwt.getSubject(), request.mapId()), jwt.getSubject());
     }
+    @ExceptionHandler(IncompleteSelectionsException.class)
+    public ResponseEntity<Map<String, String>> handleIncompleteSelections(IncompleteSelectionsException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(Map.of(
+                "code", "INCOMPLETE_SELECTIONS", "message", exception.getReason()));
+    }
+
     /** A full room gets its own error code so the client can tell it apart from other join conflicts. */
     @ExceptionHandler(RoomFullException.class)
     public ResponseEntity<Map<String, Object>> handleRoomFull(RoomFullException exception) {
@@ -253,5 +272,12 @@ public class RoomController {
     private RoomResponse createRoomResponse(GameRoom room, String playerId) {
         return RoomResponse.mapToRoomResponse(room, playerId, roomService.getStartTiles(room), publicRoomService.isPublic(room.gameId()),
                 roomService.getReservedRobotNames(room));
+    }
+
+    private RoomResponse createActiveRoomResponse(ActiveRoom active, String playerId) {
+        GameRoom room = active.room();
+        Long pauseEndsAtEpochMs = active.pauseEndsAt() != null ? active.pauseEndsAt().toEpochMilli() : null;
+        return RoomResponse.mapToActiveRoomResponse(room, playerId, roomService.getStartTiles(room), publicRoomService.isPublic(room.gameId()),
+                roomService.getReservedRobotNames(room), active.paused(), pauseEndsAtEpochMs);
     }
 }

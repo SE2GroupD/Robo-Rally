@@ -35,6 +35,7 @@ import { useMatchResults } from '../hooks/useMatchResults';
 import { useMatchReplay } from '../hooks/useMatchReplay';
 import { MatchReplayControls } from '../components/gameplay/match-replay/MatchReplayControls';
 import { RoomUnavailable } from '../components/room/RoomUnavailable';
+import { PausedGamesReminder } from '../components/room/PausedGamesReminder';
 import { KickedNotice } from '../components/room/kick-player/KickedNotice';
 import { KickPlayerDialog } from '../components/room/kick-player/KickPlayerDialog';
 import { GameStoppedDialog } from '../components/gameplay/GameStoppedDialog';
@@ -44,6 +45,7 @@ import { Navigate } from 'react-router-dom';
 import { Button } from '../../../foundation/components/button/Button';
 
 import type { JoinedRoom } from '../api/roomApi';
+import type { StepAwayPauseSnapshot } from '../hooks/useRoomManager';
 import type { LiveGameState } from '../types/GameRecoveryResponse';
 
 interface GamePageProps {
@@ -53,7 +55,11 @@ interface GamePageProps {
   onRetry: () => void;
   onBack: () => void;
   /** Steps back to the menu without stopping the ongoing match so the player can rejoin later. */
-  onStepAway?: () => void;
+  onStepAway?: (pauseSnapshot?: StepAwayPauseSnapshot) => void;
+  /** Other paused matches the player belongs to, shown as a reminder so they can rejoin on time. */
+  otherPausedRooms?: readonly JoinedRoom[];
+  onRejoinPausedGame?: (gameId: string) => void;
+  onRefreshPausedRooms?: () => void;
 }
 
 /** How long the screen waits in the dark for the board before showing the game regardless. */
@@ -63,7 +69,17 @@ const INTRO_RELEASE_MS = 1000;
 const EMPTY_MATCH_REPLAY = [] as const;
 
 // Solo and multiplayer games share the same active-game view.
-export function GamePage({ room, isStarting, error, onRetry, onBack, onStepAway }: GamePageProps) {
+export function GamePage({
+  room,
+  isStarting,
+  error,
+  onRetry,
+  onBack,
+  onStepAway,
+  otherPausedRooms,
+  onRejoinPausedGame,
+  onRefreshPausedRooms,
+}: GamePageProps) {
   // A refresh loses the in-memory room, so there is nothing to show.
   if (!room && !isStarting && !error) return <Navigate to="/main-menu" replace />;
 
@@ -83,7 +99,17 @@ export function GamePage({ room, isStarting, error, onRetry, onBack, onStepAway 
           </Button>
         </>
       )}
-      {room && <ActiveGame key={room.gameId} initialRoom={room} onLeft={onBack} onStepAway={onStepAway} />}
+      {room && (
+        <ActiveGame
+          key={room.gameId}
+          initialRoom={room}
+          onLeft={onBack}
+          onStepAway={onStepAway}
+          otherPausedRooms={otherPausedRooms}
+          onRejoinPausedGame={onRejoinPausedGame}
+          onRefreshPausedRooms={onRefreshPausedRooms}
+        />
+      )}
     </div>
   );
 }
@@ -92,11 +118,18 @@ function ActiveGame({
   initialRoom,
   onLeft,
   onStepAway,
+  otherPausedRooms,
+  onRejoinPausedGame,
+  onRefreshPausedRooms,
 }: {
   initialRoom: JoinedRoom;
   onLeft: () => void;
-  onStepAway?: () => void;
+  onStepAway?: (pauseSnapshot?: StepAwayPauseSnapshot) => void;
+  otherPausedRooms?: readonly JoinedRoom[];
+  onRejoinPausedGame?: (gameId: string) => void;
+  onRefreshPausedRooms?: () => void;
 }) {
+  const [viewControlsTarget, setViewControlsTarget] = useState<HTMLDivElement | null>(null);
   const session = useRoomSession({ initialRoom, onLeft });
   const { room, busy, error, closed, kicked, leave, leaveWithoutRedirect } = session;
   const [departedState, setDepartedState] = useState<LiveGameState | null>(null);
@@ -112,20 +145,27 @@ function ActiveGame({
     refresh,
     error: gameError,
   } = useGameState(room.gameId, started && !closed && !departedState, true);
-  const replayOnlyState = departedState ?? (closed || unavailable ? (liveState?.matchReplay?.length ? liveState : null) : null);
-  const state = replayOnlyState ?? liveState;
+  const canKeepGame = Boolean(liveState?.winner || liveState?.matchReplay?.length);
+  const detachedState = departedState ?? ((closed || unavailable) && canKeepGame ? liveState : null);
+  const state = detachedState ?? liveState;
 
   useEffect(() => {
     if (closed || unavailable || kicked || departedState) {
-      localStorage.removeItem('roborally.activeRoom');
+      try {
+        const raw = localStorage.getItem('roborally.activeRoom');
+        if (raw && (JSON.parse(raw) as { gameId?: string } | null)?.gameId === room.gameId) {
+          localStorage.removeItem('roborally.activeRoom');
+        }
+      } catch {
+        localStorage.removeItem('roborally.activeRoom');
+      }
     }
-  }, [closed, unavailable, kicked, departedState]);
+  }, [closed, unavailable, kicked, departedState, room.gameId]);
   const {
     robots,
     robotFx,
     progressState,
     isReplaying,
-    isReplayPaused,
     playback,
     programmingRound,
     revealed: revealedRegisters,
@@ -133,19 +173,23 @@ function ActiveGame({
   } = useGameReplay(state);
   const [requestingPause, setRequestingPause] = useState(false);
   const pauseState = state?.pauseState ?? null;
-  const isGamePaused = Boolean(pauseState?.status === 'PASSED' && (!isReplaying || isReplayPaused));
+  const isPauseVoteOpen = pauseState?.status === 'OPEN';
+  const isGamePaused = pauseState?.status === 'PASSED' && !isReplaying;
+  const isPausePending = pauseState?.status === 'PENDING_ACTIVATION';
   const canRequestPause = Boolean(
     state &&
-    !replayOnlyState &&
+    !detachedState &&
     !state.winner &&
     !state.stopped &&
     pauseState?.status !== 'OPEN' &&
+    !isPausePending &&
     pauseState?.status !== 'PASSED' &&
     !(pauseState?.pausedInCurrentRound && pauseState.round === state.round),
   );
   const liveCelebrating = useCheckpointBursts(progressState?.checkpointProgress);
   const matchReplay = useMatchReplay(state?.matchReplay ?? EMPTY_MATCH_REPLAY);
   const replayFrame = matchReplay.active ? matchReplay.frame : null;
+  const visibleRegisters = matchReplay.active ? replayFrame?.revealedRegisters : state?.stopped ? undefined : revealedRegisters;
   const displayRobots = replayFrame?.robots ?? robots;
   const displayProgress = replayFrame?.checkpointProgress ?? progressState?.checkpointProgress ?? [];
   const displayPlayback =
@@ -165,7 +209,7 @@ function ActiveGame({
   const results = useMatchResults(state, room.players, isReplaying);
 
   const { readinessState, sendReadyStatus } = useInGameSocket(
-    started && !closed && !replayOnlyState ? room.gameId : undefined,
+    started && !closed && !detachedState ? room.gameId : undefined,
     room.playerId,
     state?.round,
     state?.readyPlayers,
@@ -192,18 +236,20 @@ function ActiveGame({
 
   // Show the choice only after the player has seen the preceding moves.
   const pendingChoice =
-    replayOnlyState || isGamePaused ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
+    detachedState || isGamePaused ? undefined : state?.pendingChoices.find((choice) => choice.playerId === room.playerId);
   const myChoice =
     pendingChoice?.kind !== 'REBOOT_DIRECTION' && (isReplaying || !progressState || progressState !== state)
       ? undefined
       : pendingChoice;
   const otherPlayerChoice =
-    !replayOnlyState && !isGamePaused && !isReplaying && progressState === state
+    !detachedState && !isGamePaused && !isReplaying && progressState === state
       ? state?.pendingChoices.find((choice) => choice.playerId !== room.playerId && choice.kind !== 'REBOOT_DIRECTION')
       : undefined;
 
   const choiceToStart =
-    synchronized && myChoice?.kind !== 'REBOOT_DIRECTION' && !myChoice?.deadline ? myChoice?.presentationId : null;
+    synchronized && !isGamePaused && !isPauseVoteOpen && myChoice?.kind !== 'REBOOT_DIRECTION' && !myChoice?.deadline
+      ? myChoice?.presentationId
+      : null;
   useEffect(() => {
     if (!choiceToStart) return;
     let active = true;
@@ -243,8 +289,11 @@ function ActiveGame({
     };
   });
 
-  const raceOver = Boolean(state?.winner || state?.stopped || replayOnlyState);
+  const raceOver = Boolean(state?.winner || state?.stopped || detachedState);
   const isHost = room.playerId === room.hostPlayerId;
+  const handleStepAway = onStepAway
+    ? () => onStepAway({ paused: isGamePaused, pauseEndsAtEpochMs: pauseState?.pauseEndsAtEpochMs ?? null })
+    : undefined;
 
   async function leaveWithReplay() {
     if (raceOver || !state?.matchReplay?.length) {
@@ -255,13 +304,13 @@ function ActiveGame({
     if (await leaveWithoutRedirect()) setDepartedState(replaySnapshot);
   }
 
-  if (!replayOnlyState && kicked)
+  if (!detachedState && kicked)
     return (
       <div className="flex flex-1 items-center justify-center p-4">
         <KickedNotice reason={kicked.reason} onLeft={onLeft} />
       </div>
     );
-  if (!replayOnlyState && (closed || unavailable)) return <RoomUnavailable onLeft={onLeft} />;
+  if (!detachedState && (closed || unavailable)) return <RoomUnavailable onLeft={onLeft} />;
   return (
     <>
       {!introGone && <BattleIntro ready={boardShown || waitedTooLong || Boolean(error || gameError)} onGo={reveal} />}
@@ -283,13 +332,10 @@ function ActiveGame({
           </div>
         )}
 
-        {(gameError || error) && !state?.stopped && !results.open && (
-          <ReconnectingOverlay
-            message={gameError || error}
-            onBackToMenu={!replayOnlyState && !raceOver ? onStepAway : undefined}
-          />
+        {(gameError || error) && !detachedState && !state?.stopped && !results.open && (
+          <ReconnectingOverlay message={gameError || error} onBackToMenu={!raceOver ? handleStepAway : undefined} />
         )}
-        {!replayOnlyState && state?.stopped && !matchReplay.active && (
+        {!detachedState && state?.stopped && !matchReplay.active && (
           <GameStoppedDialog
             busy={busy}
             error={error}
@@ -299,7 +345,7 @@ function ActiveGame({
             onLeaveAnyway={onLeft}
           />
         )}
-        {replayOnlyState && !matchReplay.active && (
+        {detachedState && !results.results && !matchReplay.active && (
           <GameStoppedDialog
             busy={false}
             error=""
@@ -324,7 +370,7 @@ function ActiveGame({
             }}
           />
         )}
-        {!replayOnlyState && results.results && (
+        {results.results && (
           <MatchResultsDialog
             results={results.results}
             currentPlayerId={room.playerId}
@@ -334,7 +380,7 @@ function ActiveGame({
             returnFocusRef={showResultsRef}
             onDismiss={results.dismiss}
             onWatchReplay={matchReplay.start}
-            onLeave={leave}
+            onLeave={detachedState ? onLeft : leave}
           />
         )}
         <header className="relative z-10 flex min-h-[72px] shrink-0 items-center gap-5 bg-linear-to-b from-slate-900/95 to-slate-950/90 px-6 shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-md">
@@ -356,6 +402,7 @@ function ActiveGame({
               {state?.layout?.name}
             </p>
           </div>
+          <div ref={setViewControlsTarget} className="shrink-0" />
           {state && (!raceOver || matchReplay.active) && (
             <PhaseTrack phase={isReplaying || matchReplay.active || state.pendingChoices.length > 0 ? 'activate' : 'program'} />
           )}
@@ -372,12 +419,12 @@ function ActiveGame({
               />
             </div>
           )}
-          {!replayOnlyState && results.available && !matchReplay.active && (
+          {results.available && !matchReplay.active && (
             <Button ref={showResultsRef} size="small" className="shrink-0" disabled={busy || isGamePaused} onClick={results.show}>
               Show results
             </Button>
           )}
-          {state && !raceOver && !replayOnlyState && (
+          {state && !raceOver && (
             <button
               type="button"
               aria-label="Pause Game"
@@ -388,7 +435,7 @@ function ActiveGame({
                 'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg ring-1 transition-[translate,background-color,color] duration-150 hover:-translate-y-0.5 motion-reduce:transition-none',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard',
                 'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0',
-                pauseState?.status === 'OPEN' || isGamePaused
+                pauseState?.status === 'OPEN' || isPausePending || isGamePaused
                   ? 'bg-hazard/15 text-hazard ring-hazard/50'
                   : 'bg-white/[0.04] text-metal ring-white/10 hover:text-metal-light',
               )}
@@ -400,8 +447,8 @@ function ActiveGame({
             </button>
           )}
           <SoundToggle />
-          {!replayOnlyState && !raceOver && onStepAway && (
-            <Button size="small" className="shrink-0" disabled={busy} onClick={onStepAway} variant="secondary">
+          {!raceOver && handleStepAway && (
+            <Button size="small" className="shrink-0" disabled={busy} onClick={handleStepAway} variant="secondary">
               Back to Menu
             </Button>
           )}
@@ -409,22 +456,23 @@ function ActiveGame({
             size="small"
             className="shrink-0"
             disabled={busy || isGamePaused}
-            onClick={replayOnlyState ? onLeft : leaveWithReplay}
+            onClick={detachedState ? onLeft : leaveWithReplay}
             variant="secondary"
           >
-            {replayOnlyState ? 'Back to Menu' : 'Leave Room'}
+            {detachedState ? 'Back to Menu' : 'Leave Room'}
           </Button>
         </header>
-        {!replayOnlyState && !raceOver && (
+        {!raceOver && (
           <GamePausePanel
             pauseState={pauseState}
             players={room.players}
             disconnectedPlayerIds={state?.disconnectedPlayerIds ?? []}
+            pendingChoices={state?.pendingChoices ?? []}
             currentPlayerId={room.playerId}
             isHost={isHost}
             requestingPause={requestingPause}
             isGamePaused={isGamePaused}
-            onLeaveToMenu={onStepAway}
+            onLeaveToMenu={handleStepAway}
             onCancelRequest={() => setRequestingPause(false)}
             onRequestPause={async (resumeAtEpochMs) => {
               setRequestingPause(false);
@@ -497,8 +545,12 @@ function ActiveGame({
                 onKick={isHost && !raceOver && !isGamePaused ? setKickTargetId : undefined}
               />
             )}
-            {!matchReplay.active && !state?.stopped && !!revealedRegisters?.length && (
-              <RevealedRegisters registers={revealedRegisters} replacements={replacements} players={room.players} />
+            {!!visibleRegisters?.length && (
+              <RevealedRegisters
+                registers={visibleRegisters}
+                replacements={replayFrame ? replayFrame.registerReplacements : replacements}
+                players={room.players}
+              />
             )}
           </aside>
           {state ? (
@@ -507,7 +559,7 @@ function ActiveGame({
               round={raceOver ? null : programmingRound}
               completed={(raceOver && !isReplaying) || isGamePaused}
               recoveredHand={hand ?? null}
-              synchronized={synchronized && !isGamePaused}
+              synchronized={synchronized && !isGamePaused && !isPausePending}
               onSettled={refresh}
               onCardsLocked={() => sendReadyStatus(true)}
               activeRegister={displayPlayback?.registerNumber}
@@ -525,7 +577,7 @@ function ActiveGame({
                     onNext={matchReplay.next}
                     onSeek={matchReplay.seek}
                     onSpeedChange={matchReplay.setSpeed}
-                    onExit={replayOnlyState ? onLeft : matchReplay.stop}
+                    onExit={detachedState && !results.results ? onLeft : matchReplay.stop}
                   />
                 )
               }
@@ -537,7 +589,8 @@ function ActiveGame({
                     roomId={room.gameId}
                     choice={myChoice}
                     expectedRound={state.round}
-                    disabled={!synchronized}
+                    disabled={!synchronized || isPauseVoteOpen}
+                    pauseVoteOpen={isPauseVoteOpen}
                     onSettled={refresh}
                   />
                 ) : (
@@ -546,7 +599,8 @@ function ActiveGame({
                     roomId={room.gameId}
                     choice={myChoice}
                     expectedRound={state.round}
-                    disabled={!synchronized || Boolean(myChoice.presentationId && !myChoice.deadline)}
+                    disabled={!synchronized || isPauseVoteOpen || Boolean(myChoice.presentationId && !myChoice.deadline)}
+                    pauseVoteOpen={isPauseVoteOpen}
                     onSettled={refresh}
                   />
                 ))
@@ -554,6 +608,7 @@ function ActiveGame({
               board={
                 <>
                   <Map
+                    viewControlsTarget={viewControlsTarget}
                     layout={state.layout}
                     width={state.width}
                     height={state.height}
@@ -567,6 +622,15 @@ function ActiveGame({
                     revealed={revealed}
                     nextCheckpoint={displayProgress.find((entry) => entry.playerId === room.playerId)?.nextCheckpoint}
                   />
+                  {otherPausedRooms && otherPausedRooms.length > 0 && onRejoinPausedGame && (
+                    <div className="pointer-events-none absolute inset-x-4 top-3 z-40 flex justify-center">
+                      <PausedGamesReminder
+                        pausedRooms={otherPausedRooms}
+                        onRejoin={onRejoinPausedGame}
+                        onRefresh={onRefreshPausedRooms}
+                      />
+                    </div>
+                  )}
                   {!matchReplay.active && (
                     <>
                       {!isGamePaused && <ChoiceTimer state={state} programmingAvailable={!isReplaying} />}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { fetchPlayerHand, submitProgramRegister } from '../api/gameApi';
+import { fetchPlayerHand, finishActivation, submitProgramRegister } from '../api/gameApi';
 import { useRegisterProgressReport } from './useRegisterProgressReport';
+import { canProgramInRegister } from '../data/registerRules';
 import type { RecoveredHand } from '../types/GameRecoveryResponse';
 import type { PlayerHandDto } from '../types/PlayerHandDto';
 import type { CardType } from '../types/CardType';
@@ -41,6 +42,10 @@ export function useProgramming(
   const recoveredKey = recovered === undefined ? undefined : JSON.stringify(recovered);
   const [drawPileCount, setDrawPileCount] = useState(0);
   const [discardPileCount, setDiscardPileCount] = useState(0);
+  const settled = useRef(onSettled);
+  useEffect(() => {
+    settled.current = onSettled;
+  });
 
   useEffect(() => {
     if (round === null) return;
@@ -66,7 +71,15 @@ export function useProgramming(
     }
     if (recoveredKey !== undefined) {
       const snapshot: RecoveredHand | null = JSON.parse(recoveredKey);
-      if (snapshot?.round === round) install(snapshot.hand);
+      if (snapshot?.round === round) {
+        install(snapshot.hand);
+        // The server deals the next hand only once the activation has been shown, so an empty one is still to come.
+        if (!snapshot.hand.isLockedIn && snapshot.hand.cards.length === 0) {
+          void finishActivation(roomId, round)
+            .catch(console.error)
+            .finally(() => settled.current?.());
+        }
+      }
     } else {
       void fetchPlayerHand(roomId)
         .then(install)
@@ -104,9 +117,11 @@ export function useProgramming(
     if (locked || submissionPending.current) return;
     setSelection((current) => {
       const card = current.hand[handIndex];
-      const registerIndex = targetIndex ?? current.registers.findIndex((slot) => slot === null);
+      if (!card) return current;
+      const registerIndex =
+        targetIndex ?? current.registers.findIndex((slot, index) => slot === null && canProgramInRegister(card, index));
+      if (registerIndex === -1 || !canProgramInRegister(card, registerIndex)) return current;
       const previous = current.registers[registerIndex];
-      if (!card || registerIndex === -1 || (targetIndex !== undefined && !previous)) return current;
       const hand = [...current.hand];
       const registers = [...current.registers];
       hand[handIndex] = null;
@@ -138,6 +153,7 @@ export function useProgramming(
       const registers = [...current.registers];
       registers[sourceIndex] = target;
       registers[targetIndex] = source;
+      if (registers.some((slot, index) => slot && !canProgramInRegister(slot.card, index))) return current;
       return { ...current, registers };
     });
   };

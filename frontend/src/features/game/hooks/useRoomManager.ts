@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { fetchMyProfile } from '../api/profileApi';
 import {
   createRoom,
-  fetchActiveRoom,
+  fetchActiveRooms,
   leaveRoom,
   selectRobot,
   startRoom,
@@ -17,10 +17,16 @@ interface UseRoomManagerOptions {
   navigate: NavigateFunction;
 }
 
+export interface StepAwayPauseSnapshot {
+  paused?: boolean;
+  pauseEndsAtEpochMs?: number | null;
+}
+
 const ROOM_ROUTES = ['/game', '/host-battle', '/join-battle'];
 const ACTIVE_ROOM_STORAGE_KEY = 'roborally.activeRoom';
+const ACTIVE_ROOMS_REFRESH_MS = 15_000;
 
-type ActiveRoom = CreatedRoom | JoinedRoom;
+export type ActiveRoom = CreatedRoom | JoinedRoom;
 
 /** In training the pilot drives their favourite robot, when their profile has one. Training starts either way. */
 async function withFavouriteRobot(room: CreatedRoom): Promise<JoinedRoom> {
@@ -45,6 +51,57 @@ function readStoredRoom(): ActiveRoom | null {
   }
 }
 
+function clearStoredRoomIfMatches(gameId?: string) {
+  if (!gameId) {
+    localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+    return;
+  }
+  try {
+    const raw = localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { gameId?: string } | null;
+    if (!parsed?.gameId || parsed.gameId === gameId) {
+      localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+    }
+  } catch {
+    localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+  }
+}
+
+function mergeRoomMetadata(existing: ActiveRoom | undefined, incoming: ActiveRoom): ActiveRoom {
+  if (!existing) return incoming;
+  return {
+    ...existing,
+    ...incoming,
+    training: incoming.training ?? existing.training,
+    paused: incoming.paused ?? existing.paused,
+    pauseEndsAtEpochMs: incoming.pauseEndsAtEpochMs !== undefined ? incoming.pauseEndsAtEpochMs : existing.pauseEndsAtEpochMs,
+  };
+}
+
+function upsertRoom(list: ActiveRoom[], room: ActiveRoom): ActiveRoom[] {
+  const index = list.findIndex((entry) => entry.gameId === room.gameId);
+  if (index === -1) return [...list, room];
+  const next = list.slice();
+  next[index] = mergeRoomMetadata(list[index], room);
+  return next;
+}
+
+function removeRoomById(list: ActiveRoom[], gameId: string): ActiveRoom[] {
+  return list.filter((entry) => entry.gameId !== gameId);
+}
+
+function sortResumableRooms(rooms: ActiveRoom[]): ActiveRoom[] {
+  return [...rooms].sort((a, b) => {
+    const pauseDiff = Number(Boolean(b.paused)) - Number(Boolean(a.paused));
+    if (pauseDiff !== 0) return pauseDiff;
+    const aDeadline = a.pauseEndsAtEpochMs ?? Number.POSITIVE_INFINITY;
+    const bDeadline = b.pauseEndsAtEpochMs ?? Number.POSITIVE_INFINITY;
+    if (aDeadline !== bDeadline) return aDeadline - bDeadline;
+    return a.roomCode.localeCompare(b.roomCode);
+  });
+}
+
 export function useRoomManager({ username, pathname, navigate }: UseRoomManagerOptions) {
   const [hostRoom, setHostRoom] = useState<CreatedRoom | null>(() => {
     const saved = readStoredRoom();
@@ -55,7 +112,7 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     return saved && saved.hostPlayerId !== saved.playerId ? (saved as JoinedRoom) : null;
   });
   const [soloRoom, setSoloRoom] = useState<JoinedRoom | null>(null);
-  const [resumableRoom, setResumableRoom] = useState<ActiveRoom | null>(null);
+  const [backgroundRooms, setBackgroundRooms] = useState<ActiveRoom[]>([]);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isStartingSolo, setIsStartingSolo] = useState(false);
   const [roomError, setRoomError] = useState('');
@@ -65,25 +122,36 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   const leavingRoom = useRef(false);
   const hasAutoReopened = useRef(false);
   const previousPathname = useRef(pathname);
+  const refreshVersion = useRef(0);
 
   const activeRoom: ActiveRoom | null = soloRoom || hostRoom || joinedRoom;
-  const rejoinRoom: ActiveRoom | null = resumableRoom ?? (activeRoom?.status === 'STARTED' ? activeRoom : null);
 
-  // Keep localStorage in sync for started games so a browser refresh/reopen can reconnect.
+  const rejoinRooms = useMemo(() => {
+    const merged = activeRoom?.status === 'STARTED' ? upsertRoom(backgroundRooms, activeRoom) : backgroundRooms;
+    return sortResumableRooms(merged);
+  }, [backgroundRooms, activeRoom]);
+
+  const rejoinRoom: ActiveRoom | null = rejoinRooms[0] ?? null;
+
+  const otherPausedRooms = useMemo(
+    () => rejoinRooms.filter((room) => room.paused && room.gameId !== activeRoom?.gameId),
+    [rejoinRooms, activeRoom?.gameId],
+  );
+
+  const hasPausedBackground = otherPausedRooms.length > 0 || rejoinRooms.some((room) => room.paused);
+
+  // Keep localStorage in sync with the currently open started game so a tab refresh reopens it.
+  // Stepped-away background games live on the server and are listed on /main-menu without forcing a redirect.
   useEffect(() => {
-    const startedRoom = activeRoom?.status === 'STARTED' ? activeRoom : resumableRoom;
-    if (!startedRoom || startedRoom.status !== 'STARTED') return;
+    if (!activeRoom || activeRoom.status !== 'STARTED') return;
     try {
-      localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, JSON.stringify(startedRoom));
+      localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, JSON.stringify(activeRoom));
     } catch {
       // Ignore storage quota errors; in-memory state still works.
     }
-  }, [activeRoom, resumableRoom]);
+  }, [activeRoom]);
 
-  const clearRooms = useCallback(() => {
-    localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
-    hasAutoReopened.current = false;
-    setResumableRoom(null);
+  const clearCurrentRoom = useCallback(() => {
     setHostRoom(null);
     setJoinedRoom(null);
     setSoloRoom(null);
@@ -91,21 +159,69 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     setSoloError('');
   }, []);
 
-  // Discover an ongoing match from the server when landing on /main-menu (e.g., signing in on another browser/device).
-  useEffect(() => {
-    if (!username || pathname !== '/main-menu' || rejoinRoom) return;
-    const controller = new AbortController();
-    void fetchActiveRoom(controller.signal)
-      .then((serverRoom) => {
-        if (!controller.signal.aborted && serverRoom) {
-          setResumableRoom(serverRoom);
+  const clearAllRooms = useCallback(() => {
+    refreshVersion.current += 1;
+    localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+    hasAutoReopened.current = false;
+    setBackgroundRooms([]);
+    clearCurrentRoom();
+  }, [clearCurrentRoom]);
+
+  const stashStartedRoom = useCallback((room: ActiveRoom | null, pauseSnapshot?: StepAwayPauseSnapshot) => {
+    if (!room || room.status !== 'STARTED') return;
+    const enriched: ActiveRoom = pauseSnapshot
+      ? {
+          ...room,
+          ...(pauseSnapshot.paused !== undefined ? { paused: pauseSnapshot.paused } : {}),
+          ...(pauseSnapshot.pauseEndsAtEpochMs !== undefined ? { pauseEndsAtEpochMs: pauseSnapshot.pauseEndsAtEpochMs } : {}),
         }
-      })
-      .catch(() => {
-        // Ignore transient lookup failures; menu remains usable.
-      });
-    return () => controller.abort();
-  }, [username, pathname, rejoinRoom]);
+      : room;
+    setBackgroundRooms((prev) => upsertRoom(prev, enriched));
+  }, []);
+
+  const loadActiveRooms = useCallback(
+    (signal?: AbortSignal) => {
+      if (!username) return;
+      const version = refreshVersion.current;
+      void fetchActiveRooms(signal)
+        .then((serverRooms) => {
+          if (signal?.aborted || version !== refreshVersion.current || serverRooms === null) return;
+          setBackgroundRooms(serverRooms);
+        })
+        .catch(() => {
+          // Ignore transient lookup failures; menu and gameplay remain usable.
+        });
+    },
+    [username],
+  );
+
+  // Discover and refresh ongoing/paused matches from the server on /main-menu and room routes.
+  useEffect(() => {
+    const shouldSync = Boolean(username && (pathname === '/main-menu' || ROOM_ROUTES.includes(pathname)));
+    if (!shouldSync) return;
+
+    const controller = new AbortController();
+    const version = refreshVersion.current;
+    const sync = () => {
+      void fetchActiveRooms(controller.signal)
+        .then((serverRooms) => {
+          if (controller.signal.aborted || version !== refreshVersion.current || serverRooms === null) return;
+          setBackgroundRooms(serverRooms);
+        })
+        .catch(() => {
+          // Ignore transient lookup failures; menu and gameplay remain usable.
+        });
+    };
+    sync();
+
+    const shouldPoll = pathname === '/main-menu' || hasPausedBackground;
+    const interval = shouldPoll ? window.setInterval(sync, ACTIVE_ROOMS_REFRESH_MS) : undefined;
+
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+    };
+  }, [username, pathname, hasPausedBackground]);
 
   // Reopen an active started game once when reopening the app at /main-menu after a tab reload/close,
   // unless the player already entered the game or intentionally stepped away to the menu.
@@ -117,8 +233,8 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     }
   }, [username, activeRoom, pathname, navigate]);
 
-  // Navigating away from a WAITING lobby leaves the lobby cleanly; navigating away from an ongoing
-  // STARTED game keeps the game alive on the server so the player can rejoin later.
+  // Navigating away from a WAITING lobby leaves ONLY that lobby cleanly (preserving any paused/ongoing games);
+  // navigating away from an ongoing STARTED game keeps the game alive on the server so the player can rejoin later.
   useEffect(() => {
     const isRoomRoute = ROOM_ROUTES.includes(pathname);
     const wasOnRoomRoute = ROOM_ROUTES.includes(previousPathname.current);
@@ -131,16 +247,21 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
       return;
     }
 
+    const waitingRoom = activeRoom;
     leavingRoom.current = true;
-    void leaveRoom(activeRoom)
+    void leaveRoom(waitingRoom)
       .catch(() => {
         // Navigating away should not trap a player on the old route if cleanup fails.
       })
       .finally(() => {
-        clearRooms();
+        setHostRoom((current) => (current?.gameId === waitingRoom.gameId ? null : current));
+        setJoinedRoom((current) => (current?.gameId === waitingRoom.gameId ? null : current));
+        setSoloRoom((current) => (current?.gameId === waitingRoom.gameId ? null : current));
+        setRoomError('');
+        setSoloError('');
         leavingRoom.current = false;
       });
-  }, [activeRoom, pathname, clearRooms]);
+  }, [activeRoom, pathname]);
 
   useEffect(() => {
     if (!activeRoom || activeRoom.status === 'STARTED') return;
@@ -156,8 +277,17 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   async function startSoloGame() {
     if (!username || startingSolo.current) return;
     hasAutoReopened.current = true;
+    if (soloRoom) {
+      navigate('/game');
+      return;
+    }
+
+    // Preserve any paused/ongoing multiplayer game before starting a new training run.
+    if (hostRoom?.status === 'STARTED') stashStartedRoom(hostRoom);
+    if (joinedRoom?.status === 'STARTED') stashStartedRoom(joinedRoom);
+    setHostRoom(null);
+    setJoinedRoom(null);
     navigate('/game');
-    if (soloRoom) return;
 
     startingSolo.current = true;
     setIsStartingSolo(true);
@@ -166,7 +296,8 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
 
     try {
       created = await createRoom(username, true);
-      setSoloRoom(await startRoom(await withFavouriteRobot(created)));
+      const started = await startRoom(await withFavouriteRobot(created));
+      setSoloRoom({ ...started, training: true });
     } catch {
       if (created) void leaveRoom(created).catch(() => {});
       setSoloError('Could not start the game. Please try again.');
@@ -177,17 +308,19 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   }
 
   function hostBattle() {
-    if (hostRoom?.status === 'STARTED') {
-      setResumableRoom(hostRoom);
-      setHostRoom(null);
+    if (activeRoom?.status === 'STARTED') {
+      stashStartedRoom(activeRoom);
+      clearCurrentRoom();
+      clearStoredRoomIfMatches(activeRoom.gameId);
     }
     navigate('/host-battle');
   }
 
   function joinBattle() {
-    if (joinedRoom?.status === 'STARTED') {
-      setResumableRoom(joinedRoom);
-      setJoinedRoom(null);
+    if (activeRoom?.status === 'STARTED') {
+      stashStartedRoom(activeRoom);
+      clearCurrentRoom();
+      clearStoredRoomIfMatches(activeRoom.gameId);
     }
     navigate('/join-battle');
   }
@@ -200,6 +333,10 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     setRoomError('');
     try {
       hasAutoReopened.current = true;
+      if (activeRoom?.status === 'STARTED') {
+        stashStartedRoom(activeRoom);
+        clearStoredRoomIfMatches(activeRoom.gameId);
+      }
       setSoloRoom(null);
       setJoinedRoom(null);
       setHostRoom(await createRoom(username, false, maxPlayers));
@@ -211,56 +348,88 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     }
   }
 
+  /** Leaves the current game/lobby view back to the menu, preserving any other ongoing/paused matches. */
   function returnToMenu() {
-    clearRooms();
+    refreshVersion.current += 1;
+    hasAutoReopened.current = true;
+    if (activeRoom) {
+      const closedGameId = activeRoom.gameId;
+      clearStoredRoomIfMatches(closedGameId);
+      setBackgroundRooms((prev) => removeRoomById(prev, closedGameId));
+    }
+    clearCurrentRoom();
     navigate('/main-menu');
   }
 
   /** Leaves the game screen without stopping the match on the server so the player can rejoin later. */
-  function stepAwayToMenu() {
+  function stepAwayToMenu(pauseSnapshot?: StepAwayPauseSnapshot) {
     hasAutoReopened.current = true;
     if (activeRoom?.status === 'STARTED') {
-      setResumableRoom(activeRoom);
-      setHostRoom(null);
-      setJoinedRoom(null);
-      setSoloRoom(null);
+      stashStartedRoom(activeRoom, pauseSnapshot);
+      clearStoredRoomIfMatches(activeRoom.gameId);
+      clearCurrentRoom();
     }
     navigate('/main-menu');
   }
 
-  function rejoinActiveGame() {
-    if (!rejoinRoom) return;
-    hasAutoReopened.current = true;
-    if (!activeRoom || activeRoom.gameId !== rejoinRoom.gameId) {
-      const isHost = rejoinRoom.hostPlayerId === rejoinRoom.playerId;
-      setSoloRoom(null);
-      setHostRoom(isHost ? rejoinRoom : null);
-      setJoinedRoom(isHost ? null : rejoinRoom);
+  function resolveTargetRoom(target?: ActiveRoom | string): ActiveRoom | null {
+    if (!target) return rejoinRoom;
+    if (typeof target === 'string') {
+      return rejoinRooms.find((room) => room.gameId === target) ?? null;
     }
-    setResumableRoom(null);
+    return target;
+  }
+
+  function rejoinActiveGame(target?: ActiveRoom | string) {
+    const room = resolveTargetRoom(target);
+    if (!room) return;
+    hasAutoReopened.current = true;
+
+    if (activeRoom && activeRoom.gameId !== room.gameId) {
+      if (activeRoom.status === 'STARTED') {
+        stashStartedRoom(activeRoom);
+      } else {
+        // Switching out of a WAITING lobby to rejoin a paused game cleans up the unused lobby.
+        void leaveRoom(activeRoom).catch(() => {});
+      }
+    }
+
+    if (!activeRoom || activeRoom.gameId !== room.gameId) {
+      const isHost = room.hostPlayerId === room.playerId;
+      setSoloRoom(null);
+      setHostRoom(isHost ? room : null);
+      setJoinedRoom(isHost ? null : room);
+    }
     navigate('/game');
   }
 
-  /** Permanently leaves/ends an ongoing match from the main menu. */
-  async function quitActiveGame() {
-    const target = rejoinRoom ?? activeRoom;
-    if (target) {
-      await leaveRoom(target).catch(() => {});
+  /** Permanently leaves/ends a specific ongoing match from the main menu without affecting other paused games. */
+  async function quitActiveGame(target?: ActiveRoom | string) {
+    const room = resolveTargetRoom(target) ?? activeRoom;
+    if (!room) return;
+    refreshVersion.current += 1;
+    await leaveRoom(room).catch(() => {});
+    clearStoredRoomIfMatches(room.gameId);
+    setBackgroundRooms((prev) => removeRoomById(prev, room.gameId));
+    if (activeRoom?.gameId === room.gameId) {
+      clearCurrentRoom();
     }
-    clearRooms();
   }
 
+  /** Called on sign-out/account deletion: leaves any WAITING lobby and clears local room state. */
   async function leaveActiveRoom() {
     if (activeRoom && activeRoom.status !== 'STARTED') {
       await leaveRoom(activeRoom).catch(() => {});
     }
-    clearRooms();
+    clearAllRooms();
   }
 
   function joinPublicRoom(room: JoinedRoom) {
     const isHost = room.hostPlayerId === room.playerId;
     hasAutoReopened.current = true;
-    setResumableRoom(null);
+    if (activeRoom?.status === 'STARTED' && activeRoom.gameId !== room.gameId) {
+      stashStartedRoom(activeRoom);
+    }
     setSoloRoom(null);
     setHostRoom(isHost ? room : null);
     setJoinedRoom(isHost ? null : room);
@@ -270,6 +439,8 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
   return {
     activeRoom,
     rejoinRoom,
+    rejoinRooms,
+    otherPausedRooms,
     hostRoom,
     joinedRoom,
     isCreatingRoom,
@@ -288,5 +459,6 @@ export function useRoomManager({ username, pathname, navigate }: UseRoomManagerO
     quitActiveGame,
     leaveActiveRoom,
     joinPublicRoom,
+    refreshActiveRooms: loadActiveRooms,
   };
 }

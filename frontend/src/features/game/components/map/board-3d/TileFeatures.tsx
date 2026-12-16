@@ -13,14 +13,20 @@ import {
   RingGeometry,
   Shape,
   SphereGeometry,
+  SpriteMaterial,
   type Group,
   type Side,
   type Mesh,
 } from 'three';
 import type { Direction, TileData, WallConfig } from '../../../types/Board';
-import { directionYaw } from '../../../data/board3d';
+import { directionYaw, TILE_FLOOR } from '../../../data/board3d';
+import { beltArms, beltArrowPath, beltRails, SOLID_BAND } from '../../../data/conveyorArt';
+import { BELT_SHAPE_NAME, beltShape, type BeltInputs } from '../../../data/conveyorBelts';
 import {
+  beltArrowMaterial,
+  beltFlow,
   beltMaterial,
+  beltShapeMaterial,
   box,
   FLOOR_TOP,
   LASER_HEIGHT,
@@ -31,6 +37,7 @@ import {
   hazardStripes,
   labelTexture,
   paintedTexture,
+  shapedBeltMaterials,
   shared,
   surface,
   useSceneSettings,
@@ -82,13 +89,130 @@ export function BeltDriver() {
       const active = phase === 'BELT' || (express && phase === 'EXPRESS_BELT');
       const speed = (express ? 0.5 : 0.25) * (active ? 3 : 1);
       if (!still && material.map) material.map.offset.y = (material.map.offset.y - delta * speed) % 1;
+      // The arrows of turning and joining belts travel at the same speed as the creeping chevrons.
+      const kind = express ? 'express' : 'regular';
+      if (!still) beltFlow[kind] = (beltFlow[kind] + delta * speed) % 1;
       material.emissiveIntensity = active ? 1.4 : 0.35;
+      beltArrowMaterial(express).emissiveIntensity = material.emissiveIntensity;
+      for (const shaped of shapedBeltMaterials(express)) shaped.emissiveIntensity = material.emissiveIntensity;
     }
   });
   return null;
 }
 
-export function Conveyor({ direction, isExpress }: NonNullable<TileData['conveyor']>) {
+type ConveyorProps = NonNullable<TileData['conveyor']> & {
+  /** Which neighbouring belts feed this one, so a belt that turns can be drawn as a corner. */
+  inputs?: BeltInputs;
+};
+
+/** How far, out of 100, the arrow of a merging belt runs in before it fades out. */
+const MERGE_REACH = 42;
+
+/** Drawn after the surface of the belt piece, which keeps the default order of 0. */
+const ARROW_ORDER = 1;
+
+/** The arrows of a belt piece, sliding in from every belt that feeds it, round the bend and out at the exit. */
+function BeltArrows({ express, inputs }: { express: boolean; inputs: BeltInputs }) {
+  const { still } = useSceneSettings();
+  const arrows = useRef<(Mesh | null)[]>([]);
+  const arms = beltArms(inputs);
+  const paths = (['back', 'left', 'right'] as const)
+    .filter((arm) => arms[arm])
+    .map((arm, index) => beltArrowPath(arm, index === 0));
+  // A bit fewer than the straight belts have (two and four), as arrows crowd on the inside of a bend. A belt that
+  // merges into the first one carries a single small arrow that fades out before it crosses the main flow.
+  const counts = paths.map((_, index) => (index > 0 ? 1 : express ? 3 : 2));
+  const firstArrow = counts.map((_, index) => counts.slice(0, index).reduce((sum, count) => sum + count, 0));
+  const unit = TILE_FLOOR / 100;
+  const kind = express ? 'express' : 'regular';
+
+  useFrame(() => {
+    paths.forEach((path, pathIndex) => {
+      const merging = pathIndex > 0;
+      const reach = merging ? Math.min(path.length, MERGE_REACH) : path.length;
+      for (let index = 0; index < counts[pathIndex]; index++) {
+        const mesh = arrows.current[firstArrow[pathIndex] + index];
+        if (!mesh) continue;
+        const phase = index / counts[pathIndex] + (still ? 0 : beltFlow[kind]);
+        const along = (((phase % 1) + 1) % 1) * reach;
+        const spot = path.at(along);
+        mesh.position.set((spot.x - 50) * unit, FLOOR_TOP + 0.022, (spot.y - 50) * unit);
+        mesh.rotation.y = spot.yaw;
+        // Fade in and out at the very start and end so an arrow never jumps in or out.
+        const fade = Math.min(1, along / 5, (reach - along) / (merging ? 20 : 5));
+        mesh.scale.setScalar(fade * (merging ? 0.6 : 1));
+      }
+    });
+  });
+
+  return (
+    <>
+      {paths.flatMap((_path, pathIndex) =>
+        Array.from({ length: counts[pathIndex] }, (_, index) => (
+          <mesh
+            key={`${pathIndex}-${index}`}
+            ref={(mesh) => {
+              arrows.current[firstArrow[pathIndex] + index] = mesh;
+            }}
+            geometry={flat('belt arrow', () => new PlaneGeometry(TILE_FLOOR, TILE_FLOOR))}
+            material={beltArrowMaterial(express)}
+            // Both are see-through, which the renderer sorts by distance: draw the arrows after the surface under them.
+            renderOrder={ARROW_ORDER}
+          />
+        )),
+      )}
+    </>
+  );
+}
+
+/** A belt that bends round a corner or has other belts joining it, with rails wherever no belt comes in or goes out. */
+function ShapedConveyor({
+  direction,
+  express,
+  inputs,
+  shape,
+}: {
+  direction: Direction;
+  express: boolean;
+  inputs: BeltInputs;
+  shape: 'turn' | 'join';
+}) {
+  const unit = TILE_FLOOR / 100;
+  return (
+    <group
+      name={`${express ? 'express' : 'regular'} ${BELT_SHAPE_NAME[shape]} conveyor ${direction.toLowerCase()}`}
+      rotation-y={directionYaw(direction)}
+    >
+      <mesh
+        position-y={FLOOR_TOP + 0.012}
+        geometry={flat('belt square', () => new PlaneGeometry(TILE_FLOOR, TILE_FLOOR))}
+        material={beltShapeMaterial(express, inputs)}
+        receiveShadow
+      />
+      <BeltArrows express={express} inputs={inputs} />
+      {beltRails(inputs, SOLID_BAND).map((rail) => (
+        <mesh
+          key={`${rail.x},${rail.y}`}
+          position={[
+            (rail.x + rail.width / 2) * unit - TILE_FLOOR / 2,
+            FLOOR_TOP + 0.03,
+            (rail.y + rail.height / 2) * unit - TILE_FLOOR / 2,
+          ]}
+          geometry={box(rail.width * unit, 0.06, rail.height * unit)}
+          material={express ? surface('#2f8fd8', 0.3, 0.4) : surface('#c99a1e', 0.3, 0.4)}
+          castShadow
+          receiveShadow
+        />
+      ))}
+    </group>
+  );
+}
+
+export function Conveyor({ direction, isExpress, inputs }: ConveyorProps) {
+  const shape = beltShape(inputs);
+  if (inputs && shape !== 'straight') {
+    return <ShapedConveyor direction={direction} express={Boolean(isExpress)} inputs={inputs} shape={shape} />;
+  }
   return (
     <group name={`${isExpress ? 'express' : 'regular'} conveyor ${direction.toLowerCase()}`} rotation-y={directionYaw(direction)}>
       <mesh
@@ -224,10 +348,30 @@ function signMaterial(text: string, background: string, ink: string, side: Side 
   );
 }
 
-/** A piston on the edge behind it that shoves robots the way it faces, in the registers shown on it. */
+function pushRegisterMaterial(registers: string) {
+  const key = `push registers ${registers}`;
+  return shared(key, () => {
+    const map = paintedTexture(key, 256, 72, (context) => {
+      context.fillStyle = '#15171b';
+      context.fillRect(0, 0, 256, 72);
+      context.fillStyle = HAZARD;
+      context.font = '900 40px system-ui, sans-serif';
+      context.textAlign = 'left';
+      context.textBaseline = 'middle';
+      context.letterSpacing = '12px';
+      const { actualBoundingBoxLeft, actualBoundingBoxRight } = context.measureText(registers);
+      const x = 128 + (actualBoundingBoxLeft - actualBoundingBoxRight) / 2;
+      context.fillText(registers, x, 36);
+    });
+    return new SpriteMaterial({ map, toneMapped: false });
+  });
+}
+
+/** A piston mounted opposite its push direction, with its active registers floating above it. */
 export function PushPanel({ direction, activeRegisters }: NonNullable<TileData['pushPanel']>) {
   const piston = useRef<Group>(null);
   const { still, phase } = useSceneSettings();
+  const registers = activeRegisters.join(' ');
   useFrame(({ clock }) => {
     const reach = phase === 'PUSH_PANEL' && !still ? 0.1 + Math.abs(Math.sin(clock.elapsedTime * 6)) * 0.12 : 0.1;
     piston.current!.position.z = -0.47 + reach;
@@ -244,13 +388,13 @@ export function PushPanel({ direction, activeRegisters }: NonNullable<TileData['
       />
       <group ref={piston} position={[0, FLOOR_TOP + 0.15, -0.37]} rotation-y={Math.PI}>
         <mesh geometry={box(0.6, 0.22, 0.06)} material={surface(HAZARD, 0.2, 0.45)} castShadow />
-        <mesh
-          position-z={-0.031}
-          rotation-y={Math.PI}
-          geometry={shared('push sign', () => new PlaneGeometry(0.44, 0.16))}
-          material={signMaterial(activeRegisters.join(' '), '#15171b', HAZARD)}
-        />
       </group>
+      <sprite
+        name={`push panel registers ${registers}`}
+        position={[0, FLOOR_TOP + 0.48, -0.37]}
+        scale={[0.64, 0.18, 1]}
+        material={pushRegisterMaterial(registers)}
+      />
     </group>
   );
 }

@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useGameReplay } from '../../features/game/hooks/useGameReplay';
+import { useProgramming } from '../../features/game/hooks/useProgramming';
+import type { RecoveredHand } from '../../features/game/types/GameRecoveryResponse';
 import type { BoardStateDto, TurnResolutionDto } from '../../features/game/types/GameStateDto';
 
 const start = { playerId: 'A', x: 1, y: 1, direction: 'EAST' as const };
@@ -68,6 +70,71 @@ it('replays card movement tile by tile, then the belt phase, then settles on the
   expect(result.current.programmingRound).toBe(2);
 });
 
+it('keeps a pushed robot chain in place until the pusher reaches it', async () => {
+  const pusher = { playerId: 'pusher', x: 0, y: 0, direction: 'EAST' as const };
+  const pushed = { playerId: 'pushed', x: 2, y: 0, direction: 'EAST' as const };
+  const chain = { playerId: 'chain', x: 3, y: 0, direction: 'EAST' as const };
+  const independent = { playerId: 'independent', x: 0, y: 2, direction: 'EAST' as const };
+  const initial: BoardStateDto = {
+    ...before,
+    robots: [pusher, pushed, chain, independent],
+  };
+  const resolved: BoardStateDto = {
+    ...initial,
+    round: 2,
+    robots: [
+      { ...pusher, x: 2 },
+      { ...pushed, x: 3 },
+      { ...chain, x: 4 },
+      { ...independent, x: 1 },
+    ],
+    lastResolution: {
+      round: 1,
+      startingRobots: initial.robots,
+      steps: [
+        {
+          registerNumber: 1,
+          phases: [
+            {
+              phase: 'CARD',
+              robots: [
+                { ...pusher, card: 'MOVE_2', x: 2 },
+                { ...pushed, card: 'POWER_UP', x: 3 },
+                { ...chain, card: 'POWER_UP', x: 4 },
+                { ...independent, card: 'MOVE_1', x: 1 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  };
+
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: initial } });
+  rerender({ s: resolved });
+
+  await tick();
+  expect(result.current.robots).toEqual([{ ...pusher, x: 1 }, pushed, chain, { ...independent, x: 1 }]);
+
+  await tick();
+  expect(result.current.robots).toEqual(resolved.robots);
+});
+
+it('counts as replaying from the first render in which an unplayed resolution arrives', () => {
+  const rounds: (number | null)[] = [];
+  const { rerender } = renderHook(
+    ({ s }) => {
+      const replay = useGameReplay(s);
+      rounds.push(replay.programmingRound);
+      return replay;
+    },
+    { initialProps: { s: before } },
+  );
+  rounds.length = 0;
+  rerender({ s: after });
+  expect(rounds[0]).toBeNull();
+});
+
 it('does not replay a resolution that was already there on first load', () => {
   const { result } = renderHook(() => useGameReplay(after));
   expect(result.current.isReplaying).toBe(false);
@@ -91,6 +158,35 @@ it('does not start a past animation when the next programming timer is already r
   expect(result.current.isReplaying).toBe(false);
   expect(result.current.programmingRound).toBe(2);
   expect(result.current.robots).toEqual(after.robots);
+});
+
+it('does not rewind robots when the authoritative resolution position is already visible', async () => {
+  const finalRobot = { ...start, x: 3 };
+  const delayedResolution: TurnResolutionDto = {
+    round: 1,
+    startingRobots: [start],
+    steps: [
+      {
+        registerNumber: 1,
+        phases: [{ phase: 'CARD', robots: [{ ...finalRobot, card: 'MOVE_2' }] }],
+      },
+    ],
+  };
+  const alreadySettled = { ...before, robots: [finalRobot] };
+  const withDelayedReplay = {
+    ...alreadySettled,
+    round: 2,
+    lastResolution: delayedResolution,
+  };
+  const { result, rerender } = renderHook(({ s }) => useGameReplay(s), {
+    initialProps: { s: alreadySettled },
+  });
+
+  rerender({ s: withDelayedReplay });
+
+  expect(result.current.robots).toEqual([finalRobot]);
+  await tick();
+  expect(result.current.robots).toEqual([finalRobot]);
 });
 
 it('stops animating quietly when the game view closes mid-replay', async () => {
@@ -514,55 +610,92 @@ it('shows the card an Again played instead of repeating a Trojan Horse', async (
   expect(result.current.playback).toMatchObject({ cards: { A: 'AGAIN' }, replacements: { A: 'MOVE_2' } });
 });
 
-it('finishes the currently acting robot action before pausing activation, then continues on resume', async () => {
+it('plays every activation phase after a pause has been approved', async () => {
   const { result, rerender } = renderHook(({ s }) => useGameReplay(s), { initialProps: { s: before } });
 
   rerender({ s: after });
   await tick();
   expect(result.current.robots[0]).toMatchObject({ x: 2, y: 1 }); // step 1 of MOVE_2
 
-  // Pause vote passes while MOVE_2 is halfway through its action:
-  const pausedAfter: BoardStateDto = {
-    ...after,
-    pauseState: {
-      round: 1,
-      requestedByPlayerId: 'A',
-      status: 'PASSED',
-      votes: { A: true },
-      pauseEndsAtEpochMs: Date.now() + 120_000,
-      resumeReadyPlayerIds: [],
-      pausedInCurrentRound: true,
-    },
-  };
-  rerender({ s: pausedAfter });
-  expect(result.current.isReplayPaused).toBe(false);
-
-  // Robot finishes the rest of its MOVE_2 action to (3, 1), then pauses before the BELT phase:
-  await tick();
-  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1 });
-  await tick();
-  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1, direction: 'EAST' });
-  expect(result.current.isReplayPaused).toBe(true);
-  expect(result.current.isReplaying).toBe(true);
-
-  // While paused, activation does not continue to the BELT phase:
-  await advance(1000);
-  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1, direction: 'EAST' });
-  expect(result.current.isReplayPaused).toBe(true);
-
-  // Resume game -> BELT phase executes and replay finishes:
   rerender({
     s: {
       ...after,
       pauseState: {
-        ...pausedAfter.pauseState!,
-        status: 'RESUMED',
+        round: 1,
+        requestedByPlayerId: 'A',
+        status: 'PENDING_ACTIVATION',
+        votes: { A: true },
+        resumeReadyPlayerIds: [],
+        pausedInCurrentRound: false,
       },
     },
   });
-  await advance(100);
-  expect(result.current.isReplayPaused).toBe(false);
+
+  await tick();
+  expect(result.current.robots[0]).toMatchObject({ x: 3, y: 1 });
+  await tick();
   expect(result.current.robots[0]).toMatchObject({ x: 3, y: 2, direction: 'SOUTH' });
   await tick();
   expect(result.current.isReplaying).toBe(false);
+});
+
+it('keeps locked registers visible during execution instead of clearing them for the next round early', async () => {
+  const round1Hand: RecoveredHand = {
+    round: 1,
+    hand: {
+      playerId: 'A',
+      cards: [],
+      drawPileCount: 10,
+      discardPileCount: 0,
+      lockedRegisters: ['MOVE_2', 'TURN_LEFT', 'MOVE_1', 'POWER_UP', 'TURN_RIGHT'],
+      isLockedIn: true,
+    },
+  };
+  const round2Hand: RecoveredHand = {
+    round: 2,
+    hand: {
+      playerId: 'A',
+      cards: ['U_TURN', 'TURN_RIGHT', 'MOVE_3', 'MOVE_2', 'MOVE_1', 'MOVE_2', 'POWER_UP', 'TURN_LEFT', 'BACK_UP'],
+      drawPileCount: 1,
+      discardPileCount: 5,
+      lockedRegisters: [],
+      isLockedIn: false,
+    },
+  };
+
+  const seenProgrammingRounds: (number | null)[] = [];
+  const { result, rerender } = renderHook(
+    ({ state, hand }: { state: BoardStateDto; hand: RecoveredHand }) => {
+      const replay = useGameReplay(state);
+      seenProgrammingRounds.push(replay.programmingRound);
+      const programming = useProgramming('g', replay.programmingRound, hand, true);
+      return { replay, programming };
+    },
+    { initialProps: { state: before, hand: round1Hand } },
+  );
+
+  expect(result.current.programming.registers).toEqual(['MOVE_2', 'TURN_LEFT', 'MOVE_1', 'POWER_UP', 'TURN_RIGHT']);
+  seenProgrammingRounds.length = 0;
+
+  // Server resolves Round 1 and delivers Round 2 state + Round 2 hand atomically in the same render.
+  rerender({ state: after, hand: round2Hand });
+
+  // programmingRound must NEVER flash to 2 before the replay finishes, so the 5 locked cards stay visible.
+  expect(seenProgrammingRounds).not.toContain(2);
+  expect(result.current.replay.isReplaying).toBe(true);
+  expect(result.current.replay.programmingRound).toBeNull();
+  expect(result.current.programming.registers).toEqual(['MOVE_2', 'TURN_LEFT', 'MOVE_1', 'POWER_UP', 'TURN_RIGHT']);
+
+  // Cards stay visible across the replay steps.
+  await tick();
+  expect(result.current.programming.registers).toEqual(['MOVE_2', 'TURN_LEFT', 'MOVE_1', 'POWER_UP', 'TURN_RIGHT']);
+  await tick();
+  await tick();
+  await tick();
+
+  // Only once execution finishes do the registers clear and Round 2's 9 cards appear in hand.
+  expect(result.current.replay.isReplaying).toBe(false);
+  expect(result.current.replay.programmingRound).toBe(2);
+  expect(result.current.programming.registers).toEqual([null, null, null, null, null]);
+  expect(result.current.programming.hand).toEqual(round2Hand.hand.cards);
 });

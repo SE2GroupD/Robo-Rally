@@ -186,6 +186,29 @@ class WebSocketIntegrationTests extends IntegrationTestBase {
         assertThat(oldMessages.poll(300, TimeUnit.MILLISECONDS)).as("old subscription stays revoked").isNull();
     }
 
+    @Test
+    void guestReceivesRoomUpdateAndRefreshesTheHostConfirmedAssignments() throws Exception {
+        String hostToken = TestAuthServer.tokenFor("auto-host");
+        String guestToken = TestAuthServer.tokenFor("auto-guest");
+        JsonNode lobby = post("/api/games", hostToken, Map.of("playerName", "Host", "maxPlayers", 2)).json();
+        String gameId = lobby.get("gameId").asString();
+        assertThat(post("/api/games/join", guestToken, Map.of("roomCode", lobby.get("roomCode").asString(),
+                "playerName", "Guest")).status()).isEqualTo(200);
+        var updates = new LinkedBlockingQueue<JsonNode>();
+        subscribeAndAwait(connect(guestToken), "/topic/game/" + gameId + "/room-updated", updates);
+
+        String path = "/api/games/" + gameId;
+        Response started = post(path + "/start", hostToken, Map.of("autoAssignMissing", true));
+        assertThat(started.status()).isEqualTo(200);
+        JsonNode notification = updates.poll(5, TimeUnit.SECONDS);
+        assertThat(notification).as("room-updated broadcast after automatic assignment").isNotNull();
+        assertThat(notification.get("gameId").asString()).isEqualTo(gameId);
+        JsonNode refreshed = get(path, guestToken).json();
+        assertThat(refreshed.get("status").asString()).isEqualTo("STARTED");
+        assertThat(refreshed.get("playerId").asString()).isEqualTo("auto-guest");
+        assertThat(refreshed.get("players")).isEqualTo(started.json().get("players"));
+    }
+
     private JsonNode awaitStateSubscription(String gameId, String hostToken, BlockingQueue<JsonNode> states) throws Exception {
         var sender = connect(hostToken);
         for (int attempt = 0; attempt < 20; attempt++) {
