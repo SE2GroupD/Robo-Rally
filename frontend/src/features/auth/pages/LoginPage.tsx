@@ -11,22 +11,13 @@ export function LoginPage() {
 
   const handleLogin = async (e: React.SyntheticEvent) => {
     e.preventDefault();
-    // try {
-    //   const { error } = await neon.signIn.email({ email, password });
-    //   if (error) throw error;
-    //   navigate('/main-menu');
-    // } catch (err: any) {
-    //   setErrorMsg(err.message || 'Invalid credentials');
-    // }
-
-    // Mock successful login for local development
-    console.log('Mock login successful for:', email);
-    // Simulate setting up a mock session
-    localStorage.setItem('user', JSON.stringify({ email, token: 'mock-token' }));
-    // Navigate to dashboard or set auth state
-    navigate('/main-menu'); // Simulate
-
-    //TODO: Temp func REMOVE!!!
+    try {
+      const { error } = await neon.signIn.email({ email, password });
+      if (error) throw error;
+      navigate('/main-menu');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Invalid credentials');
+    }
   };
 
   return (
