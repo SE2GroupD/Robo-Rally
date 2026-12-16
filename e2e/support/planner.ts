@@ -50,6 +50,9 @@ class Board {
   private readonly tiles = new Map<string, Tile>();
 
   constructor(readonly state: BoardState) {
+    if (!Number.isInteger(state.width) || state.width <= 0 || !Number.isInteger(state.height) || state.height <= 0) {
+      throw new Error("Cannot plan a program without valid board dimensions");
+    }
     state.tiles.forEach((tile) => this.tiles.set(`${tile.x},${tile.y}`, tile));
   }
 

@@ -22,7 +22,7 @@ export interface Pilot {
 export async function signedInPilot(
   browser: Browser,
   name: string,
-  beforeLoad?: (page: Page) => void,
+  beforeLoad?: (page: Page) => void | Promise<void>,
 ): Promise<Pilot> {
   const id = `e2e-${name.toLowerCase().replace(/\W+/g, "-")}-${Date.now()}`;
   const token = await (
@@ -32,7 +32,7 @@ export async function signedInPilot(
   await fakeNeonAuth(context, { id, name, token });
   const page = await context.newPage();
   // Lets a test listen from the very first request, e.g. to the WebSocket opened right after login.
-  beforeLoad?.(page);
+  await beforeLoad?.(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Main Menu" })).toBeVisible();
   return { id, name, token, context, page };
