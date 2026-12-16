@@ -153,6 +153,31 @@ class PlayerMatTests {
         assertEquals(0, deck.getDrawPileSize());
     }
     @Test
+    void timeoutRejectsMalformedDraftWithoutChangingTheHand() {
+        PlayerMat mat = new PlayerMat(List.of(Card.MOVE_1, Card.TURN_LEFT));
+        mat.drawCards(1);
+        var originalHand = List.copyOf(mat.getCurrentHand());
+
+        assertThrows(IllegalArgumentException.class, () -> mat.completeProgramAtTimeout(List.of(Card.MOVE_1)));
+        assertThrows(IllegalArgumentException.class, () -> mat.completeProgramAtTimeout(
+                java.util.Arrays.asList(Card.TURN_RIGHT, null, null, null, null)));
+        assertEquals(originalHand, mat.getCurrentHand());
+        assertFalse(mat.isLockedIn());
+    }
+
+    @Test
+    void timeoutRejectsInsufficientCardsWithoutDiscardingTheHand() {
+        PlayerMat mat = new PlayerMat(List.of(Card.MOVE_1, Card.TURN_LEFT));
+        mat.drawCards(1);
+        assertThrows(IllegalStateException.class, () -> mat.completeProgramAtTimeout(
+                java.util.Arrays.asList(null, null, null, null, null)));
+        assertEquals(List.of(Card.MOVE_1), mat.getCurrentHand());
+        assertEquals(1, mat.getDrawPileSize());
+        assertEquals(0, mat.getDiscardPileSize());
+        assertFalse(mat.isLockedIn());
+    }
+
+    @Test
     void timeoutKeepsSelectedCardsAndDrawsEmptyRegistersInOrder() {
         PlayerMat mat = new PlayerMat(List.of(Card.TURN_LEFT, Card.TURN_RIGHT, Card.U_TURN,
                 Card.MOVE_1, Card.MOVE_2, Card.MOVE_3, Card.BACK_UP));
