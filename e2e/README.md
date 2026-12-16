@@ -25,7 +25,9 @@ browser context, so two players can play against each other in one test.
 
 ## Notable scenarios
 
-- `full-match.spec.ts` plays a whole two-player race until someone wins. The host picks each program with
+- `quick-finish.spec.ts` uploads a short custom course and plays a real two-player match to the winner display. It covers the victory path on a deliberately simple board.
+
+- `full-match.spec.ts` attempts a two-player race until someone wins, with a round and time limit. Its outcome depends on the dealt cards and the planner; it must not be reported as a successful complete race unless the run passes. The host picks each program with
   `support/planner.ts`, a small copy of the backend movement rules that tries every ordering of the dealt hand.
 - `weasel-routine.spec.ts` plays rounds until the host is dealt the Weasel Routine, programs it, and checks
   that the round waits for the host's turn choice while the guest is told who it is waiting on. The other
@@ -33,6 +35,6 @@ browser context, so two players can play against each other in one test.
 - `sandbox-routine.spec.ts` does the same for the Sandbox Routine: the host is offered all seven actions
   (Move 1/2/3, Back Up, Turn Left, Turn Right, U-Turn) and the guest is told the round waits for an action.
   The other scenarios leave it out of their programs too.
-- `reconnect.spec.ts` covers refreshing mid-game. It is marked `test.fail()` because that does not work yet
-  (the active room lives only in memory). It is planned for Release 2 as US54 "Reconnect to a game";
-  remove the marker once that story is done.
+- `reconnect.spec.ts` exercises a player refreshing while a game is running. It does not cover recovery after a backend restart.
+- `game-privacy.spec.ts` checks that an authenticated outsider cannot read a player’s private game snapshot.
+- `board-view.spec.ts` checks that changing presentation mode does not change match state or another player’s view.

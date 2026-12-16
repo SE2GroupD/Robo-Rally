@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { programAndLockIn, roundStatus } from "../support/game";
+import { expect, test } from "@playwright/test";
+import { programAndLockIn, roundStatus, watchSnapshots } from "../support/game";
 import {
   chooseRobotAndStartTile,
   hostBattleRoom,
@@ -11,32 +11,20 @@ import { signedInPilot } from "../support/pilots";
 
 const MAX_ROUNDS = 30;
 
-/** Keeps the latest board state and hand the app itself fetched from the server. */
-function watchServer(page: Page) {
-  const seen: { state: BoardState | null; hand: string[] | null } = {
-    state: null,
-    hand: null,
-  };
-  page.on("response", async (response) => {
-    if (!response.ok()) return;
-    const path = new URL(response.url()).pathname;
-    try {
-      if (path.endsWith("/state")) seen.state = await response.json();
-      if (path.endsWith("/hand")) seen.hand = (await response.json()).cards;
-    } catch {
-      // The game keeps polling, so a reply can still arrive while the test closes the page; it is no longer needed.
-    }
-  });
-  return seen;
-}
-
 test("two pilots race until one reaches every checkpoint and wins", async ({
   browser,
 }) => {
   test.setTimeout(10 * 60_000);
-  const host = await signedInPilot(browser, "Planner Host");
-  const guest = await signedInPilot(browser, "Casual Guest");
-  const server = watchServer(host.page);
+  const prefer2d = (page: import("@playwright/test").Page) =>
+    page.addInitScript(() => localStorage.setItem("roborally.mapView", "2d"));
+  const host = await signedInPilot(browser, "Planner Host", prefer2d);
+  const guest = await signedInPilot(browser, "Casual Guest", prefer2d);
+  const snapshot = watchSnapshots<BoardState>(host);
+  const server: { state: BoardState | null; hand: string[] | null } = { state: null, hand: null };
+  const refresh = async () => {
+    const current = await snapshot();
+    if (current) { server.state = current.state; server.hand = current.hand.cards; }
+  };
 
   const roomCode = await hostBattleRoom(host, 2);
   await joinBattleRoom(guest, roomCode);
@@ -68,7 +56,7 @@ test("two pilots race until one reaches every checkpoint and wins", async ({
       });
       await expect(hand.getByRole("button")).toHaveCount(9);
       await expect
-        .poll(() => server.state?.round === round && server.hand?.length === 9)
+        .poll(async () => { await refresh(); return server.state?.round === round && server.hand?.length === 9; })
         .toBe(true);
 
       // The host plays the best program it can find from the dealt hand...
@@ -88,7 +76,7 @@ test("two pilots race until one reaches every checkpoint and wins", async ({
       await programAndLockIn(guest.page);
       await expect
         .poll(
-          () => server.state!.round > round || Boolean(server.state!.winner),
+          async () => { await refresh(); return server.state!.round > round || Boolean(server.state!.winner); },
           { timeout: 30_000 },
         )
         .toBe(true);
