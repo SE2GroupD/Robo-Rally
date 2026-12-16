@@ -73,4 +73,10 @@ public interface RoomService {
     default GameRoom findActiveRoomForPlayer(String playerId) {
         return null;
     }
+
+    /** Returns all ongoing STARTED rooms the player belongs to. */
+    default List<GameRoom> findActiveRoomsForPlayer(String playerId) {
+        GameRoom active = findActiveRoomForPlayer(playerId);
+        return active == null ? List.of() : List.of(active);
+    }
 }

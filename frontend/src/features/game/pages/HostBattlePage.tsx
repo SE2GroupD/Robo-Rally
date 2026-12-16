@@ -4,6 +4,7 @@ import roboRallyImage from '../../../assets/hero.png';
 import { Button } from '../../../foundation/components/button/Button';
 import { MenuScreen } from '../../../shared/components/menu-screen/MenuScreen';
 import { RoomSession } from '../components/room/RoomSession';
+import { PausedGamesReminder } from '../components/room/PausedGamesReminder';
 import { ReadyHold, StartCountdown } from '../components/room/start-countdown/StartCountdown';
 import { useStartCountdown } from '../hooks/useStartCountdown';
 import type { CreatedRoom, JoinedRoom } from '../api/roomApi';
@@ -18,9 +19,22 @@ interface HostBattlePageProps {
   onCreate: (maxPlayers: number) => void;
   onBack: () => void;
   onRoomChange?: (room: JoinedRoom) => void;
+  otherPausedRooms?: readonly JoinedRoom[];
+  onRejoinPausedGame?: (gameId: string) => void;
+  onRefreshPausedRooms?: () => void;
 }
 
-export function HostBattlePage({ username, room, error, onCreate, onBack, onRoomChange }: HostBattlePageProps) {
+export function HostBattlePage({
+  username,
+  room,
+  error,
+  onCreate,
+  onBack,
+  onRoomChange,
+  otherPausedRooms,
+  onRejoinPausedGame,
+  onRefreshPausedRooms,
+}: HostBattlePageProps) {
   const requested = useRef(false);
   const countdown = useStartCountdown(room?.status);
 
@@ -48,6 +62,9 @@ export function HostBattlePage({ username, room, error, onCreate, onBack, onRoom
       title="Battle Room"
       panelClassName={room ? 'max-w-6xl' : undefined}
     >
+      {otherPausedRooms && otherPausedRooms.length > 0 && onRejoinPausedGame && (
+        <PausedGamesReminder pausedRooms={otherPausedRooms} onRejoin={onRejoinPausedGame} onRefresh={onRefreshPausedRooms} />
+      )}
       {room ? (
         <RoomSession initialRoom={room} onLeft={onBack} onRoomChange={onRoomChange} />
       ) : error ? (

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../../../foundation/components/button/Button';
+import { formatPauseCountdown, formatScheduledResume, getRemainingPauseSeconds } from '../../../../utils/pauseTime';
 import type { JoinedRoom } from '../../api/roomApi';
-import type { PauseStateDto } from '../../types/GameStateDto';
+import { CARD_LABELS } from '../../data/cardLabels';
+import type { PauseStateDto, PendingChoiceDto } from '../../types/GameStateDto';
 
 interface GamePausePanelProps {
   pauseState?: PauseStateDto | null;
   players: JoinedRoom['players'];
   disconnectedPlayerIds?: readonly string[];
+  pendingChoices?: readonly PendingChoiceDto[];
   currentPlayerId: string;
   isHost: boolean;
   requestingPause: boolean;
@@ -19,31 +22,6 @@ interface GamePausePanelProps {
   onProlong: (newResumeAtEpochMs: number) => void;
   onResumeEarly: () => void;
   onLeaveToMenu?: () => void;
-}
-
-function formatCountdown(remainingSeconds: number): string {
-  const days = Math.floor(remainingSeconds / 86_400);
-  const hours = Math.floor((remainingSeconds % 86_400) / 3600);
-  const mins = Math.floor((remainingSeconds % 3600) / 60);
-  const secs = remainingSeconds % 60;
-  const hhmmss = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  if (days > 0) return `${days}d ${hhmmss}`;
-  if (hours > 0) return hhmmss;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-function formatScheduledResume(epochMs?: number | null): string {
-  if (!epochMs) return '';
-  const target = new Date(epochMs);
-  const today = new Date();
-  const sameDay =
-    target.getFullYear() === today.getFullYear() &&
-    target.getMonth() === today.getMonth() &&
-    target.getDate() === today.getDate();
-  if (sameDay) {
-    return target.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }
-  return target.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function toDateTimeInputValue(epochMs: number): string {
@@ -82,15 +60,11 @@ function useClockNow(active: boolean): number {
   return now;
 }
 
-function getRemainingSeconds(targetEpochMs: number | null | undefined, now: number, defaultSeconds = 0): number {
-  if (!targetEpochMs) return defaultSeconds;
-  return Math.max(0, Math.ceil((targetEpochMs - now) / 1000));
-}
-
 export function GamePausePanel({
   pauseState,
   players,
   disconnectedPlayerIds = [],
+  pendingChoices = [],
   currentPlayerId,
   isHost,
   requestingPause,
@@ -111,8 +85,8 @@ export function GamePausePanel({
   const [prolongTimeError, setProlongTimeError] = useState('');
 
   const now = useClockNow(Boolean(requestingPause || pauseState?.voteEndsAtEpochMs || pauseState?.pauseEndsAtEpochMs));
-  const voteSecondsLeft = getRemainingSeconds(pauseState?.voteEndsAtEpochMs, now, 15);
-  const pauseSecondsLeft = getRemainingSeconds(pauseState?.pauseEndsAtEpochMs, now, 120);
+  const voteSecondsLeft = getRemainingPauseSeconds(pauseState?.voteEndsAtEpochMs, now, 15);
+  const pauseSecondsLeft = getRemainingPauseSeconds(pauseState?.pauseEndsAtEpochMs, now, 120);
 
   useEffect(() => {
     const dialog = pauseDialogRef.current;
@@ -191,6 +165,17 @@ export function GamePausePanel({
   const scheduledResumeLabel = formatScheduledResume(pauseState?.pauseEndsAtEpochMs ?? pauseState?.requestedResumeAtEpochMs);
   const minScheduleInput = toDateTimeInputValue(now + 60_000);
   const minProlongInput = toDateTimeInputValue(Math.max(now, pauseState?.pauseEndsAtEpochMs ?? now) + 60_000);
+  const pausedChoice = pendingChoices[0];
+  const pausedChoicePlayer = pausedChoice
+    ? (players.find((player) => player.playerId === pausedChoice.playerId)?.playerName ?? pausedChoice.playerId)
+    : '';
+  const pausedChoiceLabel = pausedChoice
+    ? pausedChoice.kind === 'REBOOT_DIRECTION'
+      ? 'Reboot facing'
+      : pausedChoice.card
+        ? CARD_LABELS[pausedChoice.card]
+        : 'special card'
+    : '';
 
   return (
     <>
@@ -348,11 +333,17 @@ export function GamePausePanel({
               aria-label="Pause countdown"
               className="rounded-xl bg-slate-950/90 px-5 py-2 font-mono text-3xl font-black tracking-wider text-hazard ring-1 ring-hazard/40"
             >
-              {formatCountdown(pauseSecondsLeft)}
+              {formatPauseCountdown(pauseSecondsLeft)}
             </output>
             <p id="game-paused-description" className="m-0 text-xs text-text-muted">
               Timers and activation are paused. If fewer than 2 players rejoin on time, the match is deleted.
             </p>
+            {pausedChoice && (
+              <p className="m-0 rounded-lg bg-cyan-400/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-400/30">
+                Paused during {pausedChoicePlayer}&apos;s {pausedChoiceLabel} choice (Register {pausedChoice.registerNumber}) —
+                choice timer is frozen until resume.
+              </p>
+            )}
             <p className="m-0 text-xs font-bold uppercase tracking-wider text-metal-light">
               {readyPlayers.length} / {players.length} players ready · {connectedPlayers.length} connected
             </p>

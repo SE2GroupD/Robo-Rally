@@ -165,4 +165,40 @@ describe('GamePausePanel', () => {
     expect(within(dialog).getByRole('button', { name: 'Resume Early' })).toBeEnabled();
     expect(within(dialog).getByText('All present players will resume now.')).toBeInTheDocument();
   });
+
+  it('informs players when paused during a mid-turn special card choice that the choice timer is frozen', () => {
+    const props = baseProps();
+    const pausedState: PauseStateDto = {
+      round: 2,
+      requestedByPlayerId: 'p1',
+      status: 'PASSED',
+      votes: { p1: true, p2: true },
+      pauseEndsAtEpochMs: Date.now() + 5 * 60_000,
+      resumeReadyPlayerIds: [],
+      pausedInCurrentRound: true,
+    };
+
+    render(
+      <GamePausePanel
+        {...props}
+        pauseState={pausedState}
+        isGamePaused={true}
+        pendingChoices={[
+          {
+            playerId: 'p2',
+            registerNumber: 3,
+            card: 'WEASEL_ROUTINE',
+            options: ['TURN_LEFT', 'TURN_RIGHT', 'U_TURN'],
+          },
+        ]}
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Game Paused' });
+    expect(
+      within(dialog).getByText(
+        /Paused during Bob's Weasel Routine choice \(Register 3\) — choice timer is frozen until resume\./,
+      ),
+    ).toBeInTheDocument();
+  });
 });

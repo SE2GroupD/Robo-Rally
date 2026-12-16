@@ -13,6 +13,7 @@ import com.groupd.roborally.game.model.Position;
 
 import com.groupd.roborally.security.JwtMockFactory;
 
+import com.groupd.roborally.game.service.ActiveGameStatus;
 import com.groupd.roborally.game.service.GameService;
 import com.groupd.roborally.maps.service.DefaultMapLayoutService;
 import com.groupd.roborally.room.service.PublicRoomService;
@@ -31,6 +32,8 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
+import java.time.Instant;
+
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -39,6 +42,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -618,5 +622,68 @@ class RoomControllerTests {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"playerName\":\"Host\",\"maxPlayers\":7}"))
                         .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void activeListReturnsMultipleOngoingGamesWithPausedSoonestFirstAndExcludesFinishedGames() throws Exception {
+                var pausedLater = service.createRoom("Host", hostId, false, 2);
+                service.joinRoom(pausedLater.roomCode(), "Guest", guestId);
+                service.selectRobot(pausedLater.gameId(), hostId, 1);
+                service.selectRobot(pausedLater.gameId(), guestId, 2);
+                service.selectStart(pausedLater.gameId(), hostId, new Position(1, 8), pausedLater.mapId());
+                service.selectStart(pausedLater.gameId(), guestId, new Position(1, 1), pausedLater.mapId());
+                service.startRoom(pausedLater.gameId(), hostId);
+
+                var pausedSooner = service.createRoom("Host", hostId, false, 2);
+                service.joinRoom(pausedSooner.roomCode(), "Guest", guestId);
+                service.selectRobot(pausedSooner.gameId(), hostId, 1);
+                service.selectRobot(pausedSooner.gameId(), guestId, 2);
+                service.selectStart(pausedSooner.gameId(), hostId, new Position(1, 8), pausedSooner.mapId());
+                service.selectStart(pausedSooner.gameId(), guestId, new Position(1, 1), pausedSooner.mapId());
+                service.startRoom(pausedSooner.gameId(), hostId);
+
+                var trainingRun = service.createRoom("Host", hostId, true);
+                service.startRoom(trainingRun.gameId(), hostId);
+
+                var finishedGame = service.createRoom("Host", hostId, true);
+                service.startRoom(finishedGame.gameId(), hostId);
+
+                Instant soonerResume = Instant.now().plusSeconds(120);
+                Instant laterResume = Instant.now().plusSeconds(600);
+                when(gameService.getActiveGameStatus(pausedLater.gameId()))
+                        .thenReturn(new ActiveGameStatus(false, true, laterResume));
+                when(gameService.getActiveGameStatus(pausedSooner.gameId()))
+                        .thenReturn(new ActiveGameStatus(false, true, soonerResume));
+                when(gameService.getActiveGameStatus(trainingRun.gameId()))
+                        .thenReturn(new ActiveGameStatus(false, false, null));
+                when(gameService.getActiveGameStatus(finishedGame.gameId()))
+                        .thenReturn(new ActiveGameStatus(true, false, null));
+
+                currentMockSubject = hostId;
+                mvc.perform(get("/api/games/active/list"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.length()").value(3))
+                        .andExpect(jsonPath("$[0].gameId").value(pausedSooner.gameId().toString()))
+                        .andExpect(jsonPath("$[0].paused").value(true))
+                        .andExpect(jsonPath("$[0].pauseEndsAtEpochMs").value(soonerResume.toEpochMilli()))
+                        .andExpect(jsonPath("$[0].training").value(false))
+                        .andExpect(jsonPath("$[1].gameId").value(pausedLater.gameId().toString()))
+                        .andExpect(jsonPath("$[1].paused").value(true))
+                        .andExpect(jsonPath("$[1].pauseEndsAtEpochMs").value(laterResume.toEpochMilli()))
+                        .andExpect(jsonPath("$[2].gameId").value(trainingRun.gameId().toString()))
+                        .andExpect(jsonPath("$[2].paused").value(false))
+                        .andExpect(jsonPath("$[2].training").value(true));
+
+                // Backward-compatible /active endpoint prioritizes the soonest-resuming paused game.
+                mvc.perform(get("/api/games/active"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.gameId").value(pausedSooner.gameId().toString()))
+                        .andExpect(jsonPath("$.paused").value(true))
+                        .andExpect(jsonPath("$.pauseEndsAtEpochMs").value(soonerResume.toEpochMilli()));
+
+                currentMockSubject = "outsider";
+                mvc.perform(get("/api/games/active/list"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.length()").value(0));
         }
 }

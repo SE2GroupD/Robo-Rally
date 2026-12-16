@@ -69,3 +69,11 @@ it('offers the seven Sandbox Routine actions with the card from the rulebook', a
   await userEvent.click(screen.getByRole('button', { name: 'Move 2' }));
   expect(submitChoice).toHaveBeenCalledWith('game-1', 'MOVE_2', undefined);
 });
+
+it('shows that the choice timer is paused and disables actions while a pause vote is open', () => {
+  render(<RoutineChoice roomId="game-1" choice={{ ...choice, presentationId: 'pres-1' }} disabled pauseVoteOpen />);
+
+  expect(screen.getByText('Pause vote in progress — your choice timer is paused.')).toBeInTheDocument();
+  expect(screen.queryByText('Preparing your choice…')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Turn Left' })).toBeDisabled();
+});

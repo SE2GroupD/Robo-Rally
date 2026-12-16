@@ -3,6 +3,7 @@ import type * as RoomApi from '../../features/game/api/roomApi';
 import {
   createRoom,
   fetchActiveRoom,
+  fetchActiveRooms,
   leaveRoom,
   RoomRequestError,
   selectRobot,
@@ -21,6 +22,7 @@ vi.mock('../../features/game/api/roomApi', async (original) => ({
   ...(await original<typeof RoomApi>()),
   createRoom: vi.fn(),
   fetchActiveRoom: vi.fn(),
+  fetchActiveRooms: vi.fn(),
   leaveRoom: vi.fn(),
   selectRobot: vi.fn(),
   setRoomVisibility: vi.fn(),
@@ -49,6 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   vi.mocked(fetchActiveRoom).mockResolvedValue(null);
+  vi.mocked(fetchActiveRooms).mockResolvedValue(null);
   vi.mocked(fetchMyProfile).mockResolvedValue({ favouriteRobot: null, avatarId: null, bio: null });
 });
 
@@ -149,7 +152,7 @@ describe('useRoomManager', () => {
     expect(createRoom).toHaveBeenCalledTimes(1);
     expect(createRoom).toHaveBeenCalledWith('Ada', true);
     expect(navigate).toHaveBeenCalledWith('/game');
-    expect(result.current.activeRoom).toEqual(started);
+    expect(result.current.activeRoom).toEqual({ ...started, training: true });
 
     // A running solo game is reused.
     await act(() => result.current.startSoloGame());
@@ -191,7 +194,7 @@ describe('useRoomManager', () => {
     await act(() => result.current.startSoloGame());
 
     expect(selectRobot).not.toHaveBeenCalled();
-    expect(result.current.activeRoom).toEqual(started);
+    expect(result.current.activeRoom).toEqual({ ...started, training: true });
     expect(result.current.soloError).toBe('');
   });
 
@@ -205,7 +208,7 @@ describe('useRoomManager', () => {
     await act(() => result.current.startSoloGame());
 
     expect(startRoom).toHaveBeenCalledWith(created);
-    expect(result.current.activeRoom).toEqual(started);
+    expect(result.current.activeRoom).toEqual({ ...started, training: true });
     expect(result.current.soloError).toBe('');
   });
 
@@ -370,7 +373,7 @@ describe('useRoomManager', () => {
 
   it('discovers an ongoing started game from the server on /main-menu when localStorage is empty', async () => {
     const startedGuest: JoinedRoom = { ...room, playerId: 'guest', status: 'STARTED' };
-    vi.mocked(fetchActiveRoom).mockResolvedValueOnce(startedGuest);
+    vi.mocked(fetchActiveRooms).mockResolvedValueOnce([startedGuest]);
 
     const { result, navigate } = manager('Bob', '/main-menu');
     await waitFor(() => expect(result.current.rejoinRoom).toEqual(startedGuest));
@@ -379,5 +382,105 @@ describe('useRoomManager', () => {
     act(() => result.current.rejoinActiveGame());
     expect(result.current.joinedRoom).toEqual(startedGuest);
     expect(navigate).toHaveBeenCalledWith('/game');
+  });
+
+  it('preserves a paused game while starting training, hosting, or joining another battle and allows switching back on time', async () => {
+    const pauseEndsAt = Date.now() + 5 * 60_000;
+    const pausedBattle: JoinedRoom = {
+      ...room,
+      gameId: 'paused-a',
+      roomCode: 'PAUS01',
+      status: 'STARTED',
+      paused: true,
+      pauseEndsAtEpochMs: pauseEndsAt,
+    };
+    const soloCreated: CreatedRoom = {
+      ...created,
+      gameId: 'solo-b',
+      roomCode: 'SOLO02',
+      status: 'WAITING',
+    };
+    const soloStarted: JoinedRoom = { ...soloCreated, status: 'STARTED' };
+    const hostedB: CreatedRoom = { ...created, gameId: 'host-b', roomCode: 'HOST03', status: 'WAITING' };
+    const joinedC: JoinedRoom = { ...room, gameId: 'join-c', roomCode: 'JOIN04', playerId: 'guest', status: 'STARTED' };
+
+    const { result, navigate, rerender } = manager('Ada', '/game');
+
+    // Step away from paused Battle A to the menu.
+    act(() => result.current.joinPublicRoom(pausedBattle));
+    act(() => result.current.stepAwayToMenu({ paused: true, pauseEndsAtEpochMs: pauseEndsAt }));
+    rerender({ pathname: '/main-menu' });
+    expect(result.current.rejoinRooms).toHaveLength(1);
+    expect(result.current.rejoinRooms[0]).toMatchObject({ gameId: 'paused-a', paused: true, pauseEndsAtEpochMs: pauseEndsAt });
+
+    // Start a training run while Battle A is paused; Battle A stays in otherPausedRooms.
+    vi.mocked(createRoom).mockResolvedValueOnce(soloCreated);
+    vi.mocked(startRoom).mockResolvedValueOnce(soloStarted);
+    await act(() => result.current.startSoloGame());
+    rerender({ pathname: '/game' });
+    expect(result.current.activeRoom?.gameId).toBe('solo-b');
+    expect(result.current.otherPausedRooms.map((r) => r.gameId)).toEqual(['paused-a']);
+
+    // Finishing/leaving the training run returns to menu WITHOUT losing paused Battle A!
+    act(() => result.current.returnToMenu());
+    rerender({ pathname: '/main-menu' });
+    expect(result.current.activeRoom).toBeNull();
+    expect(result.current.rejoinRooms.map((r) => r.gameId)).toEqual(['paused-a']);
+
+    // Host another battle (WAITING) while Battle A is paused, then jump directly back to Battle A on time.
+    act(() => result.current.hostBattle());
+    rerender({ pathname: '/host-battle' });
+    vi.mocked(createRoom).mockResolvedValueOnce(hostedB);
+    await act(() => result.current.createHostRoom(6));
+    expect(result.current.hostRoom?.gameId).toBe('host-b');
+    expect(result.current.otherPausedRooms.map((r) => r.gameId)).toEqual(['paused-a']);
+
+    vi.mocked(leaveRoom).mockResolvedValueOnce(undefined);
+    act(() => result.current.rejoinActiveGame('paused-a'));
+    // Leaving the waiting lobby cleanly when jumping back to paused Battle A.
+    expect(leaveRoom).toHaveBeenCalledWith(hostedB);
+    expect(result.current.activeRoom?.gameId).toBe('paused-a');
+    expect(navigate).toHaveBeenLastCalledWith('/game');
+
+    // Join a third started battle while Battle A is still paused; both stay tracked and quitting one keeps the other.
+    act(() => result.current.joinPublicRoom(joinedC));
+    expect(result.current.activeRoom?.gameId).toBe('join-c');
+    expect(result.current.rejoinRooms.map((r) => r.gameId)).toEqual(['paused-a', 'join-c']);
+
+    vi.mocked(leaveRoom).mockResolvedValueOnce(undefined);
+    await act(() => result.current.quitActiveGame('join-c'));
+    expect(leaveRoom).toHaveBeenCalledWith(joinedC);
+    expect(result.current.rejoinRooms.map((r) => r.gameId)).toEqual(['paused-a']);
+  });
+
+  it('orders multiple paused games soonest-first and prunes expired rooms when server list is authoritative', async () => {
+    const later = Date.now() + 10 * 60_000;
+    const sooner = Date.now() + 2 * 60_000;
+    const pausedLater: JoinedRoom = {
+      ...room,
+      gameId: 'p-later',
+      roomCode: 'LATE01',
+      status: 'STARTED',
+      paused: true,
+      pauseEndsAtEpochMs: later,
+    };
+    const pausedSooner: JoinedRoom = {
+      ...room,
+      gameId: 'p-sooner',
+      roomCode: 'SOON01',
+      status: 'STARTED',
+      paused: true,
+      pauseEndsAtEpochMs: sooner,
+    };
+    vi.mocked(fetchActiveRooms).mockResolvedValueOnce([pausedLater, pausedSooner]);
+
+    const { result, rerender } = manager('Ada', '/main-menu');
+    await waitFor(() => expect(result.current.rejoinRooms.map((r) => r.gameId)).toEqual(['p-sooner', 'p-later']));
+
+    // Navigating back to /main-menu after all paused games expire prunes stale rooms cleanly.
+    vi.mocked(fetchActiveRooms).mockResolvedValueOnce([]);
+    rerender({ pathname: '/history' });
+    rerender({ pathname: '/main-menu' });
+    await waitFor(() => expect(result.current.rejoinRooms).toEqual([]));
   });
 });

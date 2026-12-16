@@ -19,11 +19,19 @@ interface RebootChoiceProps {
   choice: PendingChoiceDto;
   expectedRound?: number;
   disabled?: boolean;
+  pauseVoteOpen?: boolean;
   onSettled?: () => void;
 }
 
 // Shown next to the board while the round waits for this player to pick the facing of their rebooted robot.
-export function RebootChoice({ roomId, choice, expectedRound, disabled = false, onSettled }: RebootChoiceProps) {
+export function RebootChoice({
+  roomId,
+  choice,
+  expectedRound,
+  disabled = false,
+  pauseVoteOpen = false,
+  onSettled,
+}: RebootChoiceProps) {
   const [picked, setPicked] = useState<Direction | null>(null);
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -71,6 +79,11 @@ export function RebootChoice({ roomId, choice, expectedRound, disabled = false, 
             Your robot rebooted. It took 2 SPAM cards, lost its remaining registers and sits out the rest of the round. Pick the
             direction it faces.
           </p>
+          {pauseVoteOpen && (
+            <output className="m-0 mt-2 block text-sm font-semibold text-hazard">
+              Pause vote in progress — choice will continue after the vote.
+            </output>
+          )}
           {picked && (
             <output className="mt-2 flex items-center gap-2 text-sm text-text-muted">
               <span className="inline-block h-2 w-2 animate-ping rounded-full bg-hazard" />

@@ -348,6 +348,26 @@ describe('room lifecycle', () => {
     reply(500);
     await expect(api.fetchActiveRoom()).resolves.toBeNull();
 
+    // Multi-game active room listing preserves pause metadata and filters out non-started entries.
+    const pausedRoom = { ...joined, gameId: 'g1', status: 'STARTED', paused: true, pauseEndsAtEpochMs: 1_900_000_000_000 };
+    const runningRoom = { ...room, gameId: 'g2', roomCode: 'XYZ789', status: 'STARTED', paused: false, training: true };
+    reply(200, [pausedRoom, { ...room, status: 'WAITING' }, runningRoom]);
+    await expect(api.fetchActiveRooms()).resolves.toEqual([pausedRoom, runningRoom]);
+    expect(lastCall().url).toBe('https://api.test/api/games/active/list');
+
+    reply(200, []);
+    await expect(api.fetchActiveRooms()).resolves.toEqual([]);
+
+    // Falls back to /games/active when /games/active/list is unavailable on an older server.
+    reply(404);
+    reply(200, pausedRoom);
+    await expect(api.fetchActiveRooms()).resolves.toEqual([pausedRoom]);
+    expect(lastCall().url).toBe('https://api.test/api/games/active');
+
+    reply(404);
+    reply(204);
+    await expect(api.fetchActiveRooms()).resolves.toBeNull();
+
     reply(204);
     await api.leaveRoom(room, { keepalive: true });
     expect(lastCall().url).toBe('https://api.test/api/games/g1/leave');

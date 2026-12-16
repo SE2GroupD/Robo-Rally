@@ -2,6 +2,7 @@ package com.groupd.roborally.room.repository;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.model.RoomStatus;
 import org.springframework.stereotype.Repository;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -19,13 +20,17 @@ public class InMemoryRoomRepository implements RoomRepository {
     }
     @Override
     public GameRoom findActiveByPlayerId(String playerId) {
+        List<GameRoom> active = findAllActiveByPlayerId(playerId);
+        return active.isEmpty() ? null : active.getFirst();
+    }
+    @Override
+    public List<GameRoom> findAllActiveByPlayerId(String playerId) {
         if (playerId == null || playerId.isBlank()) {
-            return null;
+            return List.of();
         }
         return roomsByCode.values().stream()
                 .filter(room -> room.status() == RoomStatus.STARTED)
                 .filter(room -> room.players().stream().anyMatch(player -> player.playerId().equals(playerId)))
-                .findFirst()
-                .orElse(null);
+                .toList();
     }
 }

@@ -251,6 +251,19 @@ export function useGameReplay(state: BoardStateDto | null) {
     }
   }
 
+  const prevResolution = progressState?.lastResolution;
+  const nextResolution = state?.lastResolution;
+  // Detect an unplayed resolution during render (before useEffect flips isReplaying) so
+  // programmingRound never flashes to the next round and clears the player's locked registers early.
+  const replayPending = Boolean(
+    progressState &&
+    nextResolution &&
+    !state?.programmingDeadline &&
+    (nextResolution.round > (prevResolution?.round ?? 0) ||
+      (nextResolution.round === (prevResolution?.round ?? 0) &&
+        nextResolution.steps.length > (prevResolution?.steps.length ?? 0))),
+  );
+
   return {
     revealed,
     replacements,
@@ -261,7 +274,7 @@ export function useGameReplay(state: BoardStateDto | null) {
     playback,
     /** Robots that are falling or dropping in right now, by player. */
     robotFx,
-    /** The round the player may program now, or null while a replay is playing. */
-    programmingRound: isReplaying || !state ? null : state.round,
+    /** The round the player may program now, or null while a replay is pending or playing. */
+    programmingRound: isReplaying || replayPending || !state ? null : state.round,
   };
 }

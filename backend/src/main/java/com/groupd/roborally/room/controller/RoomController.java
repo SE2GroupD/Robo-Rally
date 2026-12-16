@@ -17,6 +17,7 @@ import com.groupd.roborally.room.dto.request.JoinPublicRoomRequest;
 import com.groupd.roborally.room.exception.PlayerKickedException;
 import com.groupd.roborally.room.exception.PublicRoomStatusException;
 import com.groupd.roborally.room.exception.RoomFullException;
+import com.groupd.roborally.room.model.ActiveRoom;
 import com.groupd.roborally.room.model.GameRoom;
 import com.groupd.roborally.room.service.RoomLifecycleService;
 import com.groupd.roborally.room.service.PublicRoomService;
@@ -61,11 +62,19 @@ public class RoomController {
     @GetMapping("/active")
     public ResponseEntity<RoomResponse> getActiveRoom(@AuthenticationPrincipal Jwt jwt) {
         String playerId = jwt.getSubject();
-        GameRoom room = roomService.findActiveRoomForPlayer(playerId);
-        if (room == null) {
+        List<ActiveRoom> activeRooms = lifecycle.listActiveRooms(playerId);
+        if (activeRooms.isEmpty()) {
             return ResponseEntity.noContent().build();
         }
-        return ResponseEntity.ok(createRoomResponse(room, playerId));
+        return ResponseEntity.ok(createActiveRoomResponse(activeRooms.getFirst(), playerId));
+    }
+
+    @GetMapping("/active/list")
+    public List<RoomResponse> listActiveRooms(@AuthenticationPrincipal Jwt jwt) {
+        String playerId = jwt.getSubject();
+        return lifecycle.listActiveRooms(playerId).stream()
+                .map(active -> createActiveRoomResponse(active, playerId))
+                .toList();
     }
 
     @GetMapping("/public")
@@ -253,5 +262,12 @@ public class RoomController {
     private RoomResponse createRoomResponse(GameRoom room, String playerId) {
         return RoomResponse.mapToRoomResponse(room, playerId, roomService.getStartTiles(room), publicRoomService.isPublic(room.gameId()),
                 roomService.getReservedRobotNames(room));
+    }
+
+    private RoomResponse createActiveRoomResponse(ActiveRoom active, String playerId) {
+        GameRoom room = active.room();
+        Long pauseEndsAtEpochMs = active.pauseEndsAt() != null ? active.pauseEndsAt().toEpochMilli() : null;
+        return RoomResponse.mapToActiveRoomResponse(room, playerId, roomService.getStartTiles(room), publicRoomService.isPublic(room.gameId()),
+                roomService.getReservedRobotNames(room), active.paused(), pauseEndsAtEpochMs);
     }
 }

@@ -8,7 +8,7 @@ sequenceDiagram
     participant App as GameApplicationService
     participant Sess as GameSession and PauseState
     participant Pres as DefaultPlayerPresenceService
-    participant Room as DefaultRoomService and GameEngine
+    participant Room as RoomLifecycleService, RoomService & GameEngine
     participant Stomp as StompGameEventPublisher
 
     Note over Req,Stomp: 1. Request Scheduled Pause with Date and Time (US76)
@@ -47,15 +47,29 @@ sequenceDiagram
         Stomp-->>Host: /topic/game/:id/state-update (FAILED)
     end
 
-    Note over Req,Stomp: 3. While Paused - Leave Without Stopping, Rejoin Later, and Host Prolong
-    opt Player steps away to Main Menu without stopping the match
-        Note over Peers: Clicks Leave Room or Back to Menu (Rejoin Later)
-        Note over Peers: useRoomManager keeps activeRoom in localStorage and skips /leave
-        Pres->>Pres: Marks player disconnected after 20s without heartbeat
-        Note over Peers: Later clicks Rejoin Ongoing Game on Menu, or Join Battle (Public Rooms or room code)
-        Peers->>Ctrl: POST /api/games/join (roomCode) or GET /api/game/:roomId/snapshot
-        Ctrl->>Room: joinRoom returns existing STARTED room for member
-        App->>Pres: recordActivity(gameId, playerId) clears disconnected status
+    Note over Req,Stomp: 3. While Paused - Step Away, Play Another Game, Rejoin on Time, and Host Prolong
+    opt Player steps away to Main Menu (and optionally plays another game)
+        Note over Peers: Clicks Back to Menu (Rejoin Later) in GamePausePanel or header
+        Note over Peers: useRoomManager stashes Match A in backgroundRooms, clears localStorage activeRoom, skips /leave
+        Peers->>Ctrl: GET /api/games/active/list
+        Ctrl->>Room: RoomLifecycleService.listActiveRooms(playerId)
+        Room->>App: getActiveGameStatus(gameId) (read-only, does NOT record presence)
+        Ctrl-->>Peers: Active rooms sorted soonest-paused first (paused, pauseEndsAtEpochMs, training)
+        Pres->>Pres: Marks player disconnected in Match A after 20s without heartbeat
+
+        opt Starts Training, Hosts Battle, or Joins Battle (Match B) while Match A is paused
+            Note over Peers: MainMenuPage keeps Start Training, Host Battle, and Join Battle enabled
+            Peers->>Ctrl: POST /api/games or POST /api/games/join (Match B)
+            Note over Room,Pres: Match B has isolated GameRoom, GameSession, STOMP auth, and per-gameId presence
+            Note over Peers: PausedGamesReminder shows Match A countdown + Rejoin button inside Match B / lobby
+            Note over Peers: Leaving Match B calls /leave only for Match B, Match A remains paused on server
+        end
+
+        Note over Peers: Rejoins Match A on time via PausedGamesReminder, MainMenuPage, Public Rooms, or room code
+        Note over Peers: Switching from WAITING lobby B leaves lobby B, switching from STARTED Match B stashes Match B
+        Peers->>Ctrl: GET /api/game/:roomId/snapshot (or POST /api/games/join / public rejoin)
+        Ctrl->>Room: joinRoom / getRoom returns existing STARTED Match A for member
+        App->>Pres: recordActivity(gameA, playerId) clears disconnected status for Match A
         App-->>Peers: Returns live GameState snapshot (PAUSED)
     end
 

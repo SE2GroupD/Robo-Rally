@@ -389,4 +389,90 @@ class PauseGameTests {
         assertEquals(2, restored.registerNumber());
         assertEquals(resumedAt.plusSeconds(9), restored.expiresAt());
     }
+
+    @Test
+    void openingPauseVoteFreezesSpecialCardChoiceTimerAndRestoresItOnFailedVote() {
+        gameService.getGameState(gameId, "p1");
+        GameSession session = sessionRepository.find(gameId);
+
+        Instant t0 = Instant.now();
+        InteractiveChoiceDeadline initialDeadline = InteractiveChoiceDeadline.start("p1", 1, t0);
+        session.setChoiceDeadline(initialDeadline);
+
+        // 5 seconds in (10s left), p1 opens a pause vote -> choice timer freezes immediately while vote is OPEN.
+        Instant t5 = t0.plusSeconds(5);
+        session.requestPause("p1", Set.of(), t5, t5.plus(Duration.ofMinutes(5)));
+        assertEquals(PauseVoteStatus.OPEN, session.getPauseState().getStatus());
+        assertNull(session.getChoiceDeadline(), "Choice timer must freeze immediately while a pause vote is open");
+
+        // While the vote is OPEN, choice submissions and timer starts are blocked.
+        assertThrows(IllegalStateException.class,
+                () -> gameService.chooseAction(gameId, "p1", CardType.TURN_LEFT, 1));
+        assertThrows(IllegalStateException.class,
+                () -> gameService.startChoiceTimer(gameId, "p1", UUID.randomUUID()));
+
+        // 7 seconds later (t12), p2 and p3 vote NO -> vote FAILS and the exact 10 seconds remaining are restored!
+        Instant t12 = t5.plusSeconds(7);
+        session.castPauseVote("p2", false, Set.of(), t12);
+        session.castPauseVote("p3", false, Set.of(), t12);
+        assertEquals(PauseVoteStatus.FAILED, session.getPauseState().getStatus());
+        assertNotNull(session.getChoiceDeadline());
+        assertEquals(t12.plusSeconds(10), session.getChoiceDeadline().expiresAt());
+    }
+
+    @Test
+    void kickingAbsentChoiceOwnerOnPauseResumeClearsStaleFrozenChoiceAndAdvancesToNextPlayerChoice() {
+        gameService.getPlayerHand(gameId, "p1");
+        gameService.getPlayerHand(gameId, "p2");
+        gameService.getPlayerHand(gameId, "p3");
+        GameSession session = sessionRepository.find(gameId);
+
+        // Put Weasel Routine in register 1 for p1 and p2 (turns only afterwards so no robot reboots), and turns for p3.
+        List<CardType> weaselProgram = List.of(
+                CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_LEFT, CardType.TURN_LEFT, CardType.TURN_LEFT);
+        List<CardType> safeProgram = List.of(
+                CardType.TURN_LEFT, CardType.TURN_LEFT, CardType.TURN_LEFT, CardType.TURN_LEFT, CardType.TURN_LEFT);
+        for (String pid : List.of("p1", "p2")) {
+            session.getPlayerMat(pid).getCurrentHand().clear();
+            session.getPlayerMat(pid).getCurrentHand().addAll(com.groupd.roborally.game.model.Card.allOf(weaselProgram));
+        }
+        session.getPlayerMat("p3").getCurrentHand().clear();
+        session.getPlayerMat("p3").getCurrentHand().addAll(com.groupd.roborally.game.model.Card.allOf(safeProgram));
+
+        gameService.submitPlayerRegisters(gameId, "p1", new ProgramSubmission(weaselProgram, 1));
+        gameService.submitPlayerRegisters(gameId, "p2", new ProgramSubmission(weaselProgram, 1));
+        gameService.submitPlayerRegisters(gameId, "p3", new ProgramSubmission(safeProgram, 1));
+
+        // Round pauses mid-register 1 waiting on p1's Weasel Routine choice.
+        var midTurnState = gameService.getGameState(gameId, "p1");
+        assertEquals(1, midTurnState.pendingChoices().size());
+        String firstChooser = midTurnState.pendingChoices().getFirst().playerId();
+        UUID presentationId = midTurnState.pendingChoices().getFirst().presentationId();
+        assertNotNull(presentationId);
+        gameService.startChoiceTimer(gameId, firstChooser, presentationId);
+        assertNotNull(session.getChoiceDeadline());
+        assertEquals(firstChooser, session.getChoiceDeadline().playerId());
+
+        // Pause passes while firstChooser's choice timer is running.
+        Instant scheduled = Instant.now().plus(Duration.ofMinutes(5));
+        gameService.requestPause(gameId, "p2", scheduled);
+        gameService.castPauseVote(gameId, "p3", true);
+        assertTrue(session.isPaused());
+        assertNull(session.getChoiceDeadline());
+
+        // When scheduled resume arrives, firstChooser is absent and gets kicked; remaining 2 players resume cleanly.
+        when(presenceService.getDisconnectedPlayers(gameId)).thenReturn(List.of(firstChooser));
+        gameService.tickPauseTimers(gameId, scheduled);
+
+        assertFalse(session.isPaused());
+        verify(roomService).kickAbsentPlayer(gameId, firstChooser, KickReason.INACTIVE);
+        // Stale frozen choice deadline for the kicked player must NOT be restored.
+        assertTrue(session.getChoiceDeadline() == null || !firstChooser.equals(session.getChoiceDeadline().playerId()));
+        // If another Weasel Routine player remains, they now cleanly receive a fresh presentationId to choose.
+        var resumedState = gameService.getGameState(gameId, "p3");
+        if (!resumedState.pendingChoices().isEmpty()) {
+            assertNotEquals(firstChooser, resumedState.pendingChoices().getFirst().playerId());
+            assertNotNull(resumedState.pendingChoices().getFirst().presentationId());
+        }
+    }
 }
