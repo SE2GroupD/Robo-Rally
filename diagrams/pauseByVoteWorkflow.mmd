@@ -1,15 +1,17 @@
 %%{init: {'theme': 'redux', 'flowchart': {'htmlLabels': false}, 'themeVariables': {'edgeLabelBackground': '#ffffff'}, 'themeCSS': '.edgeLabel rect { fill: #ffffff !important; opacity: 1 !important; }'}}%%
 flowchart TD
-    Req(["Player requests pause<br/>+ picks resume date/time"]) --> Vote["Open 15s vote<br/>(requester = YES)"]
-    Vote --> Maj{"Majority YES?<br/>(>50% connected)"}
+    Req(["Player requests pause<br/>+ picks future resume date/time"]) --> Vote["OPEN: 15s vote (requester = YES)<br/>Freeze live programming & choice timers"]
+    Vote --> Maj{"Strict majority YES?<br/>(>50% connected players)"}
 
-    Maj -->|"No / Timeout"| Fail(["Vote fails<br/>Game continues"])
+    Maj -->|"No / 15s Timeout"| Fail(["FAILED: Restore frozen timers<br/>Match continues"])
 
-    Maj -->|"Yes"| Freeze["PAUSED (broadcast via STOMP)<br/>Freeze 30s & 15s timers<br/>Finish active animation"]
-    Freeze --> Wait["Break in progress<br/>• Leave & rejoin later (even new browser)<br/>• Host can prolong resume time"]
-    Wait --> Trigger{"How does pause end?"}
+    Maj -->|"Yes"| Act{"Activation or client<br/>replay in progress?"}
+    Act -->|"Yes"| Pending["PENDING_ACTIVATION<br/>Restore choice timer; wait for round &<br/>POST /activation/{round}/finished (or fallback)"]
+    Pending --> Paused
+    Act -->|"No"| Paused["PAUSED (broadcast via STOMP)<br/>Keep timers frozen · players may return to<br/>menu / join another match · host may prolong"]
 
-    Trigger -->|"All Ready"| Resume(["Resume match<br/>Restore frozen timers"])
-    Trigger -->|"Host Early /<br/>Time Up (≥2)"| Kick["Kick absent players<br/>(transfer host if needed)"]
+    Paused --> Trigger{"How does pause end?"}
+    Trigger -->|"All connected Ready"| Resume(["RESUMED<br/>Restore frozen timers"])
+    Trigger -->|"Host Early (≥2) or<br/>Time Up (≥2 / ≥1 training)"| Kick["Kick absent players<br/>(transfer host if needed)"]
     Kick --> Resume
-    Trigger -->|"Time Up (<2)"| Delete(["Delete room &<br/>clean up session"])
+    Trigger -->|"Time Up (<2 players)"| Delete(["Delete room, session<br/>& persisted snapshot"])
