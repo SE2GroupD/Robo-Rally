@@ -1,16 +1,24 @@
 %%{init: {'flowchart': {'htmlLabels': false}, 'themeVariables': {'edgeLabelBackground': '#ffffff'}, 'themeCSS': '.edgeLabel rect { fill: #ffffff !important; opacity: 1 !important; }'}}%%
-flowchart LR
-    Browser["React 19 + Three.js<br/>(Browser SPA)"]
-    Nginx["Nginx<br/>(HTTPS / Reverse Proxy)"]
-    Backend["Spring Boot (Java 21)<br/>REST · STOMP · RoomCoordinator · GameEngine"]
-    Neon["Neon Auth & DB<br/>(Users · Ed25519 JWKS)"]
-    GameDB[("DTU VM PostgreSQL<br/>Snapshots · History · Maps · Profiles")]
-    Maps[("Classpath JSON<br/>10 Built-in Maps")]
+flowchart TB
+    Browser["Client Browser<br/>React 19 + Three.js SPA"]
+    Neon[("External: Neon Cloud<br/>Neon Auth (Ed25519 JWKS) · Auth DB")]
 
-    Browser -->|"HTTPS REST (commands)"| Nginx
-    Browser <-->|"WSS STOMP (live updates)"| Nginx
-    Nginx --> Backend
+    subgraph DTU["Deployed on DTU VM — se2-d.compute.dtu.dk (Docker Compose)"]
+        direction TB
+        Nginx["frontend container: Nginx<br/>HTTPS (:443) · Static SPA · /api Reverse Proxy"]
+        Backend["backend container: Spring Boot 4<br/>Java 21 / JRE 25 (:8080)<br/>REST · STOMP · RoomCoordinator · GameEngine<br/>In-Memory Live Rooms, Sessions & Timers"]
+        GameDB[("game-db container: PostgreSQL 16<br/>pg_game_data volume (:5432)<br/>Snapshots · Matches · Custom Maps · Profiles")]
+        Maps[("Classpath JSON (in JAR)<br/>10 Built-in Maps")]
+
+        Nginx <-->|"HTTP / WS (:8080)"| Backend
+        Backend -->|"JDBC (SQL)"| GameDB
+        Backend -->|"Read-only"| Maps
+    end
+
+    Browser -->|"HTTPS (SPA & REST)"| Nginx
+    Browser <-->|"WSS STOMP (live updates & heartbeat)"| Nginx
     Browser -.->|"Sign in / JWT"| Neon
-    Backend -.->|"Verify JWKS"| Neon
-    Backend --> GameDB
-    Backend --> Maps
+    Backend -.->|"Verify JWKS · Account delete"| Neon
+
+    style DTU fill:#f8fafc,stroke:#334155,stroke-width:2px,stroke-dasharray: 5 5
+    style Neon fill:#fffbeb,stroke:#b45309,stroke-dasharray: 4 4
