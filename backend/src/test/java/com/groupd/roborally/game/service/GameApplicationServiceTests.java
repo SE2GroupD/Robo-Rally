@@ -232,15 +232,19 @@ class GameApplicationServiceTests {
     }
 
     private void beginInteractiveChoice() {
+        beginInteractiveChoice(CardType.WEASEL_ROUTINE);
+    }
+
+    private void beginInteractiveChoice(CardType routine) {
         startedWith("a", "b");
         games.getPlayerHand(gameId, "a");
         var mat = sessionRepository.find(gameId).getPlayerMat("a");
         mat.getCurrentHand().clear();
         mat.getCurrentHand().addAll(com.groupd.roborally.game.model.Card.allOf(List.of(
-                CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_LEFT,
+                routine, CardType.TURN_LEFT, CardType.TURN_LEFT,
                 CardType.TURN_RIGHT, CardType.TURN_RIGHT)));
         games.submitPlayerRegisters(gameId, "a", new ProgramSubmission(List.of(
-                CardType.WEASEL_ROUTINE, CardType.TURN_LEFT, CardType.TURN_LEFT,
+                routine, CardType.TURN_LEFT, CardType.TURN_LEFT,
                 CardType.TURN_RIGHT, CardType.TURN_RIGHT)));
         games.submitPlayerRegisters(gameId, "b", programFromHand("b"));
     }
@@ -289,6 +293,53 @@ class GameApplicationServiceTests {
     }
 
     @Test
+    void staleChoiceDeadlineDoesNotSubmitAnAction() {
+        beginInteractiveChoice();
+        var session = sessionRepository.find(gameId);
+        games.startChoiceTimer(gameId, "a", session.getChoicePresentationId());
+        var deadline = session.getChoiceDeadline();
+        assertThrows(IllegalStateException.class, () -> games.chooseAction(
+                gameId, "a", CardType.TURN_RIGHT, 1, deadline.expiresAt().minusSeconds(1)));
+        assertEquals(deadline, session.getChoiceDeadline());
+        assertFalse(games.getGameState(gameId, "a").pendingChoices().isEmpty());
+    }
+
+    @Test
+    void earlyTimerCallbacksLeaveProgrammingAndChoiceOpen() {
+        beginInteractiveChoice();
+        var session = sessionRepository.find(gameId);
+        var round = session.getActiveRound();
+        games.startChoiceTimer(gameId, "a", session.getChoicePresentationId());
+        var deadline = session.getChoiceDeadline();
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireChoice", gameId, session, round, deadline);
+        assertEquals(deadline, session.getChoiceDeadline());
+        assertFalse(games.getGameState(gameId, "a").pendingChoices().isEmpty());
+    }
+
+    @Test
+    void earlyProgrammingTimerCallbackDoesNotCompleteUnsubmittedPrograms() {
+        startedWith("a", "b");
+        games.submitPlayerRegisters(gameId, "a", programFromHand("a"));
+        var session = sessionRepository.find(gameId);
+        var deadline = session.getProgrammingDeadline();
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireProgramming", gameId, session, 1, deadline);
+        assertEquals(deadline, session.getProgrammingDeadline());
+        assertFalse(session.getPlayerMat("b").isLockedIn());
+    }
+
+    @Test
+    void choiceFallbackWaitsWhileAPauseVoteIsOpen() {
+        beginInteractiveChoice();
+        var session = sessionRepository.find(gameId);
+        var id = session.getChoicePresentationId();
+        session.requestPause("a", List.of(), java.time.Instant.now());
+        assertTrue(session.isPauseVoteOpen());
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "fallbackChoiceTimer", gameId, session, id);
+        assertNull(session.getChoiceDeadline());
+        assertEquals(id, session.getChoicePresentationId());
+    }
+
+    @Test
     void expiredChoicePicksFirstOptionAndRejectsLateSubmission() {
         beginInteractiveChoice();
         GameSession session = sessionRepository.find(gameId);
@@ -305,6 +356,23 @@ class GameApplicationServiceTests {
         assertTrue(games.getGameState(gameId, "b").pendingChoices().isEmpty());
         assertThrows(IllegalStateException.class,
                 () -> games.chooseAction(gameId, "a", CardType.TURN_RIGHT, 1, deadline.expiresAt()));
+    }
+
+    @Test
+    void expiredSandboxChoiceSelectsMoveOneAndReportsItToOtherPlayers() {
+        beginInteractiveChoice(CardType.SANDBOX_ROUTINE);
+        GameSession session = sessionRepository.find(gameId);
+        var round = session.getActiveRound();
+        var deadline = new com.groupd.roborally.game.model.InteractiveChoiceDeadline(
+                "a", round.getNextRegister(), java.time.Instant.now().minusSeconds(1));
+        session.setChoiceDeadline(deadline);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(games, "expireChoice", gameId, session, round, deadline);
+        var state = games.getGameState(gameId, "b");
+        assertEquals("a", state.timedOutChoicePlayerId());
+        assertEquals(CardType.MOVE_1, state.timedOutChoiceCard());
+        assertTrue(state.pendingChoices().isEmpty());
+        assertThrows(IllegalStateException.class,
+                () -> games.chooseAction(gameId, "a", CardType.MOVE_2, 1, deadline.expiresAt()));
     }
 
     @Test

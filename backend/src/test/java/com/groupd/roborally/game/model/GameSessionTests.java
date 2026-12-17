@@ -19,6 +19,22 @@ class GameSessionTests {
     private final GameSession session = new GameSession(new GameMap(5, 5, List.of(), List.of()));
 
     @Test
+    void rejectsDraftsWithTheWrongNumberOfRegisters() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+        assertThrows(IllegalArgumentException.class, () -> session.setProgramDraft("a", List.of(Card.MOVE_1)));
+        assertThrows(IllegalArgumentException.class, () -> session.setProgramDraft("a", null));
+    }
+
+    @Test
+    void rejectsDraftUpdatesAfterTheProgramIsLocked() {
+        session.addPlayer("a", new Position(0, 0), Direction.EAST);
+        var mat = session.getPlayerMat("a");
+        mat.drawCards(9);
+        mat.discardRemainingHand(mat.getCurrentHand().subList(0, 5));
+        assertThrows(IllegalStateException.class, () -> session.setProgramDraft("a", java.util.Arrays.asList(null, null, null, null, null)));
+    }
+
+    @Test
     void submittedRegistersCannotBeChangedThroughTheCallerList() {
         session.addPlayer("a", new Position(0, 0), Direction.EAST);
         var input = new java.util.ArrayList<>(PROGRAM);

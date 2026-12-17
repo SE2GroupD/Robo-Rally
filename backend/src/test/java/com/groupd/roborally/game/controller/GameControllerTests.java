@@ -5,6 +5,7 @@ import com.groupd.roborally.security.JwtMockFactory;
 
 import com.groupd.roborally.game.model.CardType;
 import com.groupd.roborally.game.service.GameService;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -16,8 +17,10 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 
 class GameControllerTests {
     private final GameService service = mock(GameService.class);
@@ -53,6 +56,20 @@ class GameControllerTests {
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("Must submit exactly 5 cards.", response.getBody());
+        verifyNoInteractions(service);
+    }
+    @Test
+    void choicePresentationStartsTheTimerForTheAuthenticatedPlayer() {
+        var presentationId = UUID.randomUUID();
+        var response = controller.choiceReady(roomId, presentationId, jwtMock);
+        assertEquals(204, response.getStatusCode().value());
+        verify(service).startChoiceTimer(roomId, "user-123", presentationId);
+    }
+
+    @Test
+    void interactiveChoiceWithoutDeadlineIsRejectedBeforeCallingTheService() {
+        var request = new com.groupd.roborally.game.dto.request.ChooseActionRequest(CardType.TURN_LEFT, 1);
+        assertThrows(IllegalArgumentException.class, () -> controller.choose(roomId, request, jwtMock));
         verifyNoInteractions(service);
     }
 }
