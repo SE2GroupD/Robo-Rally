@@ -250,61 +250,65 @@ export function GamePausePanel({
         </dialog>
       )}
 
-      {pauseState?.status === 'OPEN' && (
-        <section
-          aria-label="Pause vote"
-          className="relative z-30 mx-6 mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900/95 px-4 py-2.5 text-sm text-text-light ring-1 ring-hazard/50 shadow-lg backdrop-blur-md"
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-hazard" aria-hidden="true" />
-            <span className="font-bold text-white">{requesterName} requested a pause</span>
-            {scheduledResumeLabel && (
-              <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-cyan-300">
-                Resume at {scheduledResumeLabel}
-              </span>
-            )}
-            <output
-              aria-label="Pause vote timer"
-              className="rounded-full bg-slate-800 px-2.5 py-0.5 font-mono text-xs font-bold text-hazard"
+      {(pauseState?.status === 'OPEN' || pauseState?.status === 'PENDING_ACTIVATION' || pauseState?.status === 'FAILED') && (
+        <div className="pointer-events-none absolute inset-x-4 top-[84px] z-30 flex justify-center pl-[184px] xl:pl-[248px]">
+          {pauseState.status === 'OPEN' && (
+            <section
+              aria-label="Pause vote"
+              className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900/95 px-4 py-2.5 text-sm text-text-light ring-1 ring-hazard/50 shadow-lg backdrop-blur-md"
             >
-              {voteSecondsLeft}s
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-hazard" aria-hidden="true" />
+                <span className="font-bold text-white">{requesterName} requested a pause</span>
+                {scheduledResumeLabel && (
+                  <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-cyan-300">
+                    Resume at {scheduledResumeLabel}
+                  </span>
+                )}
+                <output
+                  aria-label="Pause vote timer"
+                  className="rounded-full bg-slate-800 px-2.5 py-0.5 font-mono text-xs font-bold text-hazard"
+                >
+                  {voteSecondsLeft}s
+                </output>
+                <span className="text-xs text-text-muted">
+                  Yes: {yesVotes} · No: {noVotes} (need more than half of {activeConnected.length})
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {myVote === undefined ? (
+                  <>
+                    <Button size="small" onClick={() => onVote(true)}>
+                      Vote Yes
+                    </Button>
+                    <Button size="small" variant="secondary" onClick={() => onVote(false)}>
+                      Vote No
+                    </Button>
+                  </>
+                ) : (
+                  <output className="text-xs font-bold text-hazard">{myVote ? 'You voted Yes' : 'You voted No'}</output>
+                )}
+              </div>
+            </section>
+          )}
+
+          {pauseState.status === 'PENDING_ACTIVATION' && (
+            <output className="pointer-events-auto block rounded-xl bg-slate-900/95 px-4 py-2 text-sm text-hazard ring-1 ring-hazard/50 shadow-lg backdrop-blur-md">
+              Pause approved. The game will pause after activation finishes.
             </output>
-            <span className="text-xs text-text-muted">
-              Yes: {yesVotes} · No: {noVotes} (need more than half of {activeConnected.length})
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {myVote === undefined ? (
-              <>
-                <Button size="small" onClick={() => onVote(true)}>
-                  Vote Yes
-                </Button>
-                <Button size="small" variant="secondary" onClick={() => onVote(false)}>
-                  Vote No
-                </Button>
-              </>
-            ) : (
-              <output className="text-xs font-bold text-hazard">{myVote ? 'You voted Yes' : 'You voted No'}</output>
-            )}
-          </div>
-        </section>
-      )}
+          )}
 
-      {pauseState?.status === 'PENDING_ACTIVATION' && (
-        <output className="relative z-30 mx-6 mt-2 block rounded-xl bg-slate-900/90 px-4 py-2 text-sm text-hazard ring-1 ring-hazard/50">
-          Pause approved. The game will pause after activation finishes.
-        </output>
-      )}
-
-      {pauseState?.status === 'FAILED' && (
-        <output
-          aria-label="Pause vote result"
-          className="relative z-30 mx-6 mt-2 flex items-center justify-between gap-3 rounded-xl bg-slate-900/90 px-4 py-2 text-xs font-bold text-robot-orange ring-1 ring-robot-orange/40"
-        >
-          <span>
-            Pause vote failed (Yes: {yesVotes} · No: {noVotes})
-          </span>
-        </output>
+          {pauseState.status === 'FAILED' && (
+            <output
+              aria-label="Pause vote result"
+              className="pointer-events-auto flex items-center justify-between gap-3 rounded-xl bg-slate-900/95 px-4 py-2 text-xs font-bold text-robot-orange ring-1 ring-robot-orange/40 shadow-lg backdrop-blur-md"
+            >
+              <span>
+                Pause vote failed (Yes: {yesVotes} · No: {noVotes})
+              </span>
+            </output>
+          )}
+        </div>
       )}
 
       {isGamePaused && pauseState && (
