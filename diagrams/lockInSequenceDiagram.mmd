@@ -1,21 +1,37 @@
+%%{init: {'theme': 'redux'}}%%
 sequenceDiagram
     participant UI as Browser
-    participant Sec as SecurityConfig + GameController
-    participant App as GameApplicationService
-    participant Coord as RoomCoordinator (Lock)
+    participant Ctrl as SecurityConfig &<br/>GameController
+    participant App as GameApplication<br/>Service
+    participant Coord as RoomCoordinator<br/>(Per-Room Lock)
     participant Eng as GameEngine
-    participant Pub as StompGameEventPublisher
+    participant Pub as StompGameEvent<br/>Publisher
 
-    UI->>Sec: POST /api/game/{roomId}/registers (5 card types + expectedRound + JWT)
-    Sec->>App: submitPlayerRegisters(roomId, jwt.sub, submission)
-    App->>Coord: execute(gameId, ...) — acquire per-room ReentrantLock
-    Note over App: Check not paused, expectedRound,<br/>& programming deadline open
-    Coord->>Eng: submitRegisters(session, playerId, cards)
-    Note over Eng: Verify cards in hand & lock in.<br/>Last player → clear timer & resolve round!
-    App->>App: First lock-in → start 30s programming timer<br/>(auto-completes remaining drafts on timeout)
-    App->>App: Save snapshot (if round ended) & advance revision
+    UI->>Ctrl: POST /api/game/{roomId}/registers (5 cards, expectedRound, Bearer JWT)
+    Ctrl->>App: submitPlayerRegisters(roomId, jwt.sub, submission)
+    App->>Coord: execute(roomId, operation)
+    activate Coord
+    Note over App,Coord: Per-room lock held: check membership,<br/>not paused/PENDING_ACTIVATION & expectedRound
+    App->>Eng: submitRegisters(session, playerId, cards)
+    Note over Eng: Validate cards in hand,<br/>reject AGAIN in reg 1 & lock
+
+    alt All players have submitted
+        Eng->>Eng: startRound()
+        Eng-->>App: Activation started
+        App->>App: updateProgrammingDeadline() — clear deadline
+        App->>App: persistRoundTransition() if round completed
+    else Players still need to submit
+        Eng-->>App: Programming continues
+        App->>App: updateProgrammingDeadline() — start 30s timer if absent
+    end
+
+    App->>App: Advance revision & prepare public state snapshot
     App->>Coord: publishAfterSuccess(...) — queued until lock release
-    Note over Coord: Per-room lock released
+    Coord-->>App: Operation complete
+    deactivate Coord
+
+    Note over Coord,Pub: Publish only after per-room lock is released
     Coord->>Pub: publishGameState(snapshot)
-    Pub-->>UI: Broadcast /topic/game/{roomId}/state-update
-    Sec-->>UI: 200 OK ("Registers locked in successfully.")
+    Pub-->>UI: STOMP /topic/game/{roomId}/state-update
+    App-->>Ctrl: Submission accepted
+    Ctrl-->>UI: 200 OK ("Registers locked in successfully.")

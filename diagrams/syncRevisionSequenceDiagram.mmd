@@ -1,7 +1,7 @@
 %%{init: {'theme': 'redux'}}%%
 sequenceDiagram
     participant UI as Browser (useGameState)
-    participant WS as STOMP Broker +<br/>StompSubscriptionReceiptInterceptor
+    participant WS as STOMP Broker &<br/>StompSubscription<br/>ReceiptInterceptor
     participant API as GameController (REST)
 
     Note over UI,API: 1. Subscribe FIRST, then fetch Snapshot (closes refresh gap)
