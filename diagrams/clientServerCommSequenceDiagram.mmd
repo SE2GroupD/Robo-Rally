@@ -1,0 +1,48 @@
+%%{init: {'theme': 'redux'}}%%
+sequenceDiagram
+    autonumber
+    actor Client as Browser Client<br/>(React SPA)
+    participant WS as WebSocketProvider<br/>(SockJS)
+    participant Sec as Security &<br/>STOMP Interceptors
+    participant Ctrl as REST Controllers<br/>(Spring Boot)
+    participant Broker as SimpMessagingTemplate<br/>(/topic)
+    participant Engine as GameEngine &<br/>GameSession
+
+    Note over Client,Engine: 1. STOMP Negotiation, Authentication & Initial Snapshot Sync
+    Client->>WS: Socket Establishment (/api/ws-roborally)
+    WS->>Sec: STOMP CONNECT (Authorization: Bearer JWT)
+    Sec->>Sec: Ed25519 Signature Validation (Neon JWKS)
+    Sec-->>WS: STOMP CONNECTED (Authenticated Session)
+    WS->>Broker: SUBSCRIBE /topic/game/{roomId}/state-update (receipt: uuid)
+    Sec-->>WS: STOMP RECEIPT (Subscription Active)
+    Client->>Ctrl: GET /api/game/{roomId}/snapshot (Bearer JWT)
+    Ctrl-->>Client: 200 OK (GameRecoveryResponse: public state + private hand)
+
+    Note over Client,Engine: 2. Programming Phase, Lock-In & Presence Heartbeat
+    Client->>Ctrl: POST /api/game/{roomId}/registers (SubmitProgramRequest)
+    Ctrl->>Engine: submitPlayerRegisters(roomId, jwt.sub, cards)
+    Ctrl-->>Client: 200 OK ("Registers locked in successfully.")
+    Engine->>Broker: convertAndSend(/topic/game/{roomId}/state-update)
+    Broker-->>Client: STOMP GameStateResponse (updated revision + ready count)
+
+    opt Presence Heartbeat (every 5s via Web Worker)
+        Client->>Sec: SEND /app/game/{roomId}/heartbeat
+        Sec->>Engine: recordActivity(roomId, jwt.sub)
+    end
+
+    Note over Client,Engine: 3. Server Resolution, Live State Push & Interactive Choice
+    Engine->>Engine: All players locked (or 30s timeout) → resolveRound()
+    Engine->>Broker: convertAndSend(/topic/game/{roomId}/state-update)
+    Broker-->>Client: STOMP GameStateResponse (revision + TurnResolutionDto)
+    Note over Client: useGameState validates monotonic revision,<br/>useGameReplay animates steps (350ms)
+
+    opt Interactive Card (Weasel / Sandbox Routine) or Reboot Facing
+        Note over Client: Suspend replay & show RoutineChoice / RebootChoice
+        Client->>Ctrl: POST /api/game/{roomId}/choice/{presentationId}/ready
+        Ctrl-->>Client: 204 No Content (starts 15s choice deadline)
+        Client->>Ctrl: POST /api/game/{roomId}/choice (ChooseActionRequest)
+        Ctrl->>Engine: chooseAction() / chooseRebootDirection() → resume
+        Engine->>Broker: convertAndSend(/topic/game/{roomId}/state-update)
+        Broker-->>Client: STOMP GameStateResponse (resumed TurnResolutionDto)
+        Ctrl-->>Client: 204 No Content
+    end
