@@ -1,0 +1,22 @@
+{
+  "theme": "redux",
+  "fontFamily": "Liberation Sans, Noto Sans, sans-serif",
+  "themeVariables": {
+    "fontFamily": "Liberation Sans, Noto Sans, sans-serif",
+    "fontSize": "14px"
+  },
+  "themeCSS": ".actor, .actor text, text.actor, .noteText, .messageText, .loopText, .labelText { font-family: 'Liberation Sans', 'Noto Sans', sans-serif !important; }",
+  "sequence": {
+    "actorFontFamily": "Liberation Sans, Noto Sans, sans-serif",
+    "noteFontFamily": "Liberation Sans, Noto Sans, sans-serif",
+    "messageFontFamily": "Liberation Sans, Noto Sans, sans-serif",
+    "actorFontSize": 14,
+    "noteFontSize": 13,
+    "messageFontSize": 13,
+    "width": 220,
+    "actorMargin": 75,
+    "noteMargin": 12,
+    "boxTextMargin": 8,
+    "wrap": true
+  }
+}

@@ -1,0 +1,40 @@
+%%{init: {'theme': 'redux'}}%%
+sequenceDiagram
+    participant MR as MovementResolver
+    participant GM as GameMap
+    participant PR as PriorityResolver
+    participant PA as PriorityAntenna
+    participant R as Robot
+    participant P as Position
+    participant RR as RoundResolution
+
+    opt ActivationStep.CARD && round.isAtRegisterStart() (once per register)
+        MR->>GM: getAntenna()
+        GM-->>MR: Optional<PriorityAntenna>
+
+        alt Antenna present on map
+            MR->>PR: calculateTurnOrder(antenna, robots)
+
+            loop robots.stream().sorted(...) — each comparator call
+                PR->>PA: position()
+                PA-->>PR: antennaPos
+                PR->>R: getPosition()
+                R-->>PR: robotPos
+                PR->>P: antennaPos.calculateManhattanDistanceTo(robotPos)
+                P-->>PR: |x1 - x2| + |y1 - y2| (primary key, walls ignored)
+
+                opt Distances equal (thenComparingDouble tie-breaker)
+                    PR->>PR: calculateClockwiseAngle(antenna, robotPos)
+                    PR->>PA: facing()
+                    PA-->>PR: Direction (dx, dy)
+                    Note over PR: toTarget = atan2(ty - ay, tx - ax)<br/>ahead = atan2(dy, dx), angle = toTarget - ahead<br/>if angle < 0 → angle += 2π (secondary key)
+                end
+            end
+
+            PR-->>MR: List<Robot> (closest first, ties clockwise from dish)
+            MR->>RR: setTurnOrder(order)
+            RR->>RR: validate & rebuild programmed map in priority order
+        else No antenna on map
+            Note over MR,RR: Keep room join order (GameSession.buildResolutionInput())
+        end
+    end

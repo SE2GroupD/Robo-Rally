@@ -1,10 +1,11 @@
+%%{init: {'theme': 'redux'}}%%
 sequenceDiagram
-    participant App as GameApplicationService
-    participant Snap as DefaultGameSnapshotService
-    participant Repo as DefaultJpaGameSnapshotRepository
-    participant DB as PostgreSQL (game_snapshots)
-    participant Init as RoomRecoveryInitializer
-    participant Mem as InMemoryRoom / SessionRepo
+    participant App as GameApplication<br/>Service
+    participant Snap as DefaultGame<br/>SnapshotService
+    participant Repo as DefaultJpaGame<br/>SnapshotRepository
+    participant DB as PostgreSQL<br/>(game_snapshots)
+    participant Init as RoomRecovery<br/>Initializer
+    participant Mem as InMemoryRoom &<br/>SessionRepository
 
     Note over App,DB: 1. Saving Snapshots (Game Start, Deal Hand, Round End)
     App->>Snap: saveSnapshot(room, session)

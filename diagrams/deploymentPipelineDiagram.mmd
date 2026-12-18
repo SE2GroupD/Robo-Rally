@@ -1,7 +1,15 @@
 %%{init: {'theme': 'redux', 'flowchart': {'htmlLabels': false}, 'themeVariables': {'edgeLabelBackground': '#ffffff'}, 'themeCSS': '.edgeLabel rect { fill: #ffffff !important; opacity: 1 !important; }'}}%%
-flowchart LR
-    PR["PR → dev"] --> CI["GitHub Actions CI (ubuntu-latest)<br/>• Frontend: Prettier · Oxlint · Boundaries · 763 Vitest · Build<br/>• Backend: 606 JUnit (H2) · JaCoCo"]
-    CI --> Merge["Merge → main"]
-    Merge --> Runner["Self-hosted Runner<br/>(DTU VM · deploy.yml)"]
-    Runner --> Compose["Docker Compose (se2-d.compute.dtu.dk)<br/>1. Nginx (HTTPS/TLS + /api & WSS proxy)<br/>2. Spring Boot (JRE 25)<br/>3. game-db (Postgres 16 + volume)"]
-    Compose -.->|"External"| Neon["Neon Auth & DB"]
+flowchart TB
+    PR["Pull Request → dev"] --> CI_FE["Frontend CI (ubuntu-latest · Node 24)<br/>Prettier · Oxlint · Boundaries · Vitest · Vite Build"]
+    PR --> CI_BE["Backend CI (ubuntu-latest · Temurin JDK 25)<br/>Maven Clean Test (JUnit + JaCoCo)"]
+
+    CI_FE --> Merge["Push / Merge → main (does not auto-deploy on dev)"]
+    CI_BE --> Merge
+
+    Merge --> Runner["GitHub Actions deploy.yml (Self-hosted DTU VM Runner)<br/>Generate .env from Secrets · docker-compose down && up -d --build"]
+
+    Runner --> DTU["DTU VM — se2-d.compute.dtu.dk (Docker Compose)<br/>1. frontend: Nginx (:443 TLS · Static SPA · /api & WSS Proxy)<br/>2. backend: Spring Boot (JRE 25 :8080 · REST & STOMP)<br/>3. game-db: PostgreSQL 16 (pg_game_data volume :5432)"]
+    DTU -.->|"Verify JWKS · Account Delete"| Neon[("Neon Cloud<br/>Neon Auth (JWKS) & Auth DB")]
+
+    style DTU fill:#f8fafc,stroke:#334155,stroke-width:2px,stroke-dasharray: 5 5
+    style Neon fill:#fffbeb,stroke:#b45309,stroke-dasharray: 4 4

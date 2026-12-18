@@ -1,0 +1,58 @@
+%%{init: {'theme': 'redux'}}%%
+sequenceDiagram
+    participant UI as Browser (Player)
+    participant Ctrl as GameController &<br/>GameApplicationService
+    participant Eng as GameEngine
+    participant Res as MovementResolver
+    participant Round as RoundResolution
+    participant Prio as PriorityResolver
+    participant Pub as StompGameEventPublisher
+
+    Note over UI,Pub: 1. Final Program Lock-In Starts Activation (Pauses Mid-Register on Interactive Card)
+    UI->>Ctrl: POST /api/game/{id}/registers (5 cards + JWT)
+    Ctrl->>Eng: submitRegisters(session, playerId, cards)
+    Note over Eng: All players locked in → startRound()<br/>creates RoundResolution + calls continueRound()
+    Eng->>Res: advance(map, round, decks, callback, shouldContinue)
+
+    loop Each register 1..5 while !round.isActivationComplete()
+        opt CARD step && round.isAtRegisterStart()
+            Res->>Prio: calculateTurnOrder(antenna, robots)
+            Prio-->>Res: ordered List<Robot>
+            Res->>Round: setTurnOrder(order)
+        end
+        Note over Res: CARD step: resolve robots in priority order<br/>(SPAM/Trojan draw top card, Worm reboots)
+        Res->>Round: isWaitingForCardChoice(robot)
+        Round-->>Res: true (WEASEL_ROUTINE / SANDBOX_ROUTINE)
+        Res->>Eng: callback.handlePhaseResolved(reg, CARD, playedSoFar)
+        Note over Eng: Captures partial PhaseReplay in RoundReplay
+        Res-->>Eng: return (cursor saved at nextRegister, CARD, nextRobot)
+    end
+
+    Eng->>Round: isFinished()
+    Round-->>Eng: false (awaiting choice)
+    Note over Eng: session.showResolutionSoFar(partialReplay)
+    Ctrl->>Pub: publishGameState(snapshot with pendingChoices)
+    Pub-->>UI: STOMP /topic/game/{id}/state-update
+    Ctrl-->>UI: 200 OK
+
+    Note over UI,Pub: 2. Client Presents Choice, Submits Decision, and Server Resumes Same Register
+    Note over UI: Replay animates up to pause, opens choice popup
+    UI->>Ctrl: POST /api/game/{id}/choice/{presentationId}/ready
+    Ctrl-->>UI: 204 No Content (starts 15s choice deadline)
+    UI->>Ctrl: POST /api/game/{id}/choice (choice or reboot direction)
+    Ctrl->>Eng: chooseAction(...) / chooseRebootDirection(...)
+    Eng->>Round: choose(robot, card)
+    Note over Eng: continueRound() re-enters advance() at saved cursor
+    Eng->>Res: advance(map, round, decks, callback, shouldContinue)
+    Note over Res: Finish remaining CARD turns (same turn order),<br/>then EXPRESS_BELT, BELT, PUSH_PANEL, GEAR
+    Res->>Eng: callback.handlePhaseResolved(reg, GEAR, {})
+    Note over Eng: claimCheckpointsForRobots() inside callback,<br/>if winner found, shouldContinue() returns false
+    Note over Res: If no winner: BOARD_LASER → ROBOT_LASER →<br/>completeStep(shouldContinue) for remaining registers
+    Res-->>Eng: return (all registers done or winner found)
+
+    Eng->>Round: isFinished()
+    Round-->>Eng: true
+    Note over Eng: prepareForNextRound() + session.finishRound(fullReplay)<br/>+ persistRoundTransition() to PostgreSQL
+    Ctrl->>Pub: publishGameState(snapshot with full RoundReplay)
+    Pub-->>UI: STOMP /topic/game/{id}/state-update
+    Ctrl-->>UI: 204 No Content
