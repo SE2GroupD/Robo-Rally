@@ -46,8 +46,8 @@ sequenceDiagram
     Eng->>Res: advance(map, round, decks, callback, shouldContinue)
     Note over Res: Finish remaining CARD turns (same turn order),<br/>then EXPRESS_BELT, BELT, PUSH_PANEL, GEAR
     Res->>Eng: callback.handlePhaseResolved(reg, GEAR, {})
-    Note over Eng: claimCheckpointsForRobots() inside callback,<br/>if winner found, shouldContinue() returns false
-    Note over Res: If no winner: BOARD_LASER → ROBOT_LASER →<br/>completeStep(shouldContinue) for remaining registers
+    Note over Eng: claimCheckpointsForRobots() inside callback<br/>(records winner if final checkpoint reached)
+    Note over Res: Finish current register: BOARD_LASER → ROBOT_LASER,<br/>then finishRegister(shouldContinue) stops later registers on win
     Res-->>Eng: return (all registers done or winner found)
 
     Eng->>Round: isFinished()
